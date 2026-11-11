@@ -6,6 +6,7 @@ import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
+import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -14,6 +15,9 @@ const err = (status, code, message) => J({ error: code, message }, status);
 const nowIso = () => new Date().toISOString();
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
@@ -57,7 +61,7 @@ export async function handleApi(request, env, url, deps = {}) {
   const body = method === "GET" ? null : await request.json().catch(() => ({}));
 
   // ---- Capture (CAP-01..05) ----
-  if (p[1] === "captures" && method === "POST") {
+  if (p[1] === "captures" && !p[2] && method === "POST") {
     const text = String(body.text || "").trim();
     if (!text || text.length > 2000) return err(400, "invalid_text", "ข้อความต้องมี 1–2000 ตัวอักษร");
     const key = String(body.idempotency_key || "");
@@ -86,7 +90,17 @@ export async function handleApi(request, env, url, deps = {}) {
       result.answer = useRules ? null : await answerWithAI(text, ctx, env, deps.fetch);
       if (!result.answer) result.answer = "ยังตอบคำถามนี้ไม่ได้ (AI ยังไม่พร้อม) — ดูข้อมูลได้ที่หน้า Today";
     }
+    if (result.overall !== "in_progress")
+      await db.prepare("UPDATE captures SET ai_status=? WHERE id=? AND user_email=?").bind(useRules ? "ok" : aiStatusOf(result), req.capture_id, auth.email).run();
     return J(result, result.overall === "in_progress" ? 409 : 200);
+  }
+  if (p[1] === "captures" && p[2] === "reprocess" && method === "POST") {
+    const s = await reprocessForUser(env, auth.email, { limit: 20, fetchImpl: deps.fetch });
+    return J(s);
+  }
+  if (p[1] === "captures" && p[2] === "unread" && method === "GET") {
+    const r = await db.prepare("SELECT COUNT(*) AS n FROM captures WHERE user_email=? AND ai_status IN ('fallback','failed')").bind(auth.email).first();
+    return J({ unread: r.n });
   }
 
   // ---- Today (PLAN-01/02/03/05) ----

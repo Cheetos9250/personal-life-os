@@ -281,3 +281,46 @@ test("fallback mode: AI down → rules extract, nothing auto-saved, everything w
   assert.equal((await call(e, "POST", `/api/inbox/${pid}`, { action: "confirm" })).status, 200);
   assert.equal(db.raw.prepare("SELECT amount_satang FROM transactions").get().amount_satang, 6500);
 });
+
+test("AI re-read: fallback capture is re-read when AI is back; superseded proposals discarded; original send time used", async () => {
+  const { reprocessAll } = await import("../src/reprocess.js");
+  const db = makeD1();
+  const down = env(db, { EXTRACT_MODE: "ai", AI: { run: async () => { throw new Error("quota"); } } });
+  const sentAt = "2026-11-11T20:00:00+07:00";
+  const r = await call(down, "POST", "/api/captures", { text: "กาแฟ 55 ส่งรายงานพรุ่งนี้", idempotency_key: "reread-key-0001", client_time: sentAt });
+  assert.equal(r.body.fallback, "ai_error");
+  assert.equal(db.raw.prepare("SELECT ai_status FROM captures").get().ai_status, "fallback");
+  assert.equal((await call(down, "GET", "/api/captures/unread")).body.unread, 1);
+
+  const modelJson = { items: [
+    { type: "transaction", confidence: 0.95, evidence_span: "กาแฟ 55", data: { direction: "expense", amount: 55, category: "Food", description: "กาแฟ" } },
+    { type: "task", confidence: 0.92, evidence_span: "ส่งรายงานพรุ่งนี้", data: { title: "ส่งรายงาน", due_phrase: "พรุ่งนี้" } } ] };
+  const up = { ...down, AI: { run: async () => ({ response: JSON.stringify(modelJson) }) } };
+  const out = await reprocessAll(up);
+  assert.equal(out[ME].reread, 1);
+  assert.equal(out[ME].saved, 2);
+  assert.equal(db.raw.prepare("SELECT amount_satang FROM transactions").get().amount_satang, 5500);
+  assert.match(db.raw.prepare("SELECT due FROM tasks").get().due, /^2026-11-12T23:59/, "พรุ่งนี้ relative to the original send time");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items WHERE status IN ('needs_confirmation','needs_info')").get().n, 0, "old proposals superseded");
+  assert.equal(db.raw.prepare("SELECT ai_status FROM captures").get().ai_status, "ok");
+  assert.equal((await reprocessAll(up))[ME], undefined, "nothing left to re-read");
+  assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='capture_reread'").get().n === 1);
+});
+
+test("AI re-read skips captures the user already handled, and counts retries while AI stays down", async () => {
+  const { reprocessForUser } = await import("../src/reprocess.js");
+  const db = makeD1();
+  const down = env(db, { EXTRACT_MODE: "ai", AI: { run: async () => { throw new Error("quota"); } } });
+  const a = await call(down, "POST", "/api/captures", { text: "ข้าว 50", idempotency_key: "reread-key-000a", client_time: new Date().toISOString() });
+  await call(down, "POST", `/api/inbox/${a.body.items[0].pending_id}`, { action: "confirm" });
+  await call(down, "POST", "/api/captures", { text: "น้ำ 10", idempotency_key: "reread-key-000b", client_time: new Date().toISOString() });
+  const s1 = await reprocessForUser(down, ME);
+  assert.equal(s1.skipped_user_handled, 1);
+  assert.equal(s1.still_failing, 1);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n, 1, "confirmed one kept, no duplicate");
+  const b = db.raw.prepare("SELECT ai_status, retry_count FROM captures WHERE text='น้ำ 10'").get();
+  assert.deepEqual([b.ai_status, b.retry_count], ["fallback", 1]);
+  const btn = await call(down, "POST", "/api/captures/reprocess", {});
+  assert.equal(btn.status, 200);
+  assert.equal(btn.body.still_failing, 1);
+});

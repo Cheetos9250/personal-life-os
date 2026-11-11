@@ -163,7 +163,7 @@ function resultCard(it, extra = "") {
 function renderResult(r, box) {
   const head = { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
   const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
-  const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย กรุณาตรวจแต่ละรายการก่อนกดยืนยัน</div>` : "";
+  const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย ตรวจแล้วกดยืนยันได้เลย หรือรอให้ AI อ่านใหม่อัตโนมัติ 07:15 น. (รายการที่คุณกดยืนยัน/ทิ้งแล้วจะไม่ถูกอ่านซ้ำ)</div>` : "";
   box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
     (r.answer ? `<div class="msg-ai">${esc(r.answer)}</div>` : "");
   for (const it of r.items.filter((i) => i.type !== "question")) {
@@ -224,10 +224,25 @@ function addPendingControls(card, p) {
   };
   no.onclick = async () => { try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("ทิ้งแล้ว", "s-discarded"); } catch (e) { toast(e.message); } };
 }
+function addRereadButton(anchor, n) {
+  const b = document.createElement("button"); b.className = "btn small ghost"; b.style.marginLeft = "8px";
+  b.textContent = `ให้ AI อ่านใหม่ (${n} ข้อความ)`;
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = "AI กำลังอ่านใหม่…";
+    try {
+      const s = await api("/api/captures/reprocess", { method: "POST", body: {} });
+      toast(s.reread ? `AI อ่านใหม่ ${s.reread} ข้อความ: บันทึก ${s.saved}, รอตรวจ ${s.needs_review}` : s.still_failing ? "AI ยังใช้ไม่ได้ ระบบจะลองเองอีกครั้ง 07:15 น." : "ไม่มีข้อความให้อ่านใหม่");
+      feed.innerHTML = ""; loadInbox(); if (view === "today") loadToday();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  };
+  anchor.append(b);
+}
 async function loadInbox() {
   const d = await api("/api/inbox");
   feed.querySelector(".hint")?.remove();
   const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `รายการรอตรวจ ${d.items.length} รายการ` : "ไม่มีรายการรอตรวจ"; feed.append(h);
+  const u = await api("/api/captures/unread").catch(() => ({ unread: 0 }));
+  if (u.unread) addRereadButton(h, u.unread);
   for (const it of d.items) {
     const el = document.createElement("div"); el.innerHTML = resultCard({ type: it.type, status: it.status, reasons: it.reasons, proposed: it.data }, null);
     const card = el.firstElementChild; card.insertAdjacentHTML("afterbegin", `<div class="detail">“${esc(it.capture_text)}”</div>`); feed.append(card);

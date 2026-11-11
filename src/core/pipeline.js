@@ -23,10 +23,15 @@ export async function processCapture(req, { extract, store, settings = DEFAULTS,
   } catch (e) {
     return finish(req, store, { capture_id: req.capture_id, overall: "failed", reason: e?.reason || "extraction_failed", items: [] });
   }
+  const result = await processExtraction(req, extraction, { store, settings, now });
+  return finish(req, store, result);
+}
+
+/** Validate → defaults → duplicates → permissions → save, for one extraction. Used for new captures and AI re-reads. */
+export async function processExtraction(req, extraction, { store, settings = DEFAULTS, now = () => new Date() }) {
   const fallback = extraction?.fallback || null;
   const v = validateExtraction(extraction, req.text);
-  if (!v.ok && v.items.length === 0)
-    return finish(req, store, { capture_id: req.capture_id, overall: "failed", reason: "schema_invalid", items: [] });
+  if (!v.ok && v.items.length === 0) return { capture_id: req.capture_id, overall: "failed", reason: "schema_invalid", items: [] };
 
   const results = [];
   for (const it of v.items) {
@@ -72,7 +77,7 @@ export async function processCapture(req, { extract, store, settings = DEFAULTS,
     : done === results.length ? "success"
     : failed === results.length ? "failed"
     : done > 0 ? "partial_success" : "needs_action";
-  return finish(req, store, { capture_id: req.capture_id, overall, items: results, ...(fallback ? { fallback } : {}), ...(results.length === 0 ? { reason: "nothing_extracted" } : {}) });
+  return { capture_id: req.capture_id, overall, items: results, ...(fallback ? { fallback } : {}), ...(results.length === 0 ? { reason: "nothing_extracted" } : {}) };
 }
 
 async function finish(req, store, result) {

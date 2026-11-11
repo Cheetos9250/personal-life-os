@@ -15,6 +15,10 @@ database_name = "plos-db"
 database_id = "__D1_DATABASE_ID__"
 migrations_dir = "migrations"
 
+[triggers]
+# 00:15 UTC = 07:15 Asia/Bangkok, after the Workers AI free allocation resets
+crons = ["15 0 * * *"]
+
 [ai]
 binding = "AI"
 
