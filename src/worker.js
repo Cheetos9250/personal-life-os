@@ -1,0 +1,232 @@
+// Personal Life OS — Phase 1 Worker (API + static PWA).
+import { authenticate } from "./auth.js";
+import { d1Store, tableFor } from "./store.js";
+import { processCapture, toBkk } from "./core/pipeline.js";
+import { DEFAULTS } from "./core/permissions.js";
+import { validateExtraction, CATEGORIES } from "./core/validate.js";
+import { resolveDate } from "./core/dateResolver.js";
+import { extractWithClaude, extractWithRules, answerWithClaude } from "./extract.js";
+
+const J = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+const err = (status, code, message) => J({ error: code, message }, status);
+const nowIso = () => new Date().toISOString();
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
+    if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
+    try {
+      return await handleApi(request, env, url);
+    } catch (e) {
+      console.error("api_error", e?.stack || e);
+      return err(500, "server_error", "เกิดข้อผิดพลาดในระบบ ข้อมูลที่ส่งมายังถูกเก็บไว้ (ถ้าส่งถึงระบบแล้ว)");
+    }
+  },
+};
+
+export async function handleApi(request, env, url, deps = {}) {
+  const auth = await authenticate(request, env, deps.fetch);
+  if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
+  const method = request.method;
+  // Cross-site request guard for state-changing calls.
+  if (method !== "GET" && request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+
+  const db = env.DB;
+  const store = d1Store(db, auth.email);
+  const settings = await loadSettings(db, auth.email);
+  const p = url.pathname.split("/").filter(Boolean); // ["api", ...]
+  const body = method === "GET" ? null : await request.json().catch(() => ({}));
+
+  // ---- Capture (CAP-01..05) ----
+  if (p[1] === "captures" && method === "POST") {
+    const text = String(body.text || "").trim();
+    if (!text || text.length > 2000) return err(400, "invalid_text", "ข้อความต้องมี 1–2000 ตัวอักษร");
+    const key = String(body.idempotency_key || "");
+    if (!/^[\w.:-]{8,100}$/.test(key)) return err(400, "invalid_key", "missing idempotency_key");
+    const useRules = env.EXTRACT_MODE === "rules" && env.AUTH_MODE === "dev";
+    if (!useRules) {
+      const used = await db.prepare("SELECT COUNT(*) AS n FROM captures WHERE user_email=? AND created_at >= ?").bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
+      if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 300)) return err(429, "daily_limit", "ส่งข้อความครบโควตาวันนี้แล้ว");
+    }
+    const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
+      client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
+      model: useRules ? "rules" : env.EXTRACT_MODEL || "claude-haiku-5-5" };
+    const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : (r) => extractWithClaude(r, env, deps.fetch));
+    const result = await processCapture(req, { extract, store, settings });
+    if (result.items?.some((i) => i.type === "question") && !result.answer) {
+      const ctx = await chatContext(db, auth.email);
+      result.answer = useRules ? null : await answerWithClaude(text, ctx, env, deps.fetch);
+      if (!result.answer) result.answer = "ยังตอบคำถามนี้ไม่ได้ (AI ยังไม่พร้อม) — ดูข้อมูลได้ที่หน้า Today";
+    }
+    return J(result, result.overall === "in_progress" ? 409 : 200);
+  }
+
+  // ---- Today (PLAN-01/02/03/05) ----
+  if (p[1] === "today" && method === "GET") {
+    const day = url.searchParams.get("date") || resolveDate("วันนี้", new Date().toISOString()).dates[0];
+    const dayStart = `${day}T00:00:00+07:00`, dayEnd = `${day}T23:59:59+07:00`;
+    const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
+    const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
+    const done = (await db.prepare("SELECT id,title,completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at >= ?").bind(auth.email, new Date(new Date(dayStart).getTime()).toISOString()).all()).results;
+    const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
+    const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
+    const tasks = open.map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
+    const nowStr = toBkk(new Date());
+    const nextEvent = events.find((e) => e.end > nowStr) || null;
+    return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
+      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop });
+  }
+
+  // ---- Tasks (PLAN-06) ----
+  if (p[1] === "tasks" && method === "POST" && !p[2]) {
+    const title = String(body.title || "").trim().slice(0, 200);
+    if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
+    const id = await store.insert("task", { title, due: body.due || null, priority: ["high", "medium", "low"].includes(body.priority) ? body.priority : "medium", created_by: "user" });
+    return J(await store.get(id), 201);
+  }
+  if (p[1] === "tasks" && p[2] && method === "POST" && p[3] === "action") {
+    const t = await store.get(p[2]);
+    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
+    const next = { start: "in_progress", pause: "paused", complete: "done", reopen: "todo" }[body.action];
+    if (!next) return err(400, "invalid_action", "action ไม่ถูกต้อง");
+    const t2 = nowIso();
+    await db.prepare("UPDATE tasks SET status=?, started_at=COALESCE(started_at, CASE WHEN ?='in_progress' THEN ? END), completed_at=CASE WHEN ?='done' THEN ? ELSE NULL END, updated_at=? WHERE id=? AND user_email=?")
+      .bind(next, next, t2, next, t2, t2, p[2], auth.email).run();
+    await store.logActivity("user", `task_${body.action}`, "task", p[2], null, { from: t.status, to: next });
+    return J(await store.get(p[2]));
+  }
+  if (p[1] === "tasks" && p[2] && method === "PATCH") {
+    const t = await store.get(p[2]);
+    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
+    const title = body.title !== undefined ? String(body.title).trim().slice(0, 200) : t.title;
+    if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
+    const due = body.due !== undefined ? body.due : t.due;
+    const prio = ["high", "medium", "low"].includes(body.priority) ? body.priority : t.priority;
+    await db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=?").bind(title, due, prio, nowIso(), p[2], auth.email).run();
+    await store.logActivity("user", "task_edit", "task", p[2], null, { before: { title: t.title, due: t.due, priority: t.priority }, after: { title, due, priority: prio } });
+    return J(await store.get(p[2]));
+  }
+
+  // ---- Inbox: confirm / discard pending items (CAP-04, AGT-02) ----
+  if (p[1] === "inbox" && method === "GET") {
+    const rows = (await db.prepare("SELECT ci.*, c.text AS capture_text FROM capture_items ci JOIN captures c ON c.id=ci.capture_id WHERE ci.user_email=? AND ci.status IN ('needs_info','needs_confirmation','needs_approval','unauthorized') ORDER BY ci.created_at DESC LIMIT 50").bind(auth.email).all()).results;
+    return J({ items: rows.map((r) => ({ id: r.id, type: r.type, status: r.status, reasons: JSON.parse(r.reasons || "[]"), missing: JSON.parse(r.missing_json || "[]"), capture_text: r.capture_text, created_at: r.created_at, ...JSON.parse(r.proposed_json) })) });
+  }
+  if (p[1] === "inbox" && p[2] && method === "POST") {
+    const row = await db.prepare("SELECT * FROM capture_items WHERE id=? AND user_email=?").bind(p[2], auth.email).first();
+    if (!row) return err(404, "not_found", "ไม่พบรายการ");
+    if (["confirmed", "discarded"].includes(row.status)) return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
+    if (body.action === "discard") {
+      await db.prepare("UPDATE capture_items SET status='discarded', updated_at=? WHERE id=?").bind(nowIso(), row.id).run();
+      await store.logActivity("user", "discard_pending", row.type, row.id, row.capture_id, null);
+      return J({ id: row.id, status: "discarded" });
+    }
+    if (body.action !== "confirm") return err(400, "invalid_action", "action ไม่ถูกต้อง");
+    if (row.status === "unauthorized") return err(403, "blocked", "รายการนี้ถูกบล็อกตามสิทธิ์ เปิดสิทธิ์ใน Settings ก่อน");
+    if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "คำสั่งประเภทนี้ยังไม่รองรับใน Phase 1");
+    const proposed = JSON.parse(row.proposed_json);
+    const data = { ...proposed.data, ...(body.data || {}) };
+    const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "");
+    const it = v.items[0];
+    const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];
+    if (row.type === "event" && !data.end) problems.push("end");
+    if (problems.length) return err(422, "invalid_data", `ข้อมูลยังไม่ครบ: ${problems.join(", ")}`);
+    const id = await store.insert(row.type, { ...it.data, source_capture_id: row.capture_id, created_by: "ai_confirmed", inferred_fields: proposed.inferred_fields || [] });
+    if (!(await store.get(id))) return err(500, "save_failed", "บันทึกไม่สำเร็จ");
+    await db.prepare("UPDATE capture_items SET status='confirmed', record_type=?, record_id=?, updated_at=? WHERE id=?").bind(row.type, id, nowIso(), row.id).run();
+    await store.logActivity("user", "confirm_pending", row.type, id, row.capture_id, { pending_id: row.id });
+    return J({ id: row.id, status: "confirmed", record_id: id });
+  }
+
+  // ---- Undo within window; explicit delete (AGT-04) ----
+  if (p[1] === "undo" && method === "POST") {
+    const rec = body.record_id && (await store.get(body.record_id));
+    if (!rec) return err(404, "not_found", "ไม่พบรายการ");
+    if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "ย้อนกลับได้เฉพาะรายการที่ AI บันทึก");
+    if (Date.now() - new Date(rec.created_at).getTime() > (settings.undoSeconds + 5) * 1000) return err(409, "undo_window_passed", "เลยเวลาย้อนกลับแล้ว ลบได้จากหน้ารายการ");
+    await softDelete(db, body.record_id, auth.email);
+    await store.logActivity("user", "undo", tableFor(body.record_id), body.record_id, rec.source_capture_id, null);
+    return J({ record_id: body.record_id, status: "undone" });
+  }
+  if (p[1] === "records" && p[2] && method === "DELETE") {
+    if (body.confirm !== true) return err(428, "confirmation_required", "ต้องยืนยันการลบ");
+    const rec = await store.get(p[2]);
+    if (!rec) return err(404, "not_found", "ไม่พบรายการ");
+    await softDelete(db, p[2], auth.email);
+    await store.logActivity("user", "delete", tableFor(p[2]), p[2], null, { snapshot: rec });
+    return J({ record_id: p[2], status: "deleted" });
+  }
+
+  // ---- Finance (FIN-02/05 basic) ----
+  if (p[1] === "transactions" && method === "GET") {
+    const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
+    const rows = (await db.prepare("SELECT id,direction,amount_satang,category,description,occurred_at,created_by FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at LIKE ? ORDER BY occurred_at DESC, created_at DESC").bind(auth.email, `${month}-%`).all()).results;
+    const byCat = {};
+    let expense = 0, income = 0;
+    for (const r of rows) { if (r.direction === "expense") { expense += r.amount_satang; byCat[r.category] = (byCat[r.category] || 0) + r.amount_satang; } else income += r.amount_satang; }
+    return J({ month, expense_thb: expense / 100, income_thb: income / 100, by_category_thb: Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, v / 100])),
+      transactions: rows.map((r) => ({ ...r, amount_thb: r.amount_satang / 100 })), categories: CATEGORIES });
+  }
+
+  // ---- Activity log, export, settings ----
+  if (p[1] === "activity" && method === "GET") {
+    return J({ items: (await db.prepare("SELECT at,actor,action,entity_type,entity_id,detail_json FROM activity_log WHERE user_email=? ORDER BY at DESC LIMIT 100").bind(auth.email).all()).results });
+  }
+  if (p[1] === "export" && method === "GET") {
+    const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
+    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings"])
+      out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
+    await store.logActivity("user", "export", null, null, null, null);
+    return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
+  }
+  if (p[1] === "settings") {
+    if (method === "GET") return J(settings);
+    if (method === "PUT") {
+      const s = { ...settings };
+      if (typeof body.emergencyStop === "boolean") s.emergencyStop = body.emergencyStop;
+      if (Number.isInteger(body.autoSaveExpenseLimitTHB) && body.autoSaveExpenseLimitTHB >= 0 && body.autoSaveExpenseLimitTHB <= 100000) s.autoSaveExpenseLimitTHB = body.autoSaveExpenseLimitTHB;
+      if (Number.isInteger(body.undoSeconds) && body.undoSeconds >= 5 && body.undoSeconds <= 60) s.undoSeconds = body.undoSeconds;
+      if (Number.isInteger(body.defaultEventMinutes) && body.defaultEventMinutes >= 15 && body.defaultEventMinutes <= 240) s.defaultEventMinutes = body.defaultEventMinutes;
+      if (body.sensitive && typeof body.sensitive.health === "boolean") s.sensitive = { ...s.sensitive, health: body.sensitive.health };
+      await db.prepare("INSERT INTO settings (user_email,json,updated_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(auth.email, JSON.stringify(s), nowIso()).run();
+      await store.logActivity("user", "settings_change", "settings", null, null, { before: settings, after: s });
+      return J(s);
+    }
+  }
+  return err(404, "not_found", "ไม่พบ endpoint");
+}
+
+async function loadSettings(db, email) {
+  const r = await db.prepare("SELECT json FROM settings WHERE user_email=?").bind(email).first();
+  const s = r ? JSON.parse(r.json) : {};
+  return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) } };
+}
+async function softDelete(db, id, email) {
+  await db.prepare(`UPDATE ${tableFor(id)} SET deleted_at=?, updated_at=? WHERE id=? AND user_email=?`).bind(nowIso(), nowIso(), id, email).run();
+}
+function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+// PLAN-03 v1: deterministic, explainable priority score.
+export function scoreTask(t, day) {
+  let score = 0; const why = [];
+  const dueDay = t.due ? t.due.slice(0, 10) : null;
+  if (t.status === "in_progress") { score += 40; why.push("กำลังทำอยู่"); }
+  if (dueDay && dueDay < day) { score += 100; why.push("เลยกำหนดแล้ว"); }
+  else if (dueDay === day) { score += 80; why.push("ครบกำหนดวันนี้"); }
+  else if (dueDay) { score += 50; why.push(`ครบกำหนด ${dueDay}`); }
+  else { score += 10; why.push("ไม่มีกำหนดส่ง"); }
+  if (t.priority === "high") { score += 30; why.push("ความสำคัญสูง"); }
+  else if (t.priority === "medium") score += 10;
+  return { ...t, score, reason: why.join(" · ") };
+}
+
+async function chatContext(db, email) {
+  const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const byCat = (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
+  const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
+  const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
+  return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, upcoming_events: events };
+}

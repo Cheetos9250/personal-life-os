@@ -1,0 +1,88 @@
+// Turns the LLM's raw output (which quotes date/time phrases verbatim) into a cap.v1 ExtractionResult.
+// All date arithmetic happens here, deterministically — never in the model.
+import { resolveDate, resolveTime, toBkkIso, isoDate } from "./dateResolver.js";
+
+const bkkToday = (now) => resolveDate("วันนี้", now).dates[0];
+
+export function normalize(raw, req) {
+  const now = req.client_time || new Date().toISOString();
+  const items = Array.isArray(raw?.items) ? raw.items : [];
+  return {
+    schema_version: "cap.v1",
+    message_intent: raw?.message_intent || "capture",
+    items: items.map((it) => normalizeItem(it, now)),
+  };
+}
+
+function pickTime(phrase, hint) {
+  const t = phrase ? resolveTime(phrase) : null;
+  if (t) return { time: t, inferred: false };
+  if (hint && /^\d{2}:\d{2}$/.test(hint)) return { time: hint, inferred: true };
+  return { time: null, inferred: false };
+}
+
+function normalizeItem(it, now) {
+  const d = it.data || {};
+  const out = { type: it.type, confidence: Number(it.confidence ?? 0), evidence_span: it.evidence_span || "",
+    data: {}, inferred_fields: [], missing_fields: [] };
+  const inferred = (f) => out.inferred_fields.push(f);
+  const missing = (f) => out.missing_fields.push(f);
+
+  const dateFrom = (phrase, field) => {
+    if (!phrase) { inferred(field); return bkkToday(now); }
+    const r = resolveDate(phrase, now);
+    if (!r) { missing(field); return null; }
+    if (r.ambiguous) { missing(field); out.options = { [field]: r.dates }; return null; }
+    return r.dates[0];
+  };
+
+  switch (it.type) {
+    case "transaction": {
+      out.data = { direction: d.direction === "income" ? "income" : "expense", amount: typeof d.amount === "number" ? d.amount : undefined,
+        currency: "THB", category: d.category || "Other", description: d.description || "", reference: d.reference || undefined };
+      if (!d.category) inferred("category");
+      out.data.occurred_at = dateFrom(d.date_phrase, "occurred_at") || undefined;
+      if (out.data.amount === undefined) delete out.data.amount;
+      break;
+    }
+    case "event": {
+      out.data = { title: d.title || "", schedule_type: d.schedule_type === "flexible" ? "flexible" : "fixed", location: d.location || undefined };
+      if (!d.schedule_type) inferred("schedule_type");
+      const date = dateFrom(d.date_phrase, "start");
+      const st = pickTime(d.time_phrase, d.time_hint);
+      if (st.inferred) inferred("start");
+      if (date && st.time) out.data.start = toBkkIso(date, st.time);
+      else if (!out.missing_fields.includes("start")) missing("start");
+      const et = pickTime(d.end_time_phrase, d.end_time_hint);
+      if (et.time && date) out.data.end = toBkkIso(date, et.time);
+      break;
+    }
+    case "task": {
+      out.data = { title: d.title || "", priority: ["high", "medium", "low"].includes(d.priority) ? d.priority : "medium",
+        estimated_minutes: Number.isFinite(d.estimated_minutes) ? d.estimated_minutes : undefined };
+      if (d.due_phrase) {
+        const r = resolveDate(d.due_phrase, now);
+        if (!r) missing("due");
+        else if (r.ambiguous) { missing("due"); out.options = { due: r.dates }; }
+        else out.data.due = toBkkIso(r.dates[0], resolveTime(d.due_phrase) || "23:59");
+      }
+      break;
+    }
+    case "routine_log":
+    case "study_update":
+      // Phase 1 has no routine/study tables yet: keep it as an idea/note so nothing is lost (CAP-01 design review §10).
+      out.type = "idea";
+      out.data = { text: d.text || it.evidence_span || "", tags: [it.type] };
+      inferred("type");
+      break;
+    case "idea":
+      out.data = { text: d.text || it.evidence_span || "", tags: Array.isArray(d.tags) ? d.tags : [] };
+      break;
+    default:
+      out.data = { ...d };
+  }
+  for (const k of Object.keys(out.data)) if (out.data[k] === undefined) delete out.data[k];
+  return out;
+}
+
+export { isoDate };

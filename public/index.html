@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5fb">
+<title>Personal Life OS</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="เมนูหลัก">
+    <div class="brand">Life OS</div>
+    <button class="nav-item active" data-view="today">Today</button>
+    <button class="nav-item" data-view="study">Study</button>
+    <button class="nav-item" data-view="finance">Finance</button>
+    <button class="nav-item" data-view="life">My Life</button>
+    <button class="nav-item" data-view="progress">Progress</button>
+    <div class="nav-sep"></div>
+    <button class="nav-item" data-view="more">ตั้งค่า &amp; ข้อมูล</button>
+  </nav>
+
+  <main id="main">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow" id="dateLabel">วันนี้</div>
+        <h1 id="viewTitle">Today</h1>
+      </div>
+      <div class="topbar-right">
+        <span id="netBadge" class="badge warn" hidden>ออฟไลน์</span>
+        <span id="stopBadge" class="badge danger" hidden>Emergency Stop</span>
+        <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า">⋯</button>
+      </div>
+    </header>
+
+    <section id="view-today" class="view">
+      <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
+        <span id="inboxText"></span><span aria-hidden="true">›</span>
+      </a>
+      <div class="card next" id="nextCard"></div>
+      <div class="grid">
+        <div>
+          <h2>ตารางวันนี้</h2>
+          <ol class="timeline" id="timeline"></ol>
+        </div>
+        <div>
+          <h2>งานที่ควรทำ <small id="taskCount"></small></h2>
+          <ul class="tasks" id="tasks"></ul>
+          <details class="done-box"><summary id="doneSummary">ทำเสร็จวันนี้</summary><ul id="doneList" class="plain"></ul></details>
+        </div>
+      </div>
+      <div class="card stat"><span>ใช้จ่ายวันนี้</span><strong id="spendToday">–</strong></div>
+    </section>
+
+    <section id="view-finance" class="view" hidden>
+      <div class="card stat-row">
+        <div><span>รายจ่ายเดือนนี้</span><strong id="finExpense">–</strong></div>
+        <div><span>รายรับเดือนนี้</span><strong id="finIncome">–</strong></div>
+      </div>
+      <h2>ตามหมวด</h2>
+      <ul class="bars" id="finCats"></ul>
+      <h2>รายการ</h2>
+      <ul class="plain list" id="finList"></ul>
+    </section>
+
+    <section id="view-placeholder" class="view" hidden>
+      <div class="card empty"><p id="phText"></p></div>
+    </section>
+
+    <section id="view-more" class="view" hidden>
+      <div class="card">
+        <h2>สิทธิ์ของ AI</h2>
+        <label class="row"><span>Emergency Stop<br><small>ทุกอย่างต้องกดยืนยันก่อนบันทึก</small></span><input type="checkbox" id="setStop"></label>
+        <label class="row"><span>บันทึกรายจ่ายอัตโนมัติถ้าต่ำกว่า (บาท)</span><input type="number" id="setLimit" min="0" max="100000" step="50"></label>
+        <label class="row"><span>เวลากดย้อนกลับ (วินาที)</span><input type="number" id="setUndo" min="5" max="60"></label>
+        <label class="row"><span>ความยาวนัดหมายเมื่อไม่ระบุเวลาจบ (นาที)</span><input type="number" id="setEvMin" min="15" max="240" step="15"></label>
+        <button class="btn" id="saveSettings">บันทึกการตั้งค่า</button>
+      </div>
+      <div class="card">
+        <h2>ข้อมูลของฉัน</h2>
+        <a class="btn ghost" href="/api/export" download>ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a>
+      </div>
+      <div class="card">
+        <h2>Activity Log</h2>
+        <ul class="plain log" id="activity"></ul>
+      </div>
+    </section>
+  </main>
+
+  <aside class="capture-panel" id="capturePanel" aria-label="Quick Capture">
+    <div class="sheet-handle mobile-only"></div>
+    <div class="capture-head">
+      <h2>บอก AI</h2>
+      <button class="icon-btn mobile-only" id="closeCapture" aria-label="ปิด">✕</button>
+    </div>
+    <div class="feed" id="feed">
+      <p class="hint">พิมพ์ได้เลย เช่น <em>กินข้าว 65 วันนี้มีประชุมตอน 13:00</em><br>หรือถาม <em>เดือนนี้ใช้เงินไปเท่าไหร่</em></p>
+    </div>
+    <form class="composer" id="composer">
+      <textarea id="input" rows="2" maxlength="2000" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
+      <button class="send" type="submit" aria-label="ส่ง">ส่ง</button>
+    </form>
+    <div class="kbd-hint desktop-only">Ctrl/⌘ + K เพื่อเปิดจากทุกหน้า</div>
+  </aside>
+
+  <nav class="bottombar mobile-only" aria-label="เมนูหลัก">
+    <button class="tab active" data-view="today">Today</button>
+    <button class="tab" data-view="study">Study</button>
+    <button class="fab" id="openCapture" aria-label="บอก AI">+</button>
+    <button class="tab" data-view="finance">Finance</button>
+    <button class="tab" data-view="life">My Life</button>
+  </nav>
+  <div class="scrim mobile-only" id="scrim" hidden></div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

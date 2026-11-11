@@ -1,0 +1,206 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleApi } from "../src/worker.js";
+import { makeD1 } from "./d1shim.js";
+import { verifyAccessJwt, _resetJwksCache } from "../src/auth.js";
+import { normalize } from "../src/core/normalize.js";
+
+const ME = "me@example.com";
+const env = (db, extra = {}) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, EXTRACT_MODE: "rules", ...extra });
+let n = 0;
+async function call(e, method, path, body, { host = "localhost", headers = {}, deps } = {}) {
+  const url = new URL(`http://${host}${path}`);
+  const req = new Request(url, { method, headers: { "content-type": "application/json", ...(method !== "GET" ? { "x-requested-with": "plos" } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const res = await handleApi(req, e, url, deps);
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+const capture = (e, text, key = `key-${++n}-xxxxxxxx`, deps) => call(e, "POST", "/api/captures", { text, idempotency_key: key, client_time: new Date().toISOString() }, { deps });
+
+test("AC-05 end-to-end: multi-intent text → expense in DB (satang), event in inbox with default end", async () => {
+  const db = makeD1(); const e = env(db);
+  const r = await capture(e, "กินข้าว 65 วันนี้มีประชุมตอน 13:00");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.overall, "partial_success");
+  const [tx, ev] = r.body.items;
+  assert.equal(tx.status, "saved");
+  const row = db.raw.prepare("SELECT * FROM transactions WHERE id=?").get(tx.record_id);
+  assert.equal(row.amount_satang, 6500);
+  assert.equal(row.category, "Food");
+  assert.equal(row.user_email, ME);
+  assert.equal(ev.status, "needs_confirmation");
+  assert.match(ev.proposed.start, /T13:00:00\+07:00$/);
+  assert.match(ev.proposed.end, /T14:00:00\+07:00$/);
+  const inbox = await call(e, "GET", "/api/inbox");
+  assert.equal(inbox.body.items.length, 1);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures").get().n, 1, "raw capture stored");
+  assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='capture_processed'").get().n >= 1, "audit log written");
+});
+
+test("confirm pending event → event appears in Today; second confirm refused", async () => {
+  const db = makeD1(); const e = env(db);
+  const r = await capture(e, "วันนี้มีประชุมตอน 13:00");
+  const pid = r.body.items[0].pending_id;
+  const c = await call(e, "POST", `/api/inbox/${pid}`, { action: "confirm" });
+  assert.equal(c.status, 200);
+  const today = await call(e, "GET", "/api/today");
+  assert.equal(today.body.events.length, 1);
+  assert.equal(today.body.events[0].title, "ประชุม");
+  assert.equal((await call(e, "POST", `/api/inbox/${pid}`, { action: "confirm" })).status, 409);
+});
+
+test("AC-07: same idempotency key twice → one transaction", async () => {
+  const db = makeD1(); const e = env(db);
+  const a = await capture(e, "กาแฟ 55", "same-key-123456");
+  const b = await capture(e, "กาแฟ 55", "same-key-123456");
+  assert.deepEqual(a.body, b.body);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n, 1);
+});
+
+test("possible duplicate within 10 minutes → needs confirmation, not auto-saved", async () => {
+  const db = makeD1(); const e = env(db);
+  await capture(e, "กาแฟ 55");
+  const r = await capture(e, "กาแฟ 55");
+  assert.equal(r.body.items[0].status, "needs_confirmation");
+  assert.ok(r.body.items[0].reasons.includes("possible_duplicate"));
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n, 1);
+});
+
+test("AC-09: undo inside window deletes; outside window refused", async () => {
+  const db = makeD1(); const e = env(db);
+  const r = await capture(e, "ข้าวมันไก่ 50");
+  const id = r.body.items[0].record_id;
+  assert.equal((await call(e, "POST", "/api/undo", { record_id: id })).status, 200);
+  assert.equal((await call(e, "GET", "/api/today")).body.spend_today_thb, 0);
+  assert.ok(db.raw.prepare("SELECT deleted_at FROM transactions WHERE id=?").get(id).deleted_at, "soft-deleted, kept for audit");
+  const r2 = await capture(e, "ชาไข่มุก 45");
+  const id2 = r2.body.items[0].record_id;
+  db.raw.prepare("UPDATE transactions SET created_at=? WHERE id=?").run(new Date(Date.now() - 60000).toISOString(), id2);
+  const u = await call(e, "POST", "/api/undo", { record_id: id2 });
+  assert.equal(u.status, 409);
+  assert.equal(u.body.error, "undo_window_passed");
+});
+
+test("AC-06: DB write failure is never reported as saved; raw text survives", async () => {
+  const db = makeD1({ failOn: /INSERT INTO transactions/ }); const e = env(db);
+  const r = await capture(e, "ข้าวผัด 60");
+  assert.equal(r.body.items[0].status, "failed");
+  assert.equal(r.body.overall, "failed");
+  assert.equal(db.raw.prepare("SELECT text FROM captures").get().text, "ข้าวผัด 60");
+});
+
+test("expense over limit and emergency stop → confirmation instead of auto-save", async () => {
+  const db = makeD1(); const e = env(db);
+  assert.equal((await capture(e, "ค่าหอ 3500")).body.items[0].status, "needs_confirmation");
+  await call(e, "PUT", "/api/settings", { emergencyStop: true });
+  assert.equal((await capture(e, "น้ำ 10")).body.items[0].status, "needs_confirmation");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n, 0);
+});
+
+test("fixed-event conflict → flagged, nothing moved", async () => {
+  const db = makeD1(); const e = env(db);
+  const a = await capture(e, "วันนี้มีเรียนตอน 13:00");
+  await call(e, "POST", `/api/inbox/${a.body.items[0].pending_id}`, { action: "confirm" });
+  const b = await capture(e, "วันนี้มีประชุมตอน 13:30");
+  assert.ok(b.body.items[0].reasons.includes("conflict"));
+  assert.equal(b.body.items[0].conflicts.length, 1);
+  const ev = db.raw.prepare("SELECT start FROM events").all();
+  assert.equal(ev.length, 1);
+  assert.match(ev[0].start, /T13:00/);
+});
+
+test("tasks: create, start, complete; priority order puts overdue first with reasons", async () => {
+  const db = makeD1(); const e = env(db);
+  const late = (await call(e, "POST", "/api/tasks", { title: "ส่งรายงาน", due: "2020-01-01T23:59:00+07:00" })).body;
+  const t = (await call(e, "POST", "/api/tasks", { title: "อ่านบท 3", priority: "high" })).body;
+  const today = await call(e, "GET", "/api/today");
+  assert.equal(today.body.next_action.id, late.id);
+  assert.match(today.body.next_action.reason, /เลยกำหนด/);
+  assert.equal((await call(e, "POST", `/api/tasks/${t.id}/action`, { action: "start" })).body.status, "in_progress");
+  assert.equal((await call(e, "POST", `/api/tasks/${t.id}/action`, { action: "complete" })).body.status, "done");
+  const t2 = await call(e, "GET", "/api/today");
+  assert.equal(t2.body.done_today.length, 1);
+  assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='task_complete' AND actor='user'").get().n === 1);
+});
+
+test("delete requires explicit confirmation", async () => {
+  const db = makeD1(); const e = env(db);
+  const t = (await call(e, "POST", "/api/tasks", { title: "x" })).body;
+  assert.equal((await call(e, "DELETE", `/api/records/${t.id}`, {})).status, 428);
+  assert.equal((await call(e, "DELETE", `/api/records/${t.id}`, { confirm: true })).status, 200);
+});
+
+test("data isolation: another account sees nothing and cannot confirm my items", async () => {
+  const db = makeD1(); const mine = env(db); const theirs = env(db, { DEV_EMAIL: "other@example.com" });
+  const r = await capture(mine, "กินข้าว 65 วันนี้มีประชุมตอน 13:00");
+  const pid = r.body.items[1].pending_id;
+  assert.equal((await call(theirs, "GET", "/api/today")).body.spend_today_thb, 0);
+  assert.equal((await call(theirs, "GET", "/api/inbox")).body.items.length, 0);
+  assert.equal((await call(theirs, "POST", `/api/inbox/${pid}`, { action: "confirm" })).status, 404);
+  assert.equal((await call(theirs, "POST", "/api/undo", { record_id: r.body.items[0].record_id })).status, 404);
+  const ex = await call(theirs, "GET", "/api/export");
+  assert.equal(ex.body.transactions.length, 0);
+});
+
+test("auth: fail closed", async () => {
+  const db = makeD1();
+  assert.equal((await call(env(db), "GET", "/api/today", null, { host: "plos.example.com" })).status, 403, "dev mode refused off localhost");
+  assert.equal((await call({ DB: db }, "GET", "/api/today")).status, 503, "no Access config → refused");
+  const prod = { DB: db, ACCESS_TEAM_DOMAIN: "t.cloudflareaccess.com", ACCESS_AUD: "aud1", ALLOWED_EMAIL: ME };
+  assert.equal((await call(prod, "GET", "/api/today")).status, 401, "no token → refused");
+  assert.equal((await call(env(db), "POST", "/api/tasks", { title: "x" }, { headers: { "x-requested-with": "" } })).status, 403, "csrf header required");
+});
+
+test("Access JWT verification: valid, wrong email, wrong audience, expired, tampered", async () => {
+  _resetJwksCache();
+  const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };
+  const fetchMock = async () => new Response(JSON.stringify({ keys: [jwk] }));
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const sign = async (payload) => {
+    const h = b64({ alg: "RS256", kid: "k1" }), p = b64(payload);
+    const s = Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, new TextEncoder().encode(`${h}.${p}`))).toString("base64url");
+    return `${h}.${p}.${s}`;
+  };
+  const e = { ACCESS_TEAM_DOMAIN: "t.cloudflareaccess.com", ACCESS_AUD: "aud1", ALLOWED_EMAIL: ME };
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  assert.equal((await verifyAccessJwt(await sign({ aud: ["aud1"], email: ME, exp }), e, fetchMock)).ok, true);
+  assert.equal((await verifyAccessJwt(await sign({ aud: ["aud1"], email: "x@y.z", exp }), e, fetchMock)).why, "email");
+  assert.equal((await verifyAccessJwt(await sign({ aud: ["other"], email: ME, exp }), e, fetchMock)).why, "audience");
+  assert.equal((await verifyAccessJwt(await sign({ aud: ["aud1"], email: ME, exp: 1 }), e, fetchMock)).why, "expired");
+  const good = await sign({ aud: ["aud1"], email: ME, exp });
+  const [h, , s] = good.split(".");
+  const forged = `${h}.${b64({ aud: ["aud1"], email: ME, exp: exp + 99999 })}.${s}`;
+  assert.equal((await verifyAccessJwt(forged, e, fetchMock)).why, "signature");
+});
+
+test("Claude path: model output is normalized; dates computed in code; model failure keeps raw", async () => {
+  const db = makeD1(); const e = env(db, { EXTRACT_MODE: "claude", ANTHROPIC_API_KEY: "test" });
+  const modelJson = { items: [
+    { type: "transaction", confidence: 0.95, evidence_span: "ค่าวิน 40", data: { direction: "expense", amount: 40, category: "Transport", description: "ค่าวิน", date_phrase: null } },
+    { type: "task", confidence: 0.92, evidence_span: "ส่งการบ้านเลขก่อนวันศุกร์", data: { title: "ส่งการบ้านเลข", due_phrase: "ก่อนวันศุกร์", priority: null } },
+  ] };
+  let sent;
+  const fetchOk = async (u, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(modelJson) }] })); };
+  const r = await capture(e, "ค่าวิน 40 ส่งการบ้านเลขก่อนวันศุกร์", undefined, { fetch: fetchOk });
+  assert.equal(sent.model, "claude-haiku-5-5");
+  assert.equal(r.body.overall, "success");
+  const task = db.raw.prepare("SELECT * FROM tasks").get();
+  assert.match(task.due, /T23:59:00\+07:00$/);
+  const fetchFail = async () => new Response("overloaded", { status: 529 });
+  const f = await capture(e, "อะไรก็ได้ 99", undefined, { fetch: fetchFail });
+  assert.equal(f.body.overall, "failed");
+  assert.equal(f.body.reason, "ai_error");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures WHERE text='อะไรก็ได้ 99'").get().n, 1);
+});
+
+test("normalize: ambiguous weekday asks with options; routine log kept as idea", () => {
+  const n = normalize({ items: [
+    { type: "event", confidence: 0.9, data: { title: "สอบ", date_phrase: "ศุกร์หน้า", time_phrase: "9.00" } },
+    { type: "routine_log", confidence: 0.9, evidence_span: "ตีแบดสองชั่วโมง", data: { text: "ตีแบดสองชั่วโมง" } },
+  ] }, { client_time: "2026-11-11T11:13:00+07:00" });
+  assert.deepEqual(n.items[0].missing_fields, ["start"]);
+  assert.deepEqual(n.items[0].options.start, ["2026-11-13", "2026-11-20"]);
+  assert.equal(n.items[1].type, "idea");
+  assert.deepEqual(n.items[1].data.tags, ["routine_log"]);
+});

@@ -1,0 +1,23 @@
+name = "personal-life-os"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "plos-db"
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "migrations"
+
+[vars]
+APP_VERSION = "0.1.0"
+EXTRACT_MODEL = "claude-haiku-5-5"
+DAILY_CAPTURE_LIMIT = "300"
+# Set at deploy time from GitHub repository variables (never committed):
+# ALLOWED_EMAIL, ACCESS_TEAM_DOMAIN, ACCESS_AUD

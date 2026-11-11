@@ -1,0 +1,56 @@
+// Authentication (APP-05). Production: Cloudflare Access in front of the app, AND the Worker verifies
+// the Access JWT itself (signature, audience, expiry, allowed email). Anything missing → request refused.
+let jwksCache = { at: 0, keys: null, domain: null };
+
+const b64urlToBytes = (s) => {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+};
+const b64urlJson = (s) => JSON.parse(new TextDecoder().decode(b64urlToBytes(s)));
+
+async function getKeys(domain, fetchImpl) {
+  if (jwksCache.keys && jwksCache.domain === domain && Date.now() - jwksCache.at < 3600_000) return jwksCache.keys;
+  const res = await fetchImpl(`https://${domain}/cdn-cgi/access/certs`);
+  if (!res.ok) throw new Error("certs fetch failed");
+  const { keys } = await res.json();
+  jwksCache = { at: Date.now(), keys, domain };
+  return keys;
+}
+
+export async function verifyAccessJwt(token, env, fetchImpl = fetch, nowSec = Math.floor(Date.now() / 1000)) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) return { ok: false, why: "malformed" };
+  let header, payload;
+  try { header = b64urlJson(parts[0]); payload = b64urlJson(parts[1]); } catch { return { ok: false, why: "malformed" }; }
+  if (header.alg !== "RS256") return { ok: false, why: "alg" };
+  const keys = await getKeys(env.ACCESS_TEAM_DOMAIN, fetchImpl);
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) return { ok: false, why: "kid" };
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  if (!valid) return { ok: false, why: "signature" };
+  const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!aud.includes(env.ACCESS_AUD)) return { ok: false, why: "audience" };
+  if (!payload.exp || payload.exp < nowSec) return { ok: false, why: "expired" };
+  if (String(payload.email || "").toLowerCase() !== String(env.ALLOWED_EMAIL || "").toLowerCase()) return { ok: false, why: "email" };
+  return { ok: true, email: payload.email.toLowerCase() };
+}
+
+export async function authenticate(request, env, fetchImpl = fetch) {
+  const url = new URL(request.url);
+  if (env.AUTH_MODE === "dev") {
+    // Dev mode only works on localhost, so a mis-set variable in production cannot open the app.
+    if (["localhost", "127.0.0.1"].includes(url.hostname) && env.DEV_EMAIL) return { ok: true, email: env.DEV_EMAIL };
+    return { ok: false, status: 403, why: "dev_mode_not_local" };
+  }
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || !env.ALLOWED_EMAIL) return { ok: false, status: 503, why: "auth_not_configured" };
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token) return { ok: false, status: 401, why: "no_token" };
+  try {
+    const r = await verifyAccessJwt(token, env, fetchImpl);
+    return r.ok ? r : { ok: false, status: 403, why: r.why };
+  } catch {
+    return { ok: false, status: 503, why: "auth_check_failed" };
+  }
+}
+export const _resetJwksCache = () => { jwksCache = { at: 0, keys: null, domain: null }; };

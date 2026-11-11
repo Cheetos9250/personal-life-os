@@ -1,0 +1,238 @@
+// Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
+const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", routine_log: "กิจวัตร", study_update: "การเรียน" };
+const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
+  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว" };
+const REASON = { default_applied: "ใช้เวลาจบเริ่มต้น", conflict: "ชนกับนัดหมายที่ล็อกไว้", possible_duplicate: "อาจซ้ำกับรายการก่อนหน้า", amount_over_limit: "ยอดเกินเพดานบันทึกอัตโนมัติ",
+  income: "รายรับต้องยืนยัน", medium_confidence: "AI ไม่แน่ใจนัก", low_confidence: "AI ไม่แน่ใจ", missing_fields: "ข้อมูลไม่ครบ", validation_issue: "ข้อมูลไม่ผ่านการตรวจ",
+  emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์" };
+const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let data = null; try { data = await res.json(); } catch {}
+  if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
+  return data;
+}
+function toast(text, action) {
+  const t = $("#toast"); t.textContent = text; t.hidden = false;
+  if (action) { const b = document.createElement("button"); b.textContent = action.label; b.onclick = () => { action.fn(); t.hidden = true; }; t.append(b); }
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), action?.ms || 3500);
+}
+
+// ---------- Navigation ----------
+const TITLES = { today: "Today", study: "Study", finance: "Finance", life: "My Life", progress: "Progress", more: "ตั้งค่า & ข้อมูล" };
+const PH = { study: "Study จะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
+  life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
+let view = "today";
+function show(v) {
+  view = v;
+  document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
+  $("#viewTitle").textContent = TITLES[v];
+  if (v === "today") { $("#view-today").hidden = false; loadToday(); }
+  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance(); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore(); }
+  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
+}
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+
+// ---------- Today ----------
+async function loadToday() {
+  let d;
+  try { d = await api("/api/today"); } catch (e) { $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`; return; }
+  const dt = new Date(`${d.date}T12:00:00+07:00`);
+  $("#dateLabel").textContent = dt.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
+  $("#stopBadge").hidden = !d.emergency_stop;
+  $("#inboxBanner").hidden = !d.inbox_count;
+  $("#inboxText").textContent = `${d.inbox_count} รายการรอคุณตรวจ`;
+  const n = d.next_action, ev = d.next_event;
+  $("#nextCard").innerHTML = n
+    ? `<div class="label">ทำอันนี้ก่อน</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
+       <div class="actions">${n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
+       ${ev ? `<div class="why" style="margin-top:10px">ถัดไปในตาราง: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
+    : ev ? `<div class="label">ถัดไป</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">ไม่มีงานค้าง</div>`
+    : `<div class="label">วันนี้</div><div class="title">ยังไม่มีงานหรือนัด</div><div class="why">กด + แล้วพิมพ์สิ่งที่ต้องทำได้เลย</div>`;
+  const nowStr = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 19);
+  $("#timeline").innerHTML = d.events.length ? d.events.map((e) => `<li class="${e.end.slice(0, 19) < nowStr ? "past" : ""}"><span class="t">${esc(hhmm(e.start))}<br>${esc(hhmm(e.end))}</span>
+      <span><span class="ev">${esc(e.title)}</span>${e.schedule_type === "fixed" ? '<span class="pill">ล็อก</span>' : '<span class="pill flex">ยืดหยุ่น</span>'}
+      ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">เวลาจบตั้งอัตโนมัติ</div>' : ""}</span></li>`).join("")
+    : `<li><span class="t">—</span><span class="meta">ไม่มีนัดวันนี้</span></li>`;
+  $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}</div><div class="why">${esc(t.reason)}</div></div>
+      ${t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
+    || `<li><div class="body"><div class="why">ไม่มีงานค้าง</div></div></li>`;
+  $("#doneSummary").textContent = `ทำเสร็จวันนี้ (${d.done_today.length})`;
+  $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
+  $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} รายการ`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  b.disabled = true;
+  try { await api(`/api/tasks/${b.dataset.id}/action`, { method: "POST", body: { action: b.dataset.act } }); loadToday(); }
+  catch (err) { toast(`ทำไม่สำเร็จ: ${err.message}`); b.disabled = false; }
+});
+$("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
+
+// ---------- Finance ----------
+async function loadFinance() {
+  const d = await api("/api/transactions");
+  $("#finExpense").textContent = thb(d.expense_thb); $("#finIncome").textContent = thb(d.income_thb);
+  const max = Math.max(1, ...Object.values(d.by_category_thb));
+  $("#finCats").innerHTML = Object.entries(d.by_category_thb).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<li><span>${esc(k)}</span><span class="bar" style="width:${(v / max) * 100}%"></span><span class="v">${thb(v)}</span></li>`).join("") || "<li><span>ยังไม่มีรายจ่าย</span></li>";
+  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b></li>`).join("");
+}
+
+// ---------- More ----------
+async function loadMore() {
+  const s = await api("/api/settings");
+  $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
+  const a = await api("/api/activity");
+  $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("th-TH"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
+}
+$("#saveSettings").addEventListener("click", async () => {
+  const s = await api("/api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
+  $("#stopBadge").hidden = !s.emergencyStop; toast("บันทึกการตั้งค่าแล้ว"); loadMore();
+});
+
+// ---------- Capture ----------
+const panel = $("#capturePanel"), feed = $("#feed"), input = $("#input");
+function openCapture() { panel.classList.add("open"); $("#scrim").hidden = false; setTimeout(() => input.focus(), 50); }
+function closeCapture() { panel.classList.remove("open"); $("#scrim").hidden = true; }
+$("#openCapture").addEventListener("click", openCapture);
+$("#closeCapture").addEventListener("click", closeCapture);
+$("#scrim").addEventListener("click", closeCapture);
+document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } });
+
+const QKEY = "plos-queue";
+const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch { return []; } };
+const writeQ = (q) => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch {} };
+
+$("#composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim(); if (!text) return;
+  input.value = "";
+  const job = { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString() };
+  feed.querySelector(".hint")?.remove();
+  const u = document.createElement("div"); u.className = "msg-user"; u.textContent = text; feed.append(u);
+  const box = document.createElement("div"); feed.append(box);
+  await send(job, box);
+});
+
+async function send(job, box) {
+  if (!navigator.onLine) { writeQ([...readQ(), job]); box.innerHTML = resultCard({ type: "", status: "queued" }, "ยังไม่ได้ส่ง — จะส่งอัตโนมัติเมื่อกลับมาออนไลน์"); return; }
+  box.innerHTML = `<div class="msg-ai">กำลังอ่านข้อความ…</div>`;
+  try {
+    const r = await api("/api/captures", { method: "POST", body: job });
+    renderResult(r, box);
+    writeQ(readQ().filter((q) => q.idempotency_key !== job.idempotency_key));
+    if (view === "today") loadToday();
+  } catch (err) {
+    if (err.status === undefined || err.status >= 500) { writeQ([...readQ().filter((q) => q.idempotency_key !== job.idempotency_key), job]); }
+    box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${err.status >= 500 || err.status === undefined ? " — เก็บไว้ในเครื่องและจะลองส่งใหม่" : ""}</div></div>`;
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+window.addEventListener("online", async () => {
+  $("#netBadge").hidden = true;
+  const q = readQ(); if (!q.length) return;
+  toast(`ส่งข้อความที่ค้างไว้ ${q.length} รายการ`);
+  for (const job of q) { const box = document.createElement("div"); feed.append(box); await send(job, box); }
+});
+window.addEventListener("offline", () => ($("#netBadge").hidden = false));
+$("#netBadge").hidden = navigator.onLine;
+
+function describe(it) {
+  const d = it.proposed || it.data || {};
+  if (it.type === "transaction") return `${d.direction === "income" ? "รายรับ" : "รายจ่าย"} ${d.amount != null ? thb(d.amount) : "?"} · ${d.category || ""}${d.description ? ` · ${d.description}` : ""}`;
+  if (it.type === "event") return `${d.title || "?"} · ${d.start ? `${d.start.slice(0, 10)} ${hhmm(d.start)}–${hhmm(d.end)}` : "ยังไม่รู้วันเวลา"}`;
+  if (it.type === "task") return `${d.title || "?"}${d.due ? ` · ส่ง ${d.due.slice(0, 10)}` : ""}`;
+  if (it.type === "idea") return d.text || "";
+  return d.text || "";
+}
+function resultCard(it, extra = "") {
+  return `<div class="result" data-item><div class="top"><span class="kind">${esc(TYPE[it.type] || "")}</span><span class="status s-${esc(it.status)}">${esc(STATUS[it.status] || it.status)}</span></div>
+    <div class="detail">${esc(extra || describe(it))}</div>${(it.reasons || []).filter((r) => REASON[r]).length ? `<div class="detail">เหตุผล: ${esc(it.reasons.filter((r) => REASON[r]).map((r) => REASON[r]).join(", "))}</div>` : ""}</div>`;
+}
+function renderResult(r, box) {
+  const head = { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
+  const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
+  box.innerHTML = `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
+    (r.answer ? `<div class="msg-ai">${esc(r.answer)}</div>` : "");
+  for (const it of r.items.filter((i) => i.type !== "question")) {
+    const el = document.createElement("div"); el.innerHTML = resultCard(it); const card = el.firstElementChild; box.append(card);
+    if (it.status === "saved" && it.undo_until) addUndo(card, it);
+    if (it.pending_id) addPendingControls(card, { id: it.pending_id, type: it.type, status: it.status, data: it.proposed, missing: it.missing_fields || [], options: it.options });
+  }
+}
+function addUndo(card, it) {
+  const acts = document.createElement("div"); acts.className = "acts";
+  const b = document.createElement("button"); b.className = "btn small quiet"; acts.append(b); card.append(acts);
+  const tick = () => {
+    const left = Math.ceil((new Date(it.undo_until) - Date.now()) / 1000);
+    if (left <= 0) { acts.remove(); return; }
+    b.textContent = `ย้อนกลับ (${left})`; setTimeout(tick, 500);
+  };
+  b.onclick = async () => {
+    try { await api("/api/undo", { method: "POST", body: { record_id: it.record_id } }); card.querySelector(".status").className = "status s-undone"; card.querySelector(".status").textContent = STATUS.undone; acts.remove(); if (view === "today") loadToday(); }
+    catch (e) { toast(e.message); }
+  };
+  tick();
+}
+function addPendingControls(card, p) {
+  if (p.status === "unauthorized") { card.insertAdjacentHTML("beforeend", `<div class="acts"><button class="btn small quiet" data-go-settings>เปิดการตั้งค่าสิทธิ์</button></div>`); card.querySelector("[data-go-settings]").onclick = () => { closeCapture(); show("more"); }; return; }
+  const acts = document.createElement("div");
+  const editable = { transaction: ["amount"], event: ["title", "start", "end"], task: ["title", "due"], idea: [] }[p.type] || [];
+  const fields = [...new Set([...(p.missing || []), ...editable.filter((f) => p.status === "needs_info" || (p.missing || []).includes(f))])];
+  for (const f of fields) {
+    const opt = p.options?.[f];
+    const row = document.createElement("label"); row.className = "field";
+    row.innerHTML = `<span>${esc(FIELD[f] || f)}</span>`;
+    const inp = document.createElement("input"); inp.dataset.f = f;
+    inp.type = f === "amount" ? "number" : f === "title" ? "text" : "datetime-local";
+    const cur = p.data?.[f];
+    if (cur != null) inp.value = inp.type === "datetime-local" ? String(cur).slice(0, 16) : cur;
+    row.append(inp);
+    if (opt) for (const o of opt) { const c = document.createElement("button"); c.type = "button"; c.className = "btn small ghost"; c.textContent = o; c.onclick = () => (inp.value = `${o}T${hhmm(p.data?.start) || "09:00"}`); row.append(c); }
+    card.append(row);
+  }
+  acts.className = "acts";
+  const ok = document.createElement("button"); ok.className = "btn small"; ok.textContent = p.status === "needs_approval" ? "ยังทำไม่ได้ใน Phase 1" : "ยืนยัน";
+  ok.disabled = p.status === "needs_approval" || !["transaction", "task", "event", "idea"].includes(p.type);
+  const no = document.createElement("button"); no.className = "btn small quiet"; no.textContent = "ทิ้ง";
+  acts.append(ok, no); card.append(acts);
+  const finish = (label, cls) => { const s = card.querySelector(".status"); s.textContent = label; s.className = `status ${cls}`; acts.remove(); card.querySelectorAll(".field").forEach((x) => x.remove()); if (view === "today") loadToday(); };
+  ok.onclick = async () => {
+    const data = {};
+    card.querySelectorAll("input[data-f]").forEach((i) => {
+      if (!i.value) return;
+      data[i.dataset.f] = i.type === "number" ? Number(i.value) : i.type === "datetime-local" ? `${i.value.slice(0, 16)}:00+07:00` : i.value;
+    });
+    if (p.type === "event" && data.start && !data.end && p.data?.end) {
+      const dur = new Date(p.data.end) - new Date(p.data.start || p.data.end);
+      if (dur > 0) data.end = new Date(new Date(data.start).getTime() + dur + 7 * 3600e3).toISOString().slice(0, 19) + "+07:00";
+    }
+    try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "confirm", data } }); finish(STATUS.confirmed, "s-saved"); }
+    catch (e) { toast(e.message); }
+  };
+  no.onclick = async () => { try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("ทิ้งแล้ว", "s-discarded"); } catch (e) { toast(e.message); } };
+}
+async function loadInbox() {
+  const d = await api("/api/inbox");
+  feed.querySelector(".hint")?.remove();
+  const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `รายการรอตรวจ ${d.items.length} รายการ` : "ไม่มีรายการรอตรวจ"; feed.append(h);
+  for (const it of d.items) {
+    const el = document.createElement("div"); el.innerHTML = resultCard({ type: it.type, status: it.status, reasons: it.reasons, proposed: it.data }, null);
+    const card = el.firstElementChild; card.insertAdjacentHTML("afterbegin", `<div class="detail">“${esc(it.capture_text)}”</div>`); feed.append(card);
+    addPendingControls(card, { id: it.id, type: it.type, status: it.status, data: it.data, missing: it.missing, options: it.options });
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+show("today");
