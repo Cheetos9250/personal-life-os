@@ -21,6 +21,7 @@ binding = "AI"
 [vars]
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+WORKERS_AI_JSON_MODE = "off"
 DAILY_CAPTURE_LIMIT = "300"
 # Set at deploy time from GitHub repository variables (never committed):
 # ALLOWED_EMAIL, ACCESS_TEAM_DOMAIN, ACCESS_AUD
