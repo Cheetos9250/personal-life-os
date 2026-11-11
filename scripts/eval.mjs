@@ -62,7 +62,7 @@ async function evalCase(c) {
     const amountWrong = it.type === "transaction" && !wantAmt.includes(it.data.amount);
     if (!expectedSame || amountWrong) unsafeAutoSave++;
   }
-  return { text: c.text, want: wantTypes, got: gotTypes, intentOk, splitOk, amountOk, wantAmt, gotAmt, autoSaved, unsafeAutoSave, ms, usage, error };
+  return { raw: String(raw || '').slice(0, 600), text: c.text, want: wantTypes, got: gotTypes, intentOk, splitOk, amountOk, wantAmt, gotAmt, autoSaved, unsafeAutoSave, ms, usage, error };
 }
 
 const results = [];
