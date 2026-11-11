@@ -90,6 +90,7 @@ jobs:
         run: |
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "App URL: $URL"
+          for i in $(seq 1 12); do curl -fsS "$URL/api/health" && break; echo "waiting for workers.dev to propagate ($i)"; sleep 10; done
           curl -fsS "$URL/api/health"
           CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/today")
           echo "Unauthenticated /api/today → $CODE"
