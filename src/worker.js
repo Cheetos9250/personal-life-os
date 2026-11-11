@@ -5,7 +5,7 @@ import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
-import { extractWithClaude, extractWithRules, answerWithClaude } from "./extract.js";
+import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -52,12 +52,12 @@ export async function handleApi(request, env, url, deps = {}) {
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
-      model: useRules ? "rules" : env.EXTRACT_MODEL || "claude-haiku-5-5" };
-    const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : (r) => extractWithClaude(r, env, deps.fetch));
+      model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}` };
+    const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : (r) => extractWithAI(r, env, deps.fetch));
     const result = await processCapture(req, { extract, store, settings });
     if (result.items?.some((i) => i.type === "question") && !result.answer) {
       const ctx = await chatContext(db, auth.email);
-      result.answer = useRules ? null : await answerWithClaude(text, ctx, env, deps.fetch);
+      result.answer = useRules ? null : await answerWithAI(text, ctx, env, deps.fetch);
       if (!result.answer) result.answer = "ยังตอบคำถามนี้ไม่ได้ (AI ยังไม่พร้อม) — ดูข้อมูลได้ที่หน้า Today";
     }
     return J(result, result.overall === "in_progress" ? 409 : 200);

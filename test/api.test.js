@@ -204,3 +204,27 @@ test("normalize: ambiguous weekday asks with options; routine log kept as idea",
   assert.equal(n.items[1].type, "idea");
   assert.deepEqual(n.items[1].data.tags, ["routine_log"]);
 });
+
+test("Workers AI path (free tier): binding used, JSON parsed, response_format fallback works", async () => {
+  const db = makeD1();
+  const modelJson = { items: [{ type: "transaction", confidence: 0.95, evidence_span: "ข้าวมันไก่ 50", data: { direction: "expense", amount: 50, category: "Food", description: "ข้าวมันไก่" } }] };
+  const calls = [];
+  const AI = { run: async (model, input) => {
+    calls.push({ model, hasFormat: !!input.response_format });
+    if (input.response_format) throw new Error("response_format not supported");
+    return { response: JSON.stringify(modelJson) };
+  } };
+  const e = env(db, { EXTRACT_MODE: "ai", AI });
+  const r = await capture(e, "ข้าวมันไก่ 50");
+  assert.equal(r.body.items[0].status, "saved");
+  assert.equal(calls[0].model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+  assert.deepEqual(calls.map((c) => c.hasFormat), [true, false]);
+  assert.match(db.raw.prepare("SELECT model FROM captures").get().model, /^workers-ai:/);
+  const AIobj = { run: async () => ({ response: modelJson }) }; // some models return an object
+  const r2 = await capture(env(db, { EXTRACT_MODE: "ai", AI: AIobj }), "ข้าวมันไก่ 50 อีกจาน");
+  assert.ok(["saved", "needs_confirmation"].includes(r2.body.items[0].status));
+  const AIdown = { run: async () => { throw new Error("capacity"); } };
+  const r3 = await capture(env(db, { EXTRACT_MODE: "ai", AI: AIdown }), "กาแฟ 40");
+  assert.equal(r3.body.overall, "failed");
+  assert.equal(r3.body.reason, "ai_error");
+});

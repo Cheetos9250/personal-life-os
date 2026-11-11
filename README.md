@@ -7,7 +7,7 @@
 | หน้าแอป (PWA) | HTML/CSS/JS ไม่มี framework | `public/` |
 | API | Cloudflare Worker | `src/worker.js` |
 | ฐานข้อมูล | Cloudflare D1 (SQLite), เงินเก็บเป็นสตางค์ | `migrations/0001_init.sql` |
-| AI | Claude API (แปลภาษาเท่านั้น; วันที่ สิทธิ์ การบันทึก ทำในโค้ด) | `src/extract.js`, `src/core/` |
+| AI | Cloudflare Workers AI (ฟรีตามโควตารายวัน) — สลับเป็น Claude/OpenAI ได้ด้วย `AI_PROVIDER`; AI แปลภาษาเท่านั้น วันที่ สิทธิ์ การบันทึก ทำในโค้ด | `src/extract.js`, `src/core/` |
 | Login | Cloudflare Access + Worker ตรวจ JWT ซ้ำ (ปิดไว้ก่อนถ้าตั้งค่าไม่ครบ) | `src/auth.js` |
 | Deploy | GitHub Actions: test → D1 migrate → deploy → smoke test | `.github/workflows/deploy.yml` |
 
