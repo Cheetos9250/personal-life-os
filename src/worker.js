@@ -70,7 +70,16 @@ export async function handleApi(request, env, url, deps = {}) {
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
       model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}` };
-    const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : (r) => extractWithAI(r, env, deps.fetch));
+    const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : async (r) => {
+      try { return await extractWithAI(r, env, deps.fetch); }
+      catch (e) {
+        // Fallback mode: simple rules, and EVERY item needs the user's confirmation.
+        const x = extractWithRules(r);
+        x.fallback = e?.reason || "ai_error";
+        x.items.forEach((i) => { i.fallback = true; });
+        return x;
+      }
+    });
     const result = await processCapture(req, { extract, store, settings });
     if (result.items?.some((i) => i.type === "question") && !result.answer) {
       const ctx = await chatContext(db, auth.email);

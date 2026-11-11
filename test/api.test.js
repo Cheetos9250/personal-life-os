@@ -189,8 +189,8 @@ test("Claude path: model output is normalized; dates computed in code; model fai
   assert.match(task.due, /T23:59:00\+07:00$/);
   const fetchFail = async () => new Response("overloaded", { status: 529 });
   const f = await capture(e, "อะไรก็ได้ 99", undefined, { fetch: fetchFail });
-  assert.equal(f.body.overall, "failed");
-  assert.equal(f.body.reason, "ai_error");
+  assert.equal(f.body.fallback, "ai_error", "AI failure → fallback mode");
+  assert.ok(f.body.items.every((i) => i.status !== "saved"), "fallback never auto-saves");
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures WHERE text='อะไรก็ได้ 99'").get().n, 1);
 });
 
@@ -225,8 +225,8 @@ test("Workers AI path (free tier): binding used, JSON parsed, response_format fa
   assert.ok(["saved", "needs_confirmation"].includes(r2.body.items[0].status));
   const AIdown = { run: async () => { throw new Error("capacity"); } };
   const r3 = await capture(env(db, { EXTRACT_MODE: "ai", AI: AIdown }), "กาแฟ 40");
-  assert.equal(r3.body.overall, "failed");
-  assert.equal(r3.body.reason, "ai_error");
+  assert.equal(r3.body.fallback, "ai_error");
+  assert.equal(r3.body.items[0].status, "needs_confirmation");
 });
 
 test("parser recovers items from malformed model JSON; numeric strings become numbers", async () => {
@@ -266,4 +266,18 @@ test("passphrase login: wrong → 401, rate limit, success cookie works, tampere
   assert.equal((await login("correct horse battery staple", "9.9.9.9")).status, 429, "IP locked after 5 failures");
   assert.equal((await login("correct horse battery staple", "2.2.2.2")).status, 200, "other IP still fine");
   assert.equal((await handleApi(new Request("https://app.example/api/today"), { DB: db, APP_PASSPHRASE: "short" }, new URL("https://app.example/api/today"))).status, 503, "too-short passphrase = not configured");
+});
+
+test("fallback mode: AI down → rules extract, nothing auto-saved, everything waits for confirmation", async () => {
+  const db = makeD1();
+  const AIdown = { run: async () => { throw new Error("daily free allocation exceeded"); } };
+  const e = env(db, { EXTRACT_MODE: "ai", AI: AIdown });
+  const r = await capture(e, "กินข้าว 65 วันนี้มีประชุมตอน 13:00");
+  assert.equal(r.body.fallback, "ai_error");
+  assert.equal(r.body.items.length, 2);
+  assert.ok(r.body.items.every((i) => i.status === "needs_confirmation" && i.reasons.includes("ai_fallback")));
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n, 0, "nothing saved without confirmation");
+  const pid = r.body.items.find((i) => i.type === "transaction").pending_id;
+  assert.equal((await call(e, "POST", `/api/inbox/${pid}`, { action: "confirm" })).status, 200);
+  assert.equal(db.raw.prepare("SELECT amount_satang FROM transactions").get().amount_satang, 6500);
 });

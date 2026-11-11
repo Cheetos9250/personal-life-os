@@ -1,5 +1,6 @@
 // AI extraction (CAP-02/03). The model only reads language and quotes phrases; code resolves dates and validates.
 import { normalize } from "./core/normalize.js";
+import { resolveTime } from "./core/dateResolver.js";
 import { CATEGORIES } from "./core/validate.js";
 
 export const SYSTEM_PROMPT = `You convert one message from a Thai university student into JSON for a personal life app.
@@ -151,30 +152,43 @@ export function parseJsonLoose(text) {
   return items.length ? { items } : null;
 }
 
-/** Deterministic extractor for local development and tests only (no network). */
+/** Rule-based extractor: local development, tests, and the fallback when AI is unavailable. */
 export function extractWithRules(req) {
   const items = [];
-  const text = req.text;
-  for (const part of text.split(/\s+(?=วันนี้|พรุ่งนี้|มะรืน)|,|\n/)) {
+  const parts = req.text.split(/\s+(?=วันนี้|พรุ่งนี้|มะรืน|คืนนี้)|,|\n|\s+แล้ว(?:ก็)?\s*(?=อย่าลืม)/);
+  for (const part of parts) {
     const p = part.trim();
     if (!p) continue;
-    const time = p.match(/(\d{1,2}[:.]\d{2})/);
-    const money = p.match(/^(.*?)\s*(\d+(?:\.\d{1,2})?)\s*(บาท)?$/);
-    if (time) {
-      const datePhrase = (p.match(/วันนี้|พรุ่งนี้|มะรืน\S*|วัน\S+/) || [null])[0];
-      const title = p.replace(time[0], "").replace(/วันนี้|พรุ่งนี้|มะรืนนี้|มี|ตอน/g, "").trim() || "นัดหมาย";
-      items.push({ type: "event", confidence: 0.9, evidence_span: p, data: { title, date_phrase: datePhrase, time_phrase: time[0] } });
-    } else if (money) {
-      items.push({ type: "transaction", confidence: 0.9, evidence_span: p,
-        data: { direction: "expense", amount: Number(money[2]), category: /ข้าว|กิน|กาแฟ|ชา|น้ำ/.test(money[1]) ? "Food" : "Other", description: money[1].trim() } });
-    } else if (/^(ไอเดีย|idea)[:：]?/i.test(p)) {
-      items.push({ type: "idea", confidence: 0.95, evidence_span: p, data: { text: p.replace(/^(ไอเดีย|idea)[:：]?\s*/i, "") } });
-    } else if (/\?|ไหม|เท่าไหร่|อะไร/.test(p)) {
-      items.push({ type: "question", confidence: 0.9, evidence_span: p, data: { question: p } });
-    } else {
-      const due = p.match(/(ก่อน|ภายใน)?\s*(วัน)?(จันทร์|อังคาร|พุธ|พฤหัส\S*|ศุกร์|เสาร์|อาทิตย์|พรุ่งนี้)\S*/);
-      items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(due?.[0] || "", "").trim() || p, due_phrase: due?.[0] || null } });
+    const isQuestion = /\?|ไหม|มั้ย|เท่าไหร่|เท่าไร|อะไรบ้าง|ที่สุด/.test(p);
+    const isCommand = /^(ลบ|แก้|เลื่อน|ยกเลิก|ย้าย)/.test(p);
+    const isIdea = /^(ไอเดีย|idea|จดไว้|หัวข้อ)[:：]?/i.test(p) || /^(อยาก|คิดว่า|ถ้า.*ก็ดี)/.test(p);
+    const isDone = /(แล้ว|เสร็จ|จบแล้ว)$/.test(p) || /ไป\s*\d+\s*(นาที|ชั่วโมง|ชม|ใบ|ข้อ)/.test(p) || /^(เมื่อคืน|เช้านี้ตื่น)/.test(p) || /ได้\s*\d+\s*\/\s*\d+/.test(p);
+    const isTask = /^(อย่าลืม|ต้อง|ส่ง|ทำ|อ่าน|เตรียม|จอง|ลงทะเบียน|คืน|เขียน|โทร|แก้|สรุป|ปริ้น|ซักผ้า|ต่ออายุ)/.test(p);
+    const money = p.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(บาท)?\s*$/);
+    const time = p.match(/(\d{1,2}[:.]\d{2})/) ? p.match(/(\d{1,2}[:.]\d{2})/)[0] : (/(โมง|ทุ่ม|บ่าย|เที่ยง|ตี\s*\d)/.test(p) ? p : null);
+    const datePhrase = (p.match(/วันนี้|คืนนี้|พรุ่งนี้|มะรืนนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)?|\d{1,2}\/\d{1,2}\/\d{4}/) || [null])[0];
+    if (isQuestion) { items.push({ type: "question", confidence: 0.9, evidence_span: p, data: { question: p } }); continue; }
+    if (isCommand) { items.push({ type: "command", confidence: 0.9, evidence_span: p, data: { text: p } }); continue; }
+    if (isIdea) { items.push({ type: "idea", confidence: 0.95, evidence_span: p, data: { text: p.replace(/^(ไอเดีย|idea|จดไว้)[:：]?\s*/i, "") } }); continue; }
+    if (isDone) { items.push({ type: "routine_log", confidence: 0.9, evidence_span: p, data: { text: p } }); continue; }
+    if (time && resolveTime(time) && !isTask) {
+      const title = p.replace(/\d{1,2}[:.]\d{2}(\s*-\s*\d{1,2}[:.]\d{2})?/g, "").replace(datePhrase || "\u0000", "").replace(/มี|ตอน|เวลา/g, "").trim() || "นัดหมาย";
+      items.push({ type: "event", confidence: 0.9, evidence_span: p, data: { title, date_phrase: datePhrase, time_phrase: time } });
+      continue;
     }
+    if (money && !isTask && /\D/.test(p.replace(money[0], "").trim() || "x")) {
+      const desc = p.replace(money[0], "").replace(/^จ่าย/, "").trim();
+      const income = /(โอนมา|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา)/.test(desc);
+      const category = income ? (/เงินเดือน|พาร์ทไทม์/.test(desc) ? "Salary" : "Other")
+        : /ข้าว|กิน|กาแฟ|ชา|น้ำ|หมู|สลัด|อาหาร|เซเว่น|ขนม/.test(desc) ? "Food"
+        : /วิน|แท็กซี่|รถ|BTS|น้ำมัน|จักรยาน/.test(desc) ? "Transport"
+        : /หนังสือ|เรียน|ถ่ายเอกสาร|ปริ้น/.test(desc) ? "Education"
+        : /ยา|หมอ/.test(desc) ? "Health" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
+      items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc } });
+      continue;
+    }
+    const due = p.match(/(ก่อน|ภายใน)\s*\S+|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส\S*|ศุกร์|เสาร์|อาทิตย์)\S*|พรุ่งนี้/);
+    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || null } });
   }
   return normalize({ items }, req);
 }

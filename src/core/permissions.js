@@ -37,6 +37,7 @@ export function decide(item, settings = DEFAULTS) {
   }
   if (item.type === "event" && (item.defaultApplied || item.conflictsFixed)) bump("L2", item.conflictsFixed ? "conflict" : "default_applied");
   if (item.fromFile) bump("L2", "from_file");
+  if (item.fallback) bump("L2", "ai_fallback");
   if (item.possibleDuplicate) bump("L2", "possible_duplicate");
   if (item.type === "question") reasons.push("answer_only");
 

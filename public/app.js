@@ -8,7 +8,7 @@ const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "�
   failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว" };
 const REASON = { default_applied: "ใช้เวลาจบเริ่มต้น", conflict: "ชนกับนัดหมายที่ล็อกไว้", possible_duplicate: "อาจซ้ำกับรายการก่อนหน้า", amount_over_limit: "ยอดเกินเพดานบันทึกอัตโนมัติ",
   income: "รายรับต้องยืนยัน", medium_confidence: "AI ไม่แน่ใจนัก", low_confidence: "AI ไม่แน่ใจ", missing_fields: "ข้อมูลไม่ครบ", validation_issue: "ข้อมูลไม่ผ่านการตรวจ",
-  emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์" };
+  emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์", ai_fallback: "โหมดสำรอง: ตรวจก่อนบันทึก" };
 const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
 
 async function api(path, opts = {}) {
@@ -163,7 +163,8 @@ function resultCard(it, extra = "") {
 function renderResult(r, box) {
   const head = { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
   const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
-  box.innerHTML = `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
+  const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย กรุณาตรวจแต่ละรายการก่อนกดยืนยัน</div>` : "";
+  box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
     (r.answer ? `<div class="msg-ai">${esc(r.answer)}</div>` : "");
   for (const it of r.items.filter((i) => i.type !== "question")) {
     const el = document.createElement("div"); el.innerHTML = resultCard(it); const card = el.firstElementChild; box.append(card);
