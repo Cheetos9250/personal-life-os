@@ -14,6 +14,7 @@ const FIELD = { amount: "จำนวนเงิน", start: "วันเว�
 async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = null; try { data = await res.json(); } catch {}
+  if (res.status === 401 && data?.error === "login_required") { showLogin(); throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data }); }
   if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
   return data;
 }
@@ -233,6 +234,18 @@ async function loadInbox() {
   }
   feed.scrollTop = feed.scrollHeight;
 }
+
+// ---------- Login ----------
+function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").focus(), 50); }
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#loginErr").textContent = "";
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value }) });
+  const d = await res.json().catch(() => ({}));
+  if (res.ok) { $("#pass").value = ""; $("#login").hidden = true; show(view); return; }
+  $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
+});
+$("#logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } }); showLogin(); });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

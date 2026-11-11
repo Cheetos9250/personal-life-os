@@ -131,3 +131,10 @@ main { padding: 16px 16px 120px; max-width: 980px; margin: 0 auto; }
   .capture-panel { position: static; transform: none; height: 100dvh; border-radius: 0; border-left: 1px solid var(--line); box-shadow: none; }
   .toast { bottom: 24px; }
 }
+
+.login { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: grid; place-items: center; padding: 24px; }
+.login-card { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 28px 24px; width: min(360px, 100%); display: grid; gap: 12px; text-align: center; }
+.brand-big { font-weight: 800; font-size: 24px; color: var(--accent); }
+.login-card p { margin: 0; color: var(--muted); }
+.login-card input { padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+.login-err { color: var(--danger); font-size: 14px; min-height: 18px; }

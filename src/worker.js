@@ -1,5 +1,6 @@
 // Personal Life OS — Phase 1 Worker (API + static PWA).
 import { authenticate } from "./auth.js";
+import { passphraseConfigured, passphraseMatches, makeSession, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
 import { d1Store, tableFor } from "./store.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
@@ -27,6 +28,22 @@ export default {
 };
 
 export async function handleApi(request, env, url, deps = {}) {
+  // ---- Login / logout (passphrase mode) ----
+  if (url.pathname === "/api/login" && request.method === "POST") {
+    if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "ยังไม่ได้ตั้งรหัสผ่านของแอป");
+    const ip = request.headers.get("cf-connecting-ip") || "unknown";
+    if (await loginBlocked(env.DB, ip)) return err(429, "too_many_attempts", "ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 15 นาที");
+    const body = await request.json().catch(() => ({}));
+    const ok = await passphraseMatches(env, body.passphrase);
+    await recordAttempt(env.DB, ip, ok);
+    if (!ok) return err(401, "wrong_passphrase", "รหัสผ่านไม่ถูกต้อง");
+    const s = await makeSession(env);
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge) } });
+  }
+  if (url.pathname === "/api/logout" && request.method === "POST") {
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie() } });
+  }
   const auth = await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
   const method = request.method;

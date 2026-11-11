@@ -1,3 +1,4 @@
+import { passphraseConfigured, readSession, OWNER } from "./session.js";
 // Authentication (APP-05). Production: Cloudflare Access in front of the app, AND the Worker verifies
 // the Access JWT itself (signature, audience, expiry, allowed email). Anything missing → request refused.
 let jwksCache = { at: 0, keys: null, domain: null };
@@ -43,7 +44,13 @@ export async function authenticate(request, env, fetchImpl = fetch) {
     if (["localhost", "127.0.0.1"].includes(url.hostname) && env.DEV_EMAIL) return { ok: true, email: env.DEV_EMAIL };
     return { ok: false, status: 403, why: "dev_mode_not_local" };
   }
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || !env.ALLOWED_EMAIL) return { ok: false, status: 503, why: "auth_not_configured" };
+  const accessConfigured = env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD && env.ALLOWED_EMAIL;
+  if (!accessConfigured) {
+    // No Cloudflare Access: fall back to the app's own passphrase login (signed session cookie).
+    if (!passphraseConfigured(env)) return { ok: false, status: 503, why: "auth_not_configured" };
+    const s = await readSession(request, env);
+    return s ? { ok: true, email: OWNER } : { ok: false, status: 401, why: "login_required" };
+  }
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!token) return { ok: false, status: 401, why: "no_token" };
   try {

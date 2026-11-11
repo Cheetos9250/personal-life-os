@@ -240,3 +240,30 @@ test("parser recovers items from malformed model JSON; numeric strings become nu
   assert.deepEqual(two.items.map((i) => i.type), ["task", "idea"]);
   assert.equal(normalize({ items: [{ type: "transaction", confidence: 1, data: { amount: "สามสิบ" } }] }, { client_time: "2026-11-11T11:13:00+07:00" }).items[0].data.amount, undefined);
 });
+
+test("passphrase login: wrong → 401, rate limit, success cookie works, tampered/expired rejected", async () => {
+  const { makeSession } = await import("../src/session.js");
+  const db = makeD1();
+  const e = { DB: db, APP_PASSPHRASE: "correct horse battery staple" };
+  const login = (p, ip = "1.1.1.1") => handleApi(new Request("https://app.example/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos", "cf-connecting-ip": ip }, body: JSON.stringify({ passphrase: p }) }), e, new URL("https://app.example/api/login"));
+  const today = (cookie) => handleApi(new Request("https://app.example/api/today", { headers: cookie ? { cookie } : {} }), e, new URL("https://app.example/api/today"));
+  assert.equal((await today()).status, 401);
+  assert.equal((await login("wrong")).status, 401);
+  const ok = await login("correct horse battery staple");
+  assert.equal(ok.status, 200);
+  const sc = ok.headers.get("set-cookie");
+  assert.match(sc, /HttpOnly; Secure; SameSite=Strict/);
+  const cookie = sc.split(";")[0];
+  assert.equal((await today(cookie)).status, 200);
+  const [name, val] = cookie.split("=");
+  const tampered = `${name}=${val.slice(0, -3)}abc`;
+  assert.equal((await today(tampered)).status, 401);
+  const old = await makeSession(e, Math.floor(Date.now() / 1000) - 40 * 86400);
+  assert.equal((await today(`plos_session=${old.value}`)).status, 401, "expired");
+  const otherKey = await makeSession({ APP_PASSPHRASE: "a different passphrase!!" });
+  assert.equal((await today(`plos_session=${otherKey.value}`)).status, 401, "changing passphrase logs everyone out");
+  for (let i = 0; i < 5; i++) await login("nope", "9.9.9.9");
+  assert.equal((await login("correct horse battery staple", "9.9.9.9")).status, 429, "IP locked after 5 failures");
+  assert.equal((await login("correct horse battery staple", "2.2.2.2")).status, 200, "other IP still fine");
+  assert.equal((await handleApi(new Request("https://app.example/api/today"), { DB: db, APP_PASSPHRASE: "short" }, new URL("https://app.example/api/today"))).status, 503, "too-short passphrase = not configured");
+});
