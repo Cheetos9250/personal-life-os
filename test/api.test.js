@@ -228,3 +228,15 @@ test("Workers AI path (free tier): binding used, JSON parsed, response_format fa
   assert.equal(r3.body.overall, "failed");
   assert.equal(r3.body.reason, "ai_error");
 });
+
+test("parser recovers items from malformed model JSON; numeric strings become numbers", async () => {
+  const { parseJsonLoose } = await import("../src/extract.js");
+  const broken = `{"items':[{":{"type":"transaction","confidence":0.8,"evidence_span":"กินข้าว 65","data":{"direction":"expense","amount":"65","category":"Food"}}}`;
+  const p = parseJsonLoose(broken);
+  assert.equal(p.items.length, 1);
+  const n = normalize(p, { client_time: "2026-11-11T11:13:00+07:00" });
+  assert.equal(n.items[0].data.amount, 65);
+  const two = parseJsonLoose(`garbage {"type":"task","data":{"title":"a {b}"}} more {"type":"idea","data":{"text":"x \\"q\\""}}`);
+  assert.deepEqual(two.items.map((i) => i.type), ["task", "idea"]);
+  assert.equal(normalize({ items: [{ type: "transaction", confidence: 1, data: { amount: "สามสิบ" } }] }, { client_time: "2026-11-11T11:13:00+07:00" }).items[0].data.amount, undefined);
+});

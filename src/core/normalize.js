@@ -38,7 +38,8 @@ function normalizeItem(it, now) {
 
   switch (it.type) {
     case "transaction": {
-      out.data = { direction: d.direction === "income" ? "income" : "expense", amount: typeof d.amount === "number" ? d.amount : undefined,
+      const amt = typeof d.amount === "number" ? d.amount : typeof d.amount === "string" && /^\d+(\.\d{1,2})?$/.test(d.amount.replace(/,/g, "").trim()) ? Number(d.amount.replace(/,/g, "")) : undefined;
+      out.data = { direction: d.direction === "income" ? "income" : "expense", amount: amt,
         currency: "THB", category: d.category || "Other", description: d.description || "", reference: d.reference || undefined };
       if (!d.category) inferred("category");
       out.data.occurred_at = dateFrom(d.date_phrase, "occurred_at") || undefined;

@@ -7,6 +7,10 @@ on:
         description: "Workers AI model id"
         required: false
         default: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      json_mode:
+        description: "on | off"
+        required: false
+        default: "on"
 
 permissions:
   contents: read
@@ -23,7 +27,7 @@ jobs:
         with:
           node-version: 22
       - name: Run 100 Thai messages through the model
-        run: node scripts/eval.mjs --provider=workers-ai --model="${{ inputs.model }}" --out=eval-result.json
+        run: node scripts/eval.mjs --provider=workers-ai --model="${{ inputs.model }}" --json="${{ inputs.json_mode }}" --out=eval-result.json
       - uses: actions/upload-artifact@v4
         with:
           name: eval-result

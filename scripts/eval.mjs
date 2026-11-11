@@ -12,6 +12,7 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
 const provider = arg("provider", "workers-ai");
 const model = arg("model", DEFAULT_WORKERS_AI_MODEL);
 const out = arg("out", "eval-result.json");
+const jsonMode = arg("json", "on");
 const set = JSON.parse(readFileSync(new URL("../eval/thai-captures.json", import.meta.url)));
 const NOTE = new Set(["routine_log", "study_update", "idea"]);
 const cls = (t) => (NOTE.has(t) ? "note" : t);
@@ -26,7 +27,7 @@ async function runWorkersAI(text) {
     return j.result;
   };
   let res;
-  try { res = await call({ ...body, response_format: { type: "json_object" } }); }
+  try { res = jsonMode === "off" ? await call(body) : await call({ ...body, response_format: { type: "json_object" } }); }
   catch (e) { if (/401|403|10000/.test(e.message)) throw e; res = await call(body); }
   const resp = res?.response;
   return { text: typeof resp === "string" ? resp : JSON.stringify(resp), usage: res?.usage || null };
@@ -74,7 +75,7 @@ const multi = results.filter((r) => r.want.length > 1);
 const lat = results.map((r) => r.ms).sort((a, b) => a - b);
 const tok = results.reduce((a, r) => ({ in: a.in + (r.usage?.prompt_tokens || 0), out: a.out + (r.usage?.completion_tokens || 0) }), { in: 0, out: 0 });
 const summary = {
-  provider, model: provider === "rules" ? "rules" : model, cases: n,
+  provider, model: provider === "rules" ? "rules" : model, json_mode: jsonMode, cases: n,
   intent_accuracy: pct(results.filter((r) => r.intentOk).length),
   amount_accuracy: pct(amtCases.filter((r) => r.amountOk).length, amtCases.length),
   multi_item_split: pct(multi.filter((r) => r.splitOk).length, multi.length),
