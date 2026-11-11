@@ -7,6 +7,9 @@ import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
+import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
+import { OWNER } from "./session.js";
+const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -16,14 +19,16 @@ const nowIso = () => new Date().toISOString();
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
+    if (notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
+    if (event.cron === "15 0 * * *")
+      ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {
-      return await handleApi(request, env, url);
+      return await handleApi(request, env, url, { ctx });
     } catch (e) {
       console.error("api_error", e?.stack || e);
       return err(500, "server_error", "เกิดข้อผิดพลาดในระบบ ข้อมูลที่ส่งมายังถูกเก็บไว้ (ถ้าส่งถึงระบบแล้ว)");
@@ -112,7 +117,16 @@ export async function handleApi(request, env, url, deps = {}) {
     const done = (await db.prepare("SELECT id,title,completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at >= ?").bind(auth.email, new Date(new Date(dayStart).getTime()).toISOString()).all()).results;
     const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
-    const tasks = open.map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
+    let ext = [];
+    if (notionConfigured(env)) {
+      const st = await notionStatus(db, auth.email);
+      const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
+      if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
+      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
+        .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
+        .map((x) => ({ ...x, status: "todo", source: "notion", read_only: true }));
+    }
+    const tasks = [...open, ...ext].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
     const nowStr = toBkk(new Date());
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
@@ -210,13 +224,21 @@ export async function handleApi(request, env, url, deps = {}) {
       transactions: rows.map((r) => ({ ...r, amount_thb: r.amount_satang / 100 })), categories: CATEGORIES });
   }
 
+  // ---- Notion (read-only) ----
+  if (p[1] === "notion" && p[2] === "status" && method === "GET")
+    return J({ configured: notionConfigured(env), ...(await notionStatus(db, auth.email)) });
+  if (p[1] === "notion" && p[2] === "sync" && method === "POST") {
+    if (!notionConfigured(env)) return err(503, "notion_not_configured", "ยังไม่ได้เชื่อม Notion");
+    return J(await syncNotionTasks(env, auth.email, deps.fetch));
+  }
+
   // ---- Activity log, export, settings ----
   if (p[1] === "activity" && method === "GET") {
     return J({ items: (await db.prepare("SELECT at,actor,action,entity_type,entity_id,detail_json FROM activity_log WHERE user_email=? ORDER BY at DESC LIMIT 100").bind(auth.email).all()).results });
   }
   if (p[1] === "export" && method === "GET") {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
-    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings"])
+    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
@@ -268,5 +290,6 @@ async function chatContext(db, email) {
   const byCat = (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
   const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
-  return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, upcoming_events: events };
+  const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
+  return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
 }

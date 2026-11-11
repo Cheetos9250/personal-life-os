@@ -17,12 +17,13 @@ migrations_dir = "migrations"
 
 [triggers]
 # 00:15 UTC = 07:15 Asia/Bangkok, after the Workers AI free allocation resets
-crons = ["15 0 * * *"]
+crons = ["15 0 * * *", "*/15 * * * *"]  # 2nd: read-only Notion task sync
 
 [ai]
 binding = "AI"
 
 [vars]
+NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"

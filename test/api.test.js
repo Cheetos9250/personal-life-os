@@ -324,3 +324,49 @@ test("AI re-read skips captures the user already handled, and counts retries whi
   assert.equal(btn.status, 200);
   assert.equal(btn.body.still_failing, 1);
 });
+
+test("Notion sync is read-only, paginates, maps fields, closes finished tasks, and shows in Today", async () => {
+  const { syncNotionTasks, mapPage } = await import("../src/notion.js");
+  const db = makeD1();
+  const calls = [];
+  const page = (id, name, date, prio = "High") => ({ id, url: `https://www.notion.so/${id}`, last_edited_time: "2026-11-11T05:00:00.000Z",
+    properties: { Name: { type: "title", title: [{ plain_text: name }] }, Date: { type: "date", date: date ? { start: date } : null },
+      Priority: { type: "select", select: { name: prio } }, Done: { type: "checkbox", checkbox: false }, "Task Source": { type: "select", select: { name: "Google Classroom" } } } });
+  let round = 1;
+  const fetchMock = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    const b = JSON.parse(init.body);
+    if (round === 1 && !b.start_cursor) return new Response(JSON.stringify({ results: [page("p1", "ส่งการบ้านบัญชี", "2020-01-01"), page("p2", "อ่าน Eco", null, "Low")], has_more: true, next_cursor: "c2" }));
+    if (round === 1) return new Response(JSON.stringify({ results: [page("p3", "Quiz Math", "2026-11-12T09:00:00.000+07:00")], has_more: false }));
+    return new Response(JSON.stringify({ results: [page("p2", "อ่าน Eco บท 4", null, "Low")], has_more: false }));
+  };
+  const e = env(db, { NOTION_READ_TOKEN: "secret_x", NOTION_TASK_DATA_SOURCE: "ds-123" });
+  const r1 = await syncNotionTasks(e, ME, fetchMock);
+  assert.deepEqual(r1, { ok: true, open: 3, closed: 0 });
+  assert.ok(calls.every((c) => c.method === "POST" && /\/v1\/data_sources\/ds-123\/query$/.test(c.url)), "only the query endpoint is called");
+  assert.deepEqual(calls[0].body.filter, { property: "Done", checkbox: { equals: false } });
+  assert.equal(calls[1].body.start_cursor, "c2");
+  const rows = db.raw.prepare("SELECT source_id,title,due,priority,status FROM external_tasks ORDER BY source_id").all();
+  assert.equal(rows[0].due, "2020-01-01T23:59:00+07:00");
+  assert.equal(rows[2].due, "2026-11-12T09:00:00+07:00");
+  assert.equal(rows[1].priority, "low");
+
+  const today = await call(e, "GET", "/api/today");
+  const nt = today.body.tasks.find((t) => t.title === "ส่งการบ้านบัญชี");
+  assert.equal(nt.source, "notion");
+  assert.equal(nt.read_only, true);
+  assert.equal(today.body.next_action.title, "ส่งการบ้านบัญชี", "overdue Notion task ranks first");
+  assert.equal((await call(e, "POST", `/api/tasks/${nt.id}/action`, { action: "complete" })).status, 404, "app cannot complete Notion tasks");
+
+  round = 2;
+  const r2 = await syncNotionTasks(e, ME, fetchMock);
+  assert.deepEqual(r2, { ok: true, open: 1, closed: 2 });
+  assert.equal(db.raw.prepare("SELECT title FROM external_tasks WHERE source_id='p2'").get().title, "อ่าน Eco บท 4", "title updated");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1);
+
+  const bad = await syncNotionTasks(e, ME, async () => new Response("unauthorized", { status: 401 }));
+  assert.equal(bad.ok, false);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1, "failed sync closes nothing");
+  assert.match((await call(e, "GET", "/api/notion/status")).body.last_error, /401/);
+  assert.equal(mapPage(page("p9", "", null)).title, "(ไม่มีชื่อ)");
+});

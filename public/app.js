@@ -53,7 +53,7 @@ async function loadToday() {
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
     ? `<div class="label">ทำอันนี้ก่อน</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
+       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">เปิดใน Notion</a><span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">ถัดไปในตาราง: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">ถัดไป</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">ไม่มีงานค้าง</div>`
     : `<div class="label">วันนี้</div><div class="title">ยังไม่มีงานหรือนัด</div><div class="why">กด + แล้วพิมพ์สิ่งที่ต้องทำได้เลย</div>`;
@@ -63,8 +63,9 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">เวลาจบตั้งอัตโนมัติ</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">ไม่มีนัดวันนี้</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}</div><div class="why">${esc(t.reason)}</div></div>
-      ${t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
+  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">เปิดใน Notion</a>`;
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
+      ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">ไม่มีงานค้าง</div></div></li>`;
   $("#doneSummary").textContent = `ทำเสร็จวันนี้ (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
@@ -92,6 +93,9 @@ async function loadFinance() {
 async function loadMore() {
   const s = await api("/api/settings");
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
+  const ns = await api("/api/notion/status").catch(() => null);
+  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" : ns.last_error ? `ซิงก์ล่าสุดมีปัญหา: ${ns.last_error}` : ns.last_ok_at ? `ซิงก์ล่าสุด ${new Date(ns.last_ok_at).toLocaleString("th-TH")} · งานค้าง ${ns.open_count} งาน` : "รอซิงก์ครั้งแรก";
+  $("#notionSync").hidden = !ns?.configured;
   const a = await api("/api/activity");
   $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("th-TH"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
 }
@@ -250,6 +254,12 @@ async function loadInbox() {
   }
   feed.scrollTop = feed.scrollHeight;
 }
+
+$("#notionSync").addEventListener("click", async () => {
+  $("#notionSync").disabled = true;
+  try { const r = await api("/api/notion/sync", { method: "POST", body: {} }); toast(r.ok ? `ซิงก์ Notion แล้ว: งานค้าง ${r.open} งาน` : `ซิงก์ไม่สำเร็จ: ${r.error}`); loadMore(); }
+  catch (e) { toast(e.message); } finally { $("#notionSync").disabled = false; }
+});
 
 // ---------- Login ----------
 function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").focus(), 50); }

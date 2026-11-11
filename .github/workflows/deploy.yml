@@ -33,6 +33,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
+      NOTION_READ_TOKEN: ${{ secrets.NOTION_READ_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -86,6 +87,7 @@ jobs:
           elif [ -n "$APP_PASSPHRASE" ]; then echo "::error::APP_PASSPHRASE must be at least 12 characters"; exit 1;
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
+          if [ -n "$NOTION_READ_TOKEN" ]; then printf '%s' "$NOTION_READ_TOKEN" | npx wrangler secret put NOTION_READ_TOKEN; fi
 
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
