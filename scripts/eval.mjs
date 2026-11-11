@@ -89,7 +89,7 @@ writeFileSync(out, JSON.stringify({ summary, results }, null, 1));
 console.log(JSON.stringify(summary, null, 1));
 const misses = results.filter((r) => !r.intentOk || r.amountOk === false);
 console.log(`\nMisses (${misses.length}):`);
-for (const r of misses) console.log(`- ${r.text} | want ${r.want} got ${r.got}${r.amountOk === false ? ` | amount want ${r.wantAmt} got ${r.gotAmt}` : ""}${r.error ? ` | ERROR ${r.error}` : ""}`);
+for (const r of misses) console.log(`- ${r.text} | want ${r.want} got ${r.got}${r.amountOk === false ? ` | amount want ${r.wantAmt} got ${r.gotAmt}` : ""}${r.error ? ` | ERROR ${r.error}` : ""}\n    RAW: ${r.raw.replace(/\s+/g, " ").slice(0, 260)}`);
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Thai capture eval — ${summary.model}\n\n| metric | value |\n|---|---|\n${Object.entries(summary).map(([k, v]) => `| ${k} | ${v} |`).join("\n")}\n\n### Misses\n${misses.map((r) => `- ${r.text} → want \`${r.want}\` got \`${r.got}\`${r.amountOk === false ? ` amount ${r.gotAmt}` : ""}${r.error ? ` ERROR ${r.error.slice(0, 120)}` : ""}`).join("\n")}\n`);
 }
