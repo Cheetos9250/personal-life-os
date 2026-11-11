@@ -93,3 +93,4 @@ for (const r of misses) console.log(`- ${r.text} | want ${r.want} got ${r.got}${
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Thai capture eval — ${summary.model}\n\n| metric | value |\n|---|---|\n${Object.entries(summary).map(([k, v]) => `| ${k} | ${v} |`).join("\n")}\n\n### Misses\n${misses.map((r) => `- ${r.text} → want \`${r.want}\` got \`${r.got}\`${r.amountOk === false ? ` amount ${r.gotAmt}` : ""}${r.error ? ` ERROR ${r.error.slice(0, 120)}` : ""}`).join("\n")}\n`);
 }
+if (summary.errors === n) { console.error("::error::every call failed — check the token has Workers AI Read permission"); process.exit(1); }
