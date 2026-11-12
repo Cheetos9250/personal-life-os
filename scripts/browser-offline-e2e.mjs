@@ -140,8 +140,8 @@ async function main() {
           return out;
         });
         const approved=new Set(["/","/index.html","/styles.css","/app.js",
-          "/offline-queue.js","/manifest.json","/icon.svg"]);
-        assert.ok(paths.length>=7,"The public application shell should be cached");
+          "/balances.js","/offline-queue.js","/manifest.json","/icon.svg"]);
+        assert.ok(paths.length>=8,"The public application shell should be cached");
         assert.ok(paths.every(x=>approved.has(new URL(x.url).pathname)),
           "The Service Worker must only cache approved public shell assets");
         assert.ok(paths.every(x=>!new URL(x.url).search),
