@@ -35,6 +35,10 @@
         <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า">⋯</button>
       </div>
     </header>
+    <div id="pendingCapture" class="inbox-banner" role="status" hidden>
+      <span id="pendingCaptureText"></span>
+      <button type="button" class="btn small" id="retryPending">ลองส่งอีกครั้ง</button>
+    </div>
 
     <section id="view-today" class="view">
       <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
@@ -106,7 +110,7 @@
       <p class="hint">พิมพ์ได้เลย เช่น <em>กินข้าว 65 วันนี้มีประชุมตอน 13:00</em><br>หรือถาม <em>เดือนนี้ใช้เงินไปเท่าไหร่</em></p>
     </div>
     <form class="composer" id="composer">
-      <textarea id="input" rows="2" maxlength="2000" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
+      <textarea id="input" rows="2" maxlength="2000" autocomplete="off" autocorrect="off" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
       <button class="send" type="submit" aria-label="ส่ง">ส่ง</button>
     </form>
     <div class="kbd-hint desktop-only">Ctrl/⌘ + K เพื่อเปิดจากทุกหน้า</div>
@@ -128,6 +132,7 @@
     <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
     <button class="btn" type="submit">เข้าสู่ระบบ</button>
     <div class="login-err" id="loginErr" role="alert"></div>
+    <p id="loginPending" role="status" hidden></p>
   </form>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
