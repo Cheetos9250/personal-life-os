@@ -4,7 +4,7 @@
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 
-const BASE="http://127.0.0.1:8788";
+const BASE="https://127.0.0.1:8788";
 const SECRET="synthetic-browser-ci-passphrase-1234";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -27,7 +27,7 @@ async function main() {
   try {
     // Browser-mode login/logout is exercised against real local Worker/D1.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);
@@ -49,7 +49,7 @@ async function main() {
     // Actual browser offline events and fetch, with mock classification to
     // verify client queue logic deterministically and without a Workers AI bill.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         const sent=[];
@@ -87,7 +87,7 @@ async function main() {
     // An in-flight request must not restore old drafts on a public computer,
     // even if the server responds after a user explicitly clicks Logout.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);
@@ -128,7 +128,7 @@ async function main() {
     // Private API results must never enter CacheStorage, even when an authorized
     // session has fetched Today data. The app shell must still open offline.
     {
-      const context=await browser.newContext({serviceWorkers:"allow"});
+      const context=await browser.newContext({serviceWorkers:"allow",ignoreHTTPSErrors:true});
       try {
         const page=await context.newPage();
         await signIn(page);
@@ -176,7 +176,7 @@ async function main() {
     // Finance correction: only an explicit confirm dialog may soft-delete a
     // mistakenly classified transaction; totals and audit backend then update.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try {
         const page=await context.newPage();
         let deleted=0, gotConfirm=false;
@@ -216,7 +216,7 @@ async function main() {
     // Account balances: real local Wrangler + D1, without bank integrations or
     // real financial information. Only explicit user confirmation writes snapshots.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);
