@@ -143,3 +143,16 @@ test("Atomicity: failed D1 snapshot insert does not claim success or write audit
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM account_balance_snapshots").get().n,0);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='balance_snapshot_saved'").get().n,0);
 });
+
+test("Tombstone idempotency: deleted snapshot cannot be reported as an active saved balance",async()=>{
+  const db=makeD1(),e=env(db);
+  const a=(await create(e,"cash","cash")).data;
+  const original=await put(e,a.id,"100.25","deleted-key-unique1");
+  assert.equal(original.status,201);
+  await call(e,"DELETE","/api/accounts/"+a.id+"/snapshots/"+original.data.id,{confirm:true});
+  const replay=await put(e,a.id,"100.25","deleted-key-unique1");
+  assert.equal(replay.status,409);
+  assert.equal(replay.data.error,"snapshot_deleted");
+  assert.equal((await call(e,"GET","/api/accounts")).data.accounts[0].has_snapshot,false);
+  assert.equal((await put(e,a.id,"100.25","replacement-key-unique2")).status,201);
+});

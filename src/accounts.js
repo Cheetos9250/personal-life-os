@@ -95,9 +95,10 @@ export async function handleAccountsApi(db,email,method,p,body) {
     if(balance===null)return fail(400,"invalid_amount","ยอดเงินต้องเป็นบาท ไม่ติดลบ และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
     const key=String(body?.idempotency_key??"");
     if(!/^[\w.:-]{8,100}$/.test(key))return fail(400,"invalid_key","ต้องมีรหัสป้องกันการบันทึกซ้ำ");
-    const existing=await db.prepare("SELECT id,account_id,balance_satang FROM account_balance_snapshots WHERE user_email=? AND idempotency_key=?")
+    const existing=await db.prepare("SELECT id,account_id,balance_satang,deleted_at FROM account_balance_snapshots WHERE user_email=? AND idempotency_key=?")
       .bind(email,key).first();
     if(existing) {
+      if(existing.deleted_at)return fail(409,"snapshot_deleted","ประวัตินี้ถูกลบแล้ว โปรดส่งคำขอใหม่");
       if(existing.account_id!==p[2]||existing.balance_satang!==balance)return fail(409,"idempotency_conflict","รหัสคำขอนี้ใช้กับยอดอื่นไปแล้ว");
       return reply({id:existing.id,account_id:existing.account_id,balance_thb:balance/100,status:"already_recorded"});
     }
@@ -111,8 +112,8 @@ export async function handleAccountsApi(db,email,method,p,body) {
     }catch(e){
       // A concurrent request with the same idempotency key must never create two snapshots.
       if(/UNIQUE|constraint/i.test(String(e?.message||e))){
-        const existing=await db.prepare("SELECT id,account_id,balance_satang FROM account_balance_snapshots WHERE user_email=? AND idempotency_key=?").bind(email,key).first();
-        if(existing && existing.account_id===p[2] && existing.balance_satang===balance)return reply({id:existing.id,account_id:p[2],balance_thb:balance/100,status:"already_recorded"});
+        const existing=await db.prepare("SELECT id,account_id,balance_satang,deleted_at FROM account_balance_snapshots WHERE user_email=? AND idempotency_key=?").bind(email,key).first();
+        if(existing && !existing.deleted_at && existing.account_id===p[2] && existing.balance_satang===balance)return reply({id:existing.id,account_id:p[2],balance_thb:balance/100,status:"already_recorded"});
         return fail(409,"idempotency_conflict","คำขอซ้ำหรือข้อมูลขัดแย้ง");
       }
       throw e;
