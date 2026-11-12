@@ -33,7 +33,7 @@ failUnless(field(prodSection, "database_id") === "__D1_DATABASE_ID__", "Producti
 failUnless(field(stageSection, "database_id") === "__STAGING_D1_DATABASE_ID__", "Staging D1 placeholder changed");
 failUnless(field(stageSection, "binding") === "DB", "Staging D1 binding missing");
 failUnless(/^\s*crons\s*=\s*\[\s*\]\s*$/m.test(section("env.staging.triggers")), "Staging Cron must be empty");
-failUnless(!/NOTION_TASK_DATA_SOURCE|NOTION_READ_TOKEN|APP_PASSPHRASE|AUTH_MODE\s*=\s*"dev"/.test(section("env.staging.vars")), "Unsafe staging credentials or auth bypass");
+failUnless(!/NOTION_TASK_DATA_SOURCE|NOTION_READ_TOKEN|APP_PASSPHRASE|AUTH_MODE\s*=\s*"dev"/.test(section("env.staging.vars").split("\n").filter(line => !line.trim().startsWith("#")).join("\n")), "Unsafe staging credentials or auth bypass");
 failUnless(section("env.staging.assets").includes('run_worker_first = ["/api/*"]'), "Staging API routing missing");
 failUnless(/github\.event_name\s*==\s*'workflow_dispatch'/.test(deploy) &&
   /inputs\.deploy_production\s*==\s*true/.test(deploy) &&
