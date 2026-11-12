@@ -2,7 +2,7 @@
 // not income/expense. This is deterministic: model classification cannot override it.
 const BALANCE=/ยอด(?:เงิน)?คงเหลือ|เงิน(?:สด)?คงเหลือ|ยอด(?:เงิน)?ในบัญชี|เงินในบัญชี(?:มี|เหลือ)?|ยอดเงิน(?:ที่)?มีอยู่|(?:มี|เหลือ)เงิน(?:เหลือ|อยู่)?|เงินเหลือ(?:อยู่)?|เหลือเงิน|(?:account\s+|remaining\s+|current\s+)?balance\b/i;
 const MONEY=/\d[\d,]*(?:\.\d{1,2})?/;
-const MOVEMENT=/โอน(?:เข้า|ออก|มา|ให้)|โอนเงิน|จ่าย|ซื้อ|ได้รับ|ได้เงิน|รับเงิน|ได้ทุน|รับทุน|ทุนการศึกษา|เงินเดือน|รายได้|ขายของ|ได้เงินคืน|ฝากเงิน|ถอนเงิน|เติมเงิน|ค่าใช้จ่าย|รายรับ|รายจ่าย|โอนออก|transfer(?:red)?|paid|received|spent/i;
+const MOVEMENT=/โอน(?:เข้า|ออก|มา|ให้)|โอนเงิน|จ่าย|ซื้อ|ได้รับ|ได้เงิน|รับเงิน|ได้ทุน|รับทุน|ทุนการศึกษา|เงินเดือน|รายได้|ขายของ|ได้เงินคืน|ฝากเงิน|ถอนเงิน|เติมเงิน|ค่า(?:ใช้จ่าย|อาหาร|ข้าว|กาแฟ|เดินทาง|รถ|หอ|ไฟ|น้ำ|เน็ต|เรียน|รักษา|ยา|ของ)?|รายรับ|รายจ่าย|โอนออก|transfer(?:red)?|paid|received|spent/i;
 
 /** Recognize a financial balance assertion; does not infer account/currency. */
 export function balanceAmount(text) {

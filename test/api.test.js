@@ -500,3 +500,26 @@ test("BALANCE: full mixed AI quote with a separate real income does not lose the
   assert.equal(r.body.items[0].status,"needs_confirmation");
   assert.equal(r.body.items[0].proposed.amount,200);
 });
+
+test("BALANCE: mixed cash balance and coffee cost do not suppress the real expense",async()=>{
+  const db=makeD1();const envObj=env(db);
+  const r=await capture(envObj,"เงินคงเหลือ 749.11 บาท และค่ากาแฟ 50 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].status,"saved");
+  assert.equal(r.body.items[1].type,"transaction");
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all();
+  assert.deepEqual(rows,[{direction:"expense",amount_satang:5000}]);
+});
+
+test("BALANCE: expense before remaining cash amount saves expense only",async()=>{
+  const db=makeD1();const e=env(db);
+  const r=await capture(e,"ซื้อข้าว 65 บาท แล้วเงินเหลือ 500 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].status,"saved");
+  assert.equal(r.body.items[1].status,"not_recorded");
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all();
+  assert.deepEqual(rows,[{direction:"expense",amount_satang:6500}]);
+});

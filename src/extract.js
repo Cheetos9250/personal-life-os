@@ -155,7 +155,7 @@ export function parseJsonLoose(text) {
 /** Rule-based extractor: local development, tests, and the fallback when AI is unavailable. */
 export function extractWithRules(req) {
   const items = [];
-  const parts = req.text.split(/\s+(?=วันนี้|พรุ่งนี้|มะรืน|คืนนี้)|,|\n|\s+แล้ว(?:ก็)?\s*(?=อย่าลืม)|\s+(?:และ|แล้ว|แต่)\s+(?=ได้รับเงิน|รับเงิน|ได้เงิน|ได้ทุน|เงินเดือน|เงินคงเหลือ|ยอดคงเหลือ|เงินในบัญชี|ซื้อ|จ่าย|โอน|ฝาก|ถอน)/);
+  const parts = req.text.split(/\s+(?=วันนี้|พรุ่งนี้|มะรืน|คืนนี้)|,|\n|\s+แล้ว(?:ก็)?\s*(?=อย่าลืม)|\s+(?:และ|แล้ว|แต่)\s+(?=ได้รับเงิน|รับเงิน|ได้เงิน|ได้ทุน|เงินเดือน|เงินคงเหลือ|ยอดคงเหลือ|เงินในบัญชี|เงินเหลือ|เหลือเงิน|มีเงิน|ซื้อ|จ่าย|ค่า|โอน|ฝาก|ถอน)/);
   for (const part of parts) {
     const p = part.trim();
     if (!p) continue;

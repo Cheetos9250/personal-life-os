@@ -185,3 +185,10 @@ test("BALANCE: mixed evidence excludes same-price balance but preserves distinct
   assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:raw},raw),false);
   assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:"ได้ทุน 200 บาท"},raw),false);
 });
+
+test("BALANCE: adjacent expense-like words prevent swallowing multi-intent captures",async()=>{
+  const {isStandaloneBalanceSnapshot}=await import("../src/core/financeIntent.js");
+  assert.equal(isStandaloneBalanceSnapshot("เงินคงเหลือ 749.11 บาท และค่ากาแฟ 50 บาท"),false);
+  assert.equal(isStandaloneBalanceSnapshot("ซื้อข้าว 65 บาท แล้วเงินเหลือ 500 บาท"),false);
+  assert.equal(isStandaloneBalanceSnapshot("เงินคงเหลือ 749.11 บาท"),true);
+});
