@@ -19,7 +19,8 @@ async function seed(DB) { assert.equal((await syncNotionTasks(env(DB), ME, fake(
 test("complete multi-page snapshot is reconciled", async () => {
   const DB = makeD1(); await seed(DB);
   const r = await syncNotionTasks(env(DB), ME, fake({ first: reply([page("a")],true,"next"), next: reply([page("b")]) }));
-  assert.equal(r.ok,true); assert.equal(r.open,2); assert.equal(r.missing_or_closed,1);
+  assert.equal(r.ok,true); assert.equal(r.open,2); assert.equal(r.missing,1);
+  assert.equal(r.closed,0);
   assert.deepEqual(rows(DB).map(x=>[x.source_id,x.status]), [["a","open"],["b","open"],["old","open"]]);
 });
 
@@ -95,51 +96,65 @@ test("exactly 1000 open tasks across 10 complete pages succeeds",async()=>{
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM external_tasks WHERE status='open'").get().n,1000);
 });
 
-test("N1: legitimate drop 6→2 does not stall; new tasks appear immediately and missing tasks close after three matches",async()=>{
-  const DB=makeD1(), e=env(DB);
-  const initial=Array.from("abcdef").map(page);
-  assert.equal((await syncNotionTasks(e,ME,fake({first:reply(initial)}))).ok,true);
-  for(let round=1;round<=3;round++){
-    const r=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("NEW")])}));
+const at = minutes => ({ now: () => new Date(Date.UTC(2026,10,12,0,minutes)) });
+const syncAt = (DB, ids, minutes) => syncNotionTasks(env(DB),ME,fake({first:reply(ids.map(page))}),at(minutes));
+
+test("R1: drop 6→2 imports NEW immediately, closes old rows after three snapshots spanning 30 minutes",async()=>{
+  const DB=makeD1();await syncAt(DB,[..."abcdef"],0);
+  for(const [i,m] of [15,30,45].entries()){
+    const r=await syncAt(DB,["a","NEW"],m);
     assert.equal(r.ok,true);
-    assert.equal(r.open,2);
-    assert.equal(r.updated,round===1 ? 1 : 0);
-    assert.equal(rows(DB).find(t=>t.source_id==="NEW")?.status,"open");
-    if(round<3) {
-      assert.equal(r.warning,"notion_suspicious_drop");
-      assert.equal(rows(DB).filter(t=>t.status==="open").length,7);
-      const s=DB.raw.prepare("SELECT suspicious_runs,last_error,open_count FROM sync_state WHERE user_email=?").get(ME);
-      assert.equal(s.suspicious_runs,round);
-      assert.equal(s.open_count,6);
-    } else {
-      assert.equal(r.warning,undefined);
-      assert.deepEqual(rows(DB).filter(t=>t.status==="open").map(t=>t.source_id),["NEW","a"]);
-      const s=DB.raw.prepare("SELECT suspicious_runs,last_error,open_count FROM sync_state WHERE user_email=?").get(ME);
-      assert.equal(s.suspicious_runs,0);
-      assert.equal(s.last_error,null);
-      assert.equal(s.open_count,2);
-    }
+    assert.equal(rows(DB).find(x=>x.source_id==="NEW").status,"open");
+    if(i<2){assert.equal(r.warning,"notion_suspicious_drop");assert.equal(r.closed,0);
+      assert.equal(rows(DB).filter(x=>x.status==="open").length,7);}
+    else{assert.equal(r.closed,5);assert.equal(r.warning,undefined);
+      assert.deepEqual(rows(DB).filter(x=>x.status==="open").map(x=>x.source_id),["NEW","a"]);}
   }
 });
-test("N1: changing suspicious snapshot resets the three-match safety counter",async()=>{
-  const DB=makeD1(),e=env(DB);
-  await syncNotionTasks(e,ME,fake({first:reply(Array.from("abcdef").map(page))}));
-  const s1=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("new1")])}));
-  const s2=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("new2")])}));
-  assert.equal(s1.suspicious_runs,1);
-  assert.equal(s2.suspicious_runs,1);
-  assert.equal(rows(DB).filter(t=>t.status==="closed").length,0);
-  assert.equal(rows(DB).find(t=>t.source_id==="new2")?.status,"open");
-});
-test("N1: sudden empty snapshot cannot close everything on first or second attempt",async()=>{
-  const DB=makeD1(),e=env(DB);
-  await syncNotionTasks(e,ME,fake({first:reply(Array.from("abcdef").map(page))}));
-  for(let attempt=0;attempt<2;attempt++){
-    const r=await syncNotionTasks(e,ME,fake({first:reply([])}));
+test("R1: changing snapshot every round cannot keep old tasks open indefinitely",async()=>{
+  const DB=makeD1();await syncAt(DB,Array.from({length:10},(_,i)=>"p"+i),0);
+  for(let i=0;i<12;i++){
+    const r=await syncAt(DB,["p0","new"+i],15*(i+1));
     assert.equal(r.ok,true);
-    assert.equal(r.warning,"notion_suspicious_drop");
-    assert.equal(rows(DB).filter(t=>t.status==="open").length,6);
+    assert.equal(rows(DB).find(x=>x.source_id==="new"+i).status,"open");
   }
-  assert.equal((await syncNotionTasks(e,ME,fake({first:reply([])}))).ok,true);
-  assert.equal(rows(DB).filter(t=>t.status==="open").length,0);
+  for(let i=1;i<10;i++)assert.equal(rows(DB).find(x=>x.source_id==="p"+i).status,"closed");
+  assert.ok(rows(DB).filter(x=>x.status==="open").length<=5,"open list must be bounded");
+});
+test("R2: three rapid manual syncs cannot bypass 30-minute confirmation",async()=>{
+  const DB=makeD1();await syncAt(DB,[..."abcdef"],0);
+  for(const sec of [1,2,3]){
+    const r=await syncNotionTasks(env(DB),ME,fake({first:reply([page("a")])}),
+      {now:()=>new Date(Date.UTC(2026,10,12,0,15,sec))});
+    assert.equal(r.closed,0);
+  }
+  const done=await syncAt(DB,["a"],46);
+  assert.equal(done.closed,5);
+});
+test("R1: reappearance resets per-row counter; an observation gap also resets it",async()=>{
+  const DB=makeD1();await syncAt(DB,[..."abcdef"],0);
+  await syncAt(DB,["a"],15);await syncAt(DB,["a","b"],30);
+  assert.equal(DB.raw.prepare("SELECT missing_runs FROM external_tasks WHERE source_id='b'").get().missing_runs,0);
+  await syncAt(DB,["a"],45);
+  assert.equal(DB.raw.prepare("SELECT missing_runs FROM external_tasks WHERE source_id='b'").get().missing_runs,1);
+  await syncAt(DB,["a"],100);
+  assert.equal(DB.raw.prepare("SELECT missing_runs FROM external_tasks WHERE source_id='b'").get().missing_runs,1);
+});
+test("R3: persistent suspicious empty source logs how many tasks were hidden",async()=>{
+  const DB=makeD1();await syncAt(DB,[..."abcdef"],0);
+  for(const m of [15,30]) assert.equal((await syncAt(DB,[],m)).closed,0);
+  const result=await syncAt(DB,[],45);
+  assert.equal(result.closed,6);
+  const audit=DB.raw.prepare("SELECT detail_json FROM activity_log WHERE action='notion_tasks_hidden'").get();
+  assert.ok(audit);const detail=JSON.parse(audit.detail_json);
+  assert.equal(detail.count,6);assert.equal(detail.titles.length,6);
+  assert.equal(detail.suspicious,true);
+});
+test("R5: last import advances while large-drop reconciliation awaits confirmation",async()=>{
+  const DB=makeD1();await syncAt(DB,[..."abcdef"],0);
+  const r=await syncAt(DB,["a","NEW"],15);
+  assert.equal(r.warning,"notion_suspicious_drop");
+  const state=DB.raw.prepare("SELECT last_import_at,last_ok_at,last_error FROM sync_state").get();
+  assert.match(state.last_import_at,/T00:15:00/);
+  assert.match(state.last_ok_at,/T00:00:00/);
 });
