@@ -356,3 +356,14 @@ test("D1 drill: invalid initial Time Travel bookmark never attempts restore and 
     assert.equal(f.state.deleted,true);
   }
 });
+
+test("D1 drill: duplicate non-target database names reject creation",async()=>{
+  const initial=names.concat([
+    {name:"unrelated-duplicate",uuid:U3},
+    {name:"unrelated-duplicate",uuid:"00000000-0000-4000-8000-000000000004"}
+  ]);
+  const f=fakeRemote({initial});
+  await assert.rejects(()=>runDisposableDrill(options(f.api)),/duplicate database names/);
+  assert.ok(f.state.calls.every(x=>x.method==="GET"));
+  assert.equal(f.state.created,null);
+});
