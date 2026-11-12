@@ -50,10 +50,10 @@ export function createCloudflareApi({token,accountId,fetchImpl=globalThis.fetch}
     ))throw Error("Refuse untrusted Cloudflare API path");
     // Reject method/path combinations outside the narrowly scoped D1 drill API.
     const inventory=/^\?per_page=100&page=[1-5]$/.test(path);
-    const resource=/^\/[0-9a-f-]{36}$/i.test(path);
-    const query=/^\/[0-9a-f-]{36}\/query$/i.test(path);
-    const bookmark=/^\/[0-9a-f-]{36}\/time_travel\/bookmark$/i.test(path);
-    const restore=/^\/[0-9a-f-]{36}\/time_travel\/restore\?bookmark=[a-zA-Z0-9%._~-]{1,256}$/i.test(path);
+    const resource=new RegExp("^/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$","i").test(path);
+    const query=new RegExp("^/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})/query$","i").test(path);
+    const bookmark=new RegExp("^/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})/time_travel/bookmark$","i").test(path);
+    const restore=new RegExp("^/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})/time_travel/restore\\?bookmark=[a-zA-Z0-9%._~-]{1,256}$","i").test(path);
     const permitted=(method==="GET"&&(inventory||resource||bookmark))||
       (method==="POST"&&(path===""||query||restore))||
       (method==="DELETE"&&resource);
