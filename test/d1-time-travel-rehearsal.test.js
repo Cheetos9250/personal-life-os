@@ -201,3 +201,18 @@ test("D1 drill: duplicate UUIDs and case-variant Production/Staging UUIDs fail c
     assert.ok(remote.state.calls.every(x=>x.method==="GET"),"Ambiguous D1 inventory must never mutate Cloudflare");
   }
 });
+
+test("D1 drill: simultaneous restore and cleanup failures retain original restore error as cause",async()=>{
+  const f=fakeRemote({failRestore:true,failCleanup:true});
+  await assert.rejects(
+    ()=>runDisposableDrill(options(f.api)),
+    e=>{
+      assert.match(e.message,/cleanup failed/i);
+      assert.match(e.cause?.message??"",/Simulated Cloudflare restore unavailable/);
+      return true;
+    }
+  );
+  assert.equal(f.state.deleted,false);
+  assert.equal(f.state.restoreCalls,1);
+  assert.ok(f.state.calls.every(x=>x.method==="GET"||!x.path.includes(U1)&&!x.path.includes(U2)));
+});
