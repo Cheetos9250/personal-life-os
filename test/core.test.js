@@ -164,3 +164,15 @@ test("questions are answered, never saved as records", async () => {
   assert.equal(r.items[0].status, "answer_only");
   assert.equal(store.rows.size, 0);
 });
+
+test("BALANCE: deterministic financial interpretation recognises stock not flow",async()=>{
+  const {isStandaloneBalanceSnapshot,balanceAmount,isBalanceEvidence}=await import("../src/core/financeIntent.js");
+  for(const s of ["ยอดคงเหลือ 321.45 บาท","เงินคงเหลือ 452.10","เงินในบัญชีมี 1,235.50 บาท","account balance 250.00","เงินเหลือ 200 บาท"]){
+    assert.equal(isStandaloneBalanceSnapshot(s),true,s);
+    assert.ok(balanceAmount(s)>0,s);
+  }
+  for(const s of ["ได้รับเงิน 321.45 บาท","ซื้อข้าว 50 บาท","เงินคงเหลือ 200 แล้วซื้อข้าว 50 บาท"]){
+    assert.equal(isStandaloneBalanceSnapshot(s),false,s);
+  }
+  assert.equal(isBalanceEvidence("เงินคงเหลือ"),true);
+});

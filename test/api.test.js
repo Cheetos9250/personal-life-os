@@ -391,3 +391,46 @@ test("R3/R5: Today exposes fresh import and 24-hour local-hidden audit, without 
   const other=await call(env(db,{DEV_EMAIL:"another@example.com",NOTION_READ_TOKEN:"fixture",NOTION_TASK_DATA_SOURCE:"fixture"}),"GET","/api/today");
   assert.equal(other.body.notion_sync.recent_hidden_count,0);
 });
+
+test("BALANCE: standalone Thai balance is NOT a cash-flow transaction and is not recorded",async()=>{
+  const db=makeD1(); const e=env(db);
+  const r=await capture(e,"เงินคงเหลือ 321.45 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items[0].type,"balance_snapshot");
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[0].data.amount,321.45);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures").get().n,1,"raw text is retained for audit");
+  const finance=await call(e,"GET","/api/finance");
+  assert.equal(finance.body.income_this_month_thb ?? finance.body.income_thb ?? 0,0);
+});
+
+test("BALANCE: model mislabels balance as income but deterministic guard prevents save",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[{
+    type:"transaction",confidence:0.99,evidence_span:"ยอดเงินคงเหลือ 452.10 บาท",
+    data:{direction:"income",amount:452.10,category:"Other",description:"ยอดเงินคงเหลือ",occurred_at:"2026-11-12"},missing_fields:[],
+  }]});
+  const r=await capture(e,"ยอดเงินคงเหลือ 452.10 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: income/expense messages still work and mixed balance stays excluded",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.98,evidence_span:"ได้รับเงิน 120 บาท",data:{direction:"income",amount:120,category:"Other",description:"ได้รับเงิน",occurred_at:"2026-11-12"},missing_fields:[]},
+    {type:"transaction",confidence:0.98,evidence_span:"เงินคงเหลือ 452.10 บาท",data:{direction:"income",amount:452.10,category:"Other",description:"เงินคงเหลือ",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"ได้รับเงิน 120 บาท เงินคงเหลือ 452.10 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].type,"transaction");
+  assert.equal(r.body.items[0].status,"needs_confirmation","actual income still requires user confirmation");
+  assert.equal(r.body.items[1].type,"balance_snapshot");
+  assert.equal(r.body.items[1].status,"not_recorded");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items").get().n,1);
+  const expense=await capture(e,"ซื้อข้าว 50 บาท");
+  assert.equal(expense.body.items[0].status,"saved");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,1);
+});

@@ -4,9 +4,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
-const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", routine_log: "กิจวัตร", study_update: "การเรียน" };
+const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", balance_snapshot: "ยอดเงินคงเหลือ", routine_log: "กิจวัตร", study_update: "การเรียน" };
 const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
-  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว" };
+  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว", not_recorded: "ยังไม่บันทึกเป็นธุรกรรม" };
 const REASON = { default_applied: "ใช้เวลาจบเริ่มต้น", conflict: "ชนกับนัดหมายที่ล็อกไว้", possible_duplicate: "อาจซ้ำกับรายการก่อนหน้า", amount_over_limit: "ยอดเกินเพดานบันทึกอัตโนมัติ",
   income: "รายรับต้องยืนยัน", medium_confidence: "AI ไม่แน่ใจนัก", low_confidence: "AI ไม่แน่ใจ", missing_fields: "ข้อมูลไม่ครบ", validation_issue: "ข้อมูลไม่ผ่านการตรวจ",
   emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์", ai_fallback: "โหมดสำรอง: ตรวจก่อนบันทึก" };
@@ -295,6 +295,7 @@ if (removedLegacyQueue) toast("เพื่อความปลอดภัย 
 
 function describe(it) {
   const d = it.proposed || it.data || {};
+  if (it.type === "balance_snapshot") return `${d.amount != null ? thb(d.amount) : "?"} · ยอดคงเหลือ ไม่ใช่รายรับหรือรายจ่าย`;
   if (it.type === "transaction") return `${d.direction === "income" ? "รายรับ" : "รายจ่าย"} ${d.amount != null ? thb(d.amount) : "?"} · ${d.category || ""}${d.description ? ` · ${d.description}` : ""}`;
   if (it.type === "event") return `${d.title || "?"} · ${d.start ? `${d.start.slice(0, 10)} ${hhmm(d.start)}–${hhmm(d.end)}` : "ยังไม่รู้วันเวลา"}`;
   if (it.type === "task") return `${d.title || "?"}${d.due ? ` · ส่ง ${d.due.slice(0, 10)}` : ""}`;
@@ -306,7 +307,8 @@ function resultCard(it, extra = "") {
     <div class="detail">${esc(extra || describe(it))}</div>${(it.reasons || []).filter((r) => REASON[r]).length ? `<div class="detail">เหตุผล: ${esc(it.reasons.filter((r) => REASON[r]).map((r) => REASON[r]).join(", "))}</div>` : ""}</div>`;
 }
 function renderResult(r, box) {
-  const head = { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
+  const balanceOnly = r.items?.length && r.items.every((it) => it.type === "balance_snapshot");
+  const head = balanceOnly ? "ตรวจพบยอดคงเหลือ ไม่ได้นับเป็นรายรับหรือรายจ่าย (ระบบติดตามยอดคงเหลือยังไม่เปิดใช้)" : { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
   const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
   const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย ตรวจแล้วกดยืนยันได้เลย หรือรอให้ AI อ่านใหม่อัตโนมัติ 07:15 น. (รายการที่คุณกดยืนยัน/ทิ้งแล้วจะไม่ถูกอ่านซ้ำ)</div>` : "";
   box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +

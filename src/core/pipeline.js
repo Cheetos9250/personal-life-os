@@ -2,6 +2,7 @@
 // Storage is injected: in-memory store for unit tests, D1 store (src/store.js) in production.
 import { validateExtraction } from "./validate.js";
 import { decide, DEFAULTS } from "./permissions.js";
+import { balanceAmount, isBalanceEvidence, isStandaloneBalanceSnapshot } from "./financeIntent.js";
 
 const STATUS = { L0: "saved", L1: "needs_info", L2: "needs_confirmation", L3: "needs_approval", BLOCKED: "unauthorized" };
 export const SAVABLE = ["transaction", "task", "event", "idea"];
@@ -30,11 +31,27 @@ export async function processCapture(req, { extract, store, settings = DEFAULTS,
 /** Validate → defaults → duplicates → permissions → save, for one extraction. Used for new captures and AI re-reads. */
 export async function processExtraction(req, extraction, { store, settings = DEFAULTS, now = () => new Date() }) {
   const fallback = extraction?.fallback || null;
+  // A standalone balance snapshot is never a cash-flow transaction, regardless
+  // of what the model or the rule-based extractor has guessed.
+  if (isStandaloneBalanceSnapshot(req.text)) {
+    return { capture_id: req.capture_id, overall: "success", items: [{
+      item_index: 0, type: "balance_snapshot", status: "not_recorded",
+      reason: "balance_not_cashflow", data: { amount: balanceAmount(req.text) },
+    }], ...(fallback ? { fallback } : {}) };
+  }
   const v = validateExtraction(extraction, req.text);
   if (!v.ok && v.items.length === 0) return { capture_id: req.capture_id, overall: "failed", reason: "schema_invalid", items: [] };
 
   const results = [];
   for (const it of v.items) {
+    // Multi-intent messages may include genuine cash flows AND a balance.
+    // Guard only the matching extracted span; never discard unrelated items.
+    if (it.type === "transaction" && isBalanceEvidence(it.evidence_span || it.data?.description || "")) {
+      results.push({ item_index: it.item_index, type: "balance_snapshot",
+        status: "not_recorded", reason: "balance_not_cashflow",
+        data: { amount: balanceAmount(it.evidence_span) ?? it.data?.amount ?? null } });
+      continue;
+    }
     if (it.type === "question") { results.push({ item_index: it.item_index, status: "answer_only", type: "question" }); continue; }
     if (it.type === "event" && it.data.start && !it.data.end) {
       const end = new Date(new Date(it.data.start).getTime() + settings.defaultEventMinutes * 60000);
@@ -71,7 +88,7 @@ export async function processExtraction(req, extraction, { store, settings = DEF
       results.push({ item_index: it.item_index, type: it.type, status: "failed", reason: "db_error" });
     }
   }
-  const done = results.filter((r) => ["saved", "answer_only", "discarded"].includes(r.status)).length;
+  const done = results.filter((r) => ["saved", "answer_only", "discarded", "not_recorded"].includes(r.status)).length;
   const failed = results.filter((r) => r.status === "failed").length;
   const overall = results.length === 0 ? "failed"
     : done === results.length ? "success"
