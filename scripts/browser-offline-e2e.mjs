@@ -168,6 +168,46 @@ async function main() {
         console.log("PASS [browser] installed Service Worker caches public shell only, loads offline, never caches Today API");
       } finally { await context.close(); }
     }
+
+    // Finance correction: only an explicit confirm dialog may soft-delete a
+    // mistakenly classified transaction; totals and audit backend then update.
+    {
+      const context=await browser.newContext({serviceWorkers:"block"});
+      try {
+        const page=await context.newPage();
+        let deleted=0, gotConfirm=false;
+        await page.route("**/api/transactions",async route=>{
+          await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            month:"2026-11",expense_thb:0,income_thb:deleted?0:399,
+            by_category_thb:{},
+            transactions:deleted?[]:[{id:"txn_synthetic",direction:"income",amount_thb:399,
+              category:"Other",description:"mistaken balance",occurred_at:"2026-11-12"}],
+          })});
+        });
+        await page.route("**/api/records/txn_synthetic",async route=>{
+          assert.equal(route.request().method(),"DELETE");
+          const body=route.request().postDataJSON();
+          assert.equal(body.confirm,true);
+          deleted++;
+          await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            record_id:"txn_synthetic",status:"deleted",
+          })});
+        });
+        await signIn(page);
+        await page.locator('button.nav-item[data-view="finance"]').click();
+        await page.locator("#finList [data-delete-txn=txn_synthetic]").waitFor({state:"visible"});
+        page.once("dialog",async dialog=>{gotConfirm=true;await dialog.dismiss();});
+        await page.locator("#finList [data-delete-txn=txn_synthetic]").click();
+        assert.equal(deleted,0,"Cancel must never delete");
+        page.once("dialog",async dialog=>{gotConfirm=true;await dialog.accept();});
+        await page.locator("#finList [data-delete-txn=txn_synthetic]").click();
+        await page.waitForFunction(()=>document.querySelector("#finIncome")?.textContent==="฿0");
+        assert.equal(gotConfirm,true,"Browser must ask the owner to confirm");
+        assert.equal(deleted,1,"Exactly one delete");
+        assert.equal(await page.locator("#finList [data-delete-txn]").count(),0);
+        console.log("PASS [browser] incorrect income can be deleted only after owner confirmation");
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{

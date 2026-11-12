@@ -402,8 +402,10 @@ test("BALANCE: standalone Thai balance is NOT a cash-flow transaction and is not
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items").get().n,0);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures").get().n,1,"raw text is retained for audit");
-  const finance=await call(e,"GET","/api/finance");
-  assert.equal(finance.body.income_this_month_thb ?? finance.body.income_thb ?? 0,0);
+  const finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.status,200);
+  assert.equal(finance.body.income_thb,0);
+  assert.equal(finance.body.transactions.length,0);
 });
 
 test("BALANCE: model mislabels balance as income but deterministic guard prevents save",async()=>{
@@ -433,4 +435,28 @@ test("BALANCE: income/expense messages still work and mixed balance stays exclud
   const expense=await capture(e,"ซื้อข้าว 50 บาท");
   assert.equal(expense.body.items[0].status,"saved");
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,1);
+});
+
+test("FINANCE CORRECTION: wrong historical income requires explicit confirmation to delete",async()=>{
+  const db=makeD1();const e=env(db);
+  const wrong=await capture(e,"ได้รับเงิน 399 บาท");
+  assert.equal(wrong.body.items[0].status,"needs_confirmation");
+  const id=wrong.body.items[0].pending_id;
+  const confirmed=await call(e,"POST",`/api/inbox/${id}`,{action:"confirm"});
+  assert.equal(confirmed.status,200);
+  const transactionId=confirmed.body.record_id;
+  let finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,399);
+  assert.equal(finance.body.transactions.length,1);
+  const without=await call(e,"DELETE",`/api/records/${transactionId}`,{confirm:false});
+  assert.equal(without.status,428,"no deletion without explicit boolean confirmation");
+  finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,399);
+  const removed=await call(e,"DELETE",`/api/records/${transactionId}`,{confirm:true});
+  assert.equal(removed.status,200);
+  finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,0);
+  assert.equal(finance.body.transactions.length,0);
+  assert.ok(db.raw.prepare("SELECT deleted_at FROM transactions WHERE id=?").get(transactionId).deleted_at);
+  assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='delete' AND entity_id=?").get(transactionId).n>=1);
 });

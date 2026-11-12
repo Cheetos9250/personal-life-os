@@ -131,8 +131,25 @@ async function loadFinance() {
   const max = Math.max(1, ...Object.values(d.by_category_thb));
   $("#finCats").innerHTML = Object.entries(d.by_category_thb).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<li><span>${esc(k)}</span><span class="bar" style="width:${(v / max) * 100}%"></span><span class="v">${thb(v)}</span></li>`).join("") || "<li><span>ยังไม่มีรายจ่าย</span></li>";
-  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b></li>`).join("");
+  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b><button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="ลบรายการ ${esc(t.description || t.category)} ${thb(t.amount_thb)}">ลบ</button></li>`).join("");
 }
+$("#finList").addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-delete-txn]");
+  if (!button || button.disabled) return;
+  const record = button.closest("li");
+  const description = record?.querySelector("span")?.textContent || "รายการนี้";
+  if (!confirm(`ยืนยันลบ${description} ออกจากประวัติการเงิน?\nระบบจะเก็บประวัติการลบไว้ และการลบนี้ไม่เกี่ยวกับยอดเงินจริงในธนาคาร`)) return;
+  button.disabled = true;
+  try {
+    await api(`/api/records/${encodeURIComponent(button.dataset.deleteTxn)}`, { method: "DELETE", body: { confirm: true } });
+    await loadFinance();
+    if (view === "today") loadToday();
+    toast("ลบรายการจากบันทึกการเงินแล้ว");
+  } catch (e) {
+    button.disabled = false;
+    toast(e?.message || "ลบไม่สำเร็จ");
+  }
+});
 
 // ---------- More ----------
 async function loadMore() {
