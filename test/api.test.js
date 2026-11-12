@@ -360,7 +360,7 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
 
   round = 2;
   const r2 = await syncNotionTasks(e, ME, fetchMock);
-  assert.equal(r2.ok,true); assert.equal(r2.open,1); assert.equal(r2.missing_or_closed,2);
+  assert.equal(r2.ok,true); assert.equal(r2.open,1); assert.equal(r2.missing,2); assert.equal(r2.closed,0);
   assert.equal(db.raw.prepare("SELECT title FROM external_tasks WHERE source_id='p2'").get().title, "อ่าน Eco บท 4", "title updated");
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 3, "first missing round cannot close tasks");
   const r3 = await syncNotionTasks(e, ME, fetchMock);
