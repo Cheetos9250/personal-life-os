@@ -412,7 +412,8 @@ $("#notionSync").addEventListener("click", async () => {
 function showLogin(reason = "expired") {
   authEpoch++;
   loginLocked = true;
-  manualRetryRequired = reason === "expired";
+  // Require explicit consent only when expiry interrupts unsent private drafts.
+  manualRetryRequired = reason === "expired" && pendingQueue.size > 0;
   clearCaptureSession({ discardPending: reason === "logout" });
   $("#login").hidden = false;
   $("#loginErr").textContent = reason === "expired" && pendingQueue.size ?

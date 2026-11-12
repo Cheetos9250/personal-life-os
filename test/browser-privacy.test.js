@@ -329,3 +329,26 @@ test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but n
   assert.equal(h.win.reloads, 1);
   assert.equal(captureCalls, 0);
 });
+
+test("OFFLINE: normal login without leftover drafts allows automatic resend on reconnect", async () => {
+  let attempts = 0;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(401, { error: "login_required" });
+    if (path === "/api/login") return response(200, { ok: true, mode: "public" });
+    if (path === "/api/captures") { attempts++; return response(200, { overall: "success", items: [] }); }
+    throw Error("unexpected " + path);
+  });
+  await new Promise(resolve => setImmediate(resolve)); // initial 401 -> login screen
+  h.get("pass").value = "synthetic passphrase";
+  await h.get("loginForm").emit("submit");
+  assert.equal(h.app.state().loginLocked, false);
+  h.nav.onLine = false;
+  h.get("input").value = "Queued after a fresh login";
+  await h.get("composer").emit("submit");
+  assert.equal(h.app.pendingQueue.size, 1);
+  h.nav.onLine = true;
+  await h.win.emit("online");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.app.pendingQueue.size, 0, "normal reconnect must flush queued draft");
+  assert.equal(attempts, 1);
+});
