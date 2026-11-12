@@ -367,3 +367,33 @@ test("D1 drill: duplicate non-target database names reject creation",async()=>{
   assert.ok(f.state.calls.every(x=>x.method==="GET"));
   assert.equal(f.state.created,null);
 });
+
+test("D1 drill: cleanup detail request failure must not issue DELETE",async()=>{
+  const f=fakeRemote();
+  let detailReads=0;
+  const api=async(method,path,body)=>{
+    if(method==="GET"&&path==="/"+U3&&++detailReads===2)
+      throw Error("Synthetic cleanup identity lookup unavailable");
+    return f.api(method,path,body);
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),e=>{
+    assert.match(e.message,/cleanup failed/i);
+    assert.match(e.cause?.message??"",/identity lookup unavailable/);
+    return true;
+  });
+  assert.equal(f.state.deleted,false);
+  assert.equal(f.state.calls.filter(x=>x.method==="DELETE").length,0);
+});
+
+test("D1 drill: successful restore with failed DELETE cannot report success",async()=>{
+  const f=fakeRemote({failCleanup:true});
+  const logs=[];
+  await assert.rejects(
+    ()=>runDisposableDrill({...options(f.api),logger:x=>logs.push(x)}),
+    /cleanup failed/i
+  );
+  assert.equal(f.state.restoreCalls,1);
+  assert.equal(f.state.deleted,false);
+  assert.ok(logs.some(x=>x.includes("cleanup not confirmed")));
+  assert.ok(!logs.some(x=>x.includes("deleted after test")));
+});
