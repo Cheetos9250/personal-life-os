@@ -17,5 +17,21 @@ export function makeD1({ failOn } = {}) {
     run: async () => { guard(sql); const r = db.prepare(sql).run(...clean(args)); return { meta: { changes: r.changes } }; },
   });
   const guard = (sql) => { if (failOn && failOn.test(sql)) throw new Error("D1_ERROR: simulated outage"); };
-  return { prepare: (sql) => stmt(sql), raw: db };
+  return {
+    prepare: (sql) => stmt(sql),
+    // Mirrors Cloudflare D1 batch semantics: all statements commit or all roll back.
+    batch: async (statements) => {
+      db.exec("BEGIN");
+      try {
+        const results = [];
+        for (const st of statements) results.push({ success: true, ...(await st.run()) });
+        db.exec("COMMIT");
+        return results;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+    raw: db,
+  };
 }
