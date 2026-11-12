@@ -342,7 +342,7 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
   };
   const e = env(db, { NOTION_READ_TOKEN: "secret_x", NOTION_TASK_DATA_SOURCE: "ds-123" });
   const r1 = await syncNotionTasks(e, ME, fetchMock);
-  assert.deepEqual(r1, { ok: true, open: 3, closed: 0 });
+  assert.equal(r1.ok,true); assert.equal(r1.open,3); assert.equal(r1.updated,3);
   assert.ok(calls.every((c) => c.method === "POST" && /\/v1\/data_sources\/ds-123\/query$/.test(c.url)), "only the query endpoint is called");
   assert.deepEqual(calls[0].body.filter, { property: "Done", checkbox: { equals: false } });
   assert.equal(calls[1].body.start_cursor, "c2");
@@ -360,8 +360,11 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
 
   round = 2;
   const r2 = await syncNotionTasks(e, ME, fetchMock);
-  assert.deepEqual(r2, { ok: true, open: 1, closed: 2 });
+  assert.equal(r2.ok,true); assert.equal(r2.open,1); assert.equal(r2.missing_or_closed,2);
   assert.equal(db.raw.prepare("SELECT title FROM external_tasks WHERE source_id='p2'").get().title, "อ่าน Eco บท 4", "title updated");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 3, "first missing round cannot close tasks");
+  const r3 = await syncNotionTasks(e, ME, fetchMock);
+  assert.equal(r3.ok,true);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1);
 
   const bad = await syncNotionTasks(e, ME, async () => new Response("unauthorized", { status: 401 }));
