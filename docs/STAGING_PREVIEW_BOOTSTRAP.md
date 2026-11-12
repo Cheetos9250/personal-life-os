@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 64cf50d95a2ea1ead69884c40d562d1d9e55567c from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 4c773ca8cbc4b016b8c810ee55371a85e4019620 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -47,7 +47,7 @@ The pin update only changes the **manual deployment candidate**; it has NOT rede
 
 When authorized to update Staging, select `deploy_staging=true` and `create_staging_d1=false` because the isolated Staging D1 already exists. Never turn on Production deployment as part of this operation.
 
-## Latest tested candidate (2026-11-12)
+## Earlier tested candidate (2026-11-12)
 
 - Current manual preview pin: `64cf50d95a2ea1ead69884c40d562d1d9e55567c`.
 - Node regressions: **129/129** passed (run `43227802306`).
@@ -65,7 +65,7 @@ When authorized to update Staging, select `deploy_staging=true` and `create_stag
 - Finance now offers a user-initiated **ลบ** button with browser confirmation; server requires a second explicit confirmation bit and performs soft deletion with activity log. Existing erroneous UAT transactions remain unchanged until the owner elects to remove them.
 - This pin update does **not** deploy automatically. For the existing `plos-db-staging` database select `deploy_staging=true` and `create_staging_d1=false` from the manual Staging workflow. Do not deploy or modify Production.
 
-## 12 November — latest balance-classification guard
+## 12 November — prior balance-classification guard
 
 The staging candidate is pinned to `64cf50d95a2ea1ead69884c40d562d1d9e55567c` (verified by GitHub Actions).
 - Node tests **138/138 PASS**, Test and Deploy run `43236992688`; Production deploy skipped.
@@ -75,3 +75,15 @@ The staging candidate is pinned to `64cf50d95a2ea1ead69884c40d562d1d9e55567c` (v
 - The Finance UI includes a user-confirmed soft-delete for past misclassified transactions. The old incorrectly saved `749.11` item **has not been touched**; only the owner should confirm removal after Staging is updated.
 
 Updating this SHA pin is **NOT** a deployment. Manually run `Deploy Staging Preview (pinned; manual)` from main with `deploy_staging=true`, `create_staging_d1=false` when ready. Keep all Production tasks/D1 unchanged.
+
+## Current finance-safe Staging candidate (12 November 2026)
+
+**Pinned SHA:** `4c773ca8cbc4b016b8c810ee55371a85e4019620` (from Draft PR #4; not merged to Production).
+
+- Node regressions: **141/141 passed** — [Test and Deploy #43238271612](https://github.com/Cheetos9250/personal-life-os/actions/runs/43238271612), with Production deploy **skipped**.
+- Real Chromium E2E, including finance correction confirmation and offline shell: **passed** — [#43238271471](https://github.com/Cheetos9250/personal-life-os/actions/runs/43238271471).
+- Isolated Staging preflight: **passed** — [#43238271394](https://github.com/Cheetos9250/personal-life-os/actions/runs/43238271394).
+- Covers standalone balance, balance plus scholarship income, balance plus coffee expense with no whitespace after Thai conjunctions, and an expense followed by remaining cash. The balance is never counted as income, actual expenses remain captured and real income requires confirmation.
+- Existing Staging balance misclassification of `749.11` is **not automatically deleted**. After Staging deployment, owner can use Finance → ลบ → confirm to remove exactly that incorrect transaction. The database backend performs a soft delete and records an activity-log entry.
+
+This updates the **manual staging release pin only**; it does not redeploy or touch Production or any database. Manual next deployment on `main` requires `deploy_staging=true`, `create_staging_d1=false`.
