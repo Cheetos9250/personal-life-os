@@ -33,6 +33,7 @@ async function main() {
         assert.equal(session.httpOnly,true);
         assert.equal(session.secure,true);
         assert.equal(session.expires,-1,"Public-device session must not persist across browser closure");
+        await page.locator('button.nav-item[data-view="more"]').click();
         await page.locator("#logout").click();
         await page.locator("#login").waitFor({state:"visible",timeout:15000});
         // A reload is expected; all private UI should remain locked.
@@ -103,6 +104,7 @@ async function main() {
         await page.locator("#input").fill("DO NOT RESURRECT PRIVATE DRAFT");
         await page.locator("#composer button[type=submit]").click();
         await requestStarted;
+        await page.locator('button.nav-item[data-view="more"]').click();
         await page.locator("#logout").click();
         await page.locator("#login").waitFor({state:"visible",timeout:10000});
         finish();
