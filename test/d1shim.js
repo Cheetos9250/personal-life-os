@@ -15,6 +15,7 @@ export function makeD1({ failOn } = {}) {
     first: async () => { guard(sql); return db.prepare(sql).get(...clean(args)) ?? null; },
     all: async () => { guard(sql); return { results: db.prepare(sql).all(...clean(args)) }; },
     run: async () => { guard(sql); const r = db.prepare(sql).run(...clean(args)); return { meta: { changes: r.changes } }; },
+    runSync: () => { guard(sql); const r = db.prepare(sql).run(...clean(args)); return { meta: { changes: r.changes } }; },
   });
   const guard = (sql) => { if (failOn && failOn.test(sql)) throw new Error("D1_ERROR: simulated outage"); };
   return {
@@ -24,7 +25,7 @@ export function makeD1({ failOn } = {}) {
       db.exec("BEGIN");
       try {
         const results = [];
-        for (const st of statements) results.push({ success: true, ...(await st.run()) });
+        for (const st of statements) results.push({ success: true, ...st.runSync() });
         db.exec("COMMIT");
         return results;
       } catch (e) {
