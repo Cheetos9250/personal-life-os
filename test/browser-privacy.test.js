@@ -197,3 +197,24 @@ test("INTEGRATION: login sends selected device mode and logout-all locks UI",asy
   assert.equal(h.app.state().loginLocked,true);
   assert.equal(h.win.reloads,1);
 });
+
+test("INTEGRATION: offline Logout All retries all-session revocation rather than single logout",async()=>{
+  let online=false;const urls=[];
+  const h=harness(async path=>{
+    if(path==="/api/today")return response(200,today());
+    if(path==="/api/logout-all"){
+      urls.push(path);
+      if(!online)throw Error("offline");
+      return response(200,{ok:true});
+    }
+    if(path==="/api/logout")throw Error("wrong endpoint; revoked only current session");
+    throw Error("unexpected "+path);
+  });
+  h.nav.onLine=false;
+  await h.get("logoutAll").emit("click");
+  assert.equal(h.app.state().logoutPending,true);
+  h.nav.onLine=true;online=true;
+  await h.app.finishPendingLogout();
+  assert.deepEqual(urls,["/api/logout-all","/api/logout-all"]);
+  assert.equal(h.win.reloads,1);
+});

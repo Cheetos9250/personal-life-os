@@ -13,7 +13,7 @@ const REASON = { default_applied: "ใช้เวลาจบเริ่มต
 const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
 
 // Ignore responses from prior authenticated views after a logout or expiry.
-let authEpoch = 0, loginLocked = false, logoutPending = false, manualRetryRequired = false;
+let authEpoch = 0, loginLocked = false, logoutPending = false, logoutAllPending = false, manualRetryRequired = false;
 const staleSession = () => Object.assign(new Error("stale_session"), { code: "stale_session" });
 async function api(path, opts = {}) {
   if (loginLocked) throw staleSession();
@@ -269,9 +269,12 @@ $("#retryPending").addEventListener("click", () => { manualRetryRequired = false
 async function finishPendingLogout() {
   if (!logoutPending || !navigator.onLine) return;
   try {
-    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    const response = await fetch(logoutAllPending ? "/api/logout-all" : "/api/logout", {
+      method: "POST", headers: { "x-requested-with": "plos" },
+    });
     if (response.ok) {
       logoutPending = false;
+      logoutAllPending = false;
       window.location.reload();
       return;
     }
@@ -423,6 +426,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
     $("#pass").value = "";
     loginLocked = false;
     logoutPending = false;
+    logoutAllPending = false;
     authEpoch++;
     $("#login").hidden = true;
     show(view);
@@ -436,6 +440,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
 $("#logout").addEventListener("click", async () => {
   showLogin("logout"); // Lock/clear UI before any network round-trip.
   logoutPending = true;
+  logoutAllPending = false;
   try {
     const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
     if (response.ok) {
@@ -450,7 +455,7 @@ $("#logout").addEventListener("click", async () => {
 
 $("#logoutAll").addEventListener("click", async () => {
   if (!confirm("ออกจากระบบทุกเครื่องหรือไม่?")) return;
-  showLogin("logout"); logoutPending = true;
+  showLogin("logout"); logoutPending = true; logoutAllPending = true;
   try {
     const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
     if (response.ok) { logoutPending = false; window.location.reload(); return; }
