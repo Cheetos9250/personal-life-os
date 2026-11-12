@@ -1,4 +1,5 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
+import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -114,9 +115,19 @@ $("#scrim").addEventListener("click", closeCapture);
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } });
 
-const QKEY = "plos-queue";
-const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch { return []; } };
-const writeQ = (q) => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch {} };
+// Pending captures are deliberately TAB-ONLY. Never persist raw personal text.
+const pendingQueue = createEphemeralQueue();
+const removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage);
+function clearCaptureSession() {
+  pendingQueue.clear();
+  input.value = "";
+  feed.replaceChildren();
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "พิมพ์บันทึกใหม่ได้ที่นี่";
+  feed.append(hint);
+}
+let flushingQueue = false;
 
 $("#composer").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -130,27 +141,51 @@ $("#composer").addEventListener("submit", async (e) => {
 });
 
 async function send(job, box) {
-  if (!navigator.onLine) { writeQ([...readQ(), job]); box.innerHTML = resultCard({ type: "", status: "queued" }, "ยังไม่ได้ส่ง — จะส่งอัตโนมัติเมื่อกลับมาออนไลน์"); return; }
+  if (!navigator.onLine) {
+    const queued = pendingQueue.add(job);
+    box.innerHTML = resultCard({ type: "", status: queued ? "queued" : "failed" },
+      queued ? "ยังไม่ได้ส่ง — ค้างเฉพาะในแท็บนี้ จะลองส่งเมื่อออนไลน์ (ปิดแท็บแล้วข้อความจะหาย)" :
+        "คิวเต็ม — โปรดคัดลอกข้อความไว้และส่งใหม่เมื่อออนไลน์");
+    return false;
+  }
   box.innerHTML = `<div class="msg-ai">กำลังอ่านข้อความ…</div>`;
   try {
     const r = await api("/api/captures", { method: "POST", body: job });
     renderResult(r, box);
-    writeQ(readQ().filter((q) => q.idempotency_key !== job.idempotency_key));
+    pendingQueue.remove(job.idempotency_key);
     if (view === "today") loadToday();
   } catch (err) {
-    if (err.status === undefined || err.status >= 500) { writeQ([...readQ().filter((q) => q.idempotency_key !== job.idempotency_key), job]); }
-    box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${err.status >= 500 || err.status === undefined ? " — เก็บไว้ในเครื่องและจะลองส่งใหม่" : ""}</div></div>`;
+    const retryable = err.status === undefined || err.status >= 500;
+    const queued = retryable && pendingQueue.add(job);
+    if (!retryable) pendingQueue.remove(job.idempotency_key);
+    box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${queued ? " — จะลองส่งใหม่เมื่อกลับมาออนไลน์ (เก็บเฉพาะแท็บนี้)" : ""}</div></div>`;
+    return false;
   }
   feed.scrollTop = feed.scrollHeight;
+  return true;
 }
-window.addEventListener("online", async () => {
+async function flushPendingQueue() {
+  if (!navigator.onLine || flushingQueue || !pendingQueue.size) return;
+  flushingQueue = true;
+  try {
+    const jobs = pendingQueue.list();
+    toast(`กำลังลองส่งข้อความที่ค้างในแท็บนี้ ${jobs.length} รายการ`);
+    for (const job of jobs) {
+      if (!navigator.onLine) break;
+      if (!pendingQueue.has(job.idempotency_key)) continue;
+      const box = document.createElement("div");
+      feed.append(box);
+      if (!(await send(job, box))) break; // Keep remaining jobs for the next reconnect.
+    }
+  } finally { flushingQueue = false; }
+}
+window.addEventListener("online", () => {
   $("#netBadge").hidden = true;
-  const q = readQ(); if (!q.length) return;
-  toast(`ส่งข้อความที่ค้างไว้ ${q.length} รายการ`);
-  for (const job of q) { const box = document.createElement("div"); feed.append(box); await send(job, box); }
+  flushPendingQueue();
 });
 window.addEventListener("offline", () => ($("#netBadge").hidden = false));
 $("#netBadge").hidden = navigator.onLine;
+if (removedLegacyQueue) toast("เพื่อความปลอดภัย ลบข้อความออฟไลน์แบบเก่าที่เคยค้างในเบราว์เซอร์แล้ว หากยังไม่ได้ส่ง โปรดพิมพ์ใหม่");
 
 function describe(it) {
   const d = it.proposed || it.data || {};
@@ -262,7 +297,11 @@ $("#notionSync").addEventListener("click", async () => {
 });
 
 // ---------- Login ----------
-function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").focus(), 50); }
+function showLogin() {
+  clearCaptureSession();
+  $("#login").hidden = false;
+  setTimeout(() => $("#pass").focus(), 50);
+}
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#loginErr").textContent = "";
@@ -271,7 +310,16 @@ $("#loginForm").addEventListener("submit", async (e) => {
   if (res.ok) { $("#pass").value = ""; $("#login").hidden = true; show(view); return; }
   $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
 });
-$("#logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } }); showLogin(); });
+$("#logout").addEventListener("click", async () => {
+  let signedOut = false;
+  try {
+    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    signedOut = response.ok;
+  } catch { /* Offline logout cannot clear an HttpOnly cookie. */ }
+  showLogin(); // Clear all raw captures and queued messages even when the network fails.
+  if (!signedOut) $("#loginErr").textContent =
+    "ยังยืนยันการออกจากระบบไม่ได้ (อาจออฟไลน์) กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วออกจากระบบอีกครั้ง และลบข้อมูลเว็บไซต์บนคอมสาธารณะ";
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");
