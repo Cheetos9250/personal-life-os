@@ -1,0 +1,54 @@
+name: D1 Restore Drill (DISPOSABLE ONLY; manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      approve_disposable_d1_restore:
+        description: "I approve creating, restoring and deleting a disposable synthetic D1 ONLY (never Production/Staging)"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-life-os-disposable-d1-drill
+  cancel-in-progress: false
+
+jobs:
+  restore-drill:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_disposable_d1_restore == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - name: Checkout immutable, tested drill code (not arbitrary PR head)
+        uses: actions/checkout@v4
+        with:
+          ref: 2f7b68b59c7255fef4c9bb7053fbae6c1b5e0747
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify fail-closed local D1 restore guards without credentials
+        run: node --test test/d1-time-travel-rehearsal.test.js
+
+      - name: Rehearse Time Travel ONLY on a newly created disposable D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          D1_RESTORE_DRILL_APPROVED: "true"
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::STAGING D1 token unavailable"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::STAGING account ID unavailable"; exit 1; }
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "::error::Default branch only"; exit 1; }
+          node scripts/d1-time-travel-rehearsal.mjs
+
+      - name: Explain safety scope
+        if: always()
+        run: |
+          echo "This workflow never deploys the app and never targets Production or existing Staging for restore."
+          echo "See docs/D1_TIME_TRAVEL_DISPOSABLE.md for cleanup-failure handling."
