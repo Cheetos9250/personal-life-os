@@ -1,6 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {WORKER,GRAPHQL,QUERY,timeWindow,parseWorkerMetrics,fetchStagingCpu} from "../scripts/staging-cpu-analytics.mjs";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 
 const account="a".repeat(32),token="synthetic-read-only-analytics-token-123";
 const row=(scriptName=WORKER)=>({
@@ -80,4 +82,20 @@ test("CPU: refuses missing separate analytics secret and non-200 or invalid Grap
   await assert.rejects(()=>fetchStagingCpu({accountId:account,token,fetcher:async()=>({
     ok:true,status:200,json:async()=>({errors:[{message:"Private schema error"}]})
   })}),/denied/);
+});
+
+test("CPU CLI: empty analytics must exit inconclusive instead of PASS",()=>{
+  // This starts only a local Node process and intercepts fetch; no Cloudflare request.
+  const fixture="globalThis.fetch=async()=>({ok:true,status:200,json:async()=>({data:{viewer:{accounts:[{workersInvocationsAdaptive:[]}]}}})})";
+  const preload="data:text/javascript,"+encodeURIComponent(fixture);
+  const script=fileURLToPath(new URL("../scripts/staging-cpu-analytics.mjs",import.meta.url));
+  const proc=spawnSync(process.execPath,["--import",preload,script],{
+    encoding:"utf8",
+    timeout:10000,
+    env:{...process.env,STAGING_CLOUDFLARE_ACCOUNT_ID:account,STAGING_CLOUDFLARE_ANALYTICS_TOKEN:token},
+  });
+  assert.equal(proc.error,undefined);
+  assert.equal(proc.status,2,proc.stderr);
+  assert.match(proc.stderr,/INCONCLUSIVE: no observed Staging Worker CPU/);
+  assert.doesNotMatch(proc.stdout,/PASS:/);
 });
