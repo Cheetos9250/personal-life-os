@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 8772d51544133d66e7d1f7dd2b9f1b9ccb7cb337 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** c63741bb42608614e2216f63b60d8add01d7d6a1 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -49,7 +49,7 @@ When authorized to update Staging, select `deploy_staging=true` and `create_stag
 
 ## Latest tested candidate (2026-11-12)
 
-- Current manual preview pin: `8772d51544133d66e7d1f7dd2b9f1b9ccb7cb337`.
+- Current manual preview pin: `c63741bb42608614e2216f63b60d8add01d7d6a1`.
 - Node regressions: **129/129** passed (run `43227802306`).
 - Real Chromium/Playwright including a **real Service Worker**: passed (run `43227802100`).
 - Isolated Staging preflight: passed (run `43227802214`).
@@ -57,3 +57,10 @@ When authorized to update Staging, select `deploy_staging=true` and `create_stag
 - Node synthetic Notion conversion at 1,000 tasks: CPU median 5.943 ms, p95 7.427 ms (run `43227802528`); **not Cloudflare Worker CPU time**.
 
 **Important:** The running Staging Worker is still the older deployed version. This pin update is not a deployment. To update isolated Staging only, manually run on `main` with `deploy_staging=true` and `create_staging_d1=false`. Do not merge/deploy Production without the remaining release checks.
+
+## 12 November — Finance balance / income fix
+
+- Staging-only release candidate `c63741bb42608614e2216f63b60d8add01d7d6a1`: **134/134 Node tests** passed (run `43232491331`); **real Chromium E2E** passed (run `43232491303`); isolated preflight passed (run `43232491209`).
+- A balance snapshot is never booked as income or expense, even when AI guesses the wrong transaction direction.
+- Finance now offers a user-initiated **ลบ** button with browser confirmation; server requires a second explicit confirmation bit and performs soft deletion with activity log. Existing erroneous UAT transactions remain unchanged until the owner elects to remove them.
+- This pin update does **not** deploy automatically. For the existing `plos-db-staging` database select `deploy_staging=true` and `create_staging_d1=false` from the manual Staging workflow. Do not deploy or modify Production.
