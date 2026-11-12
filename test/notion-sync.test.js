@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeD1 } from "./d1shim.js";
+import { syncNotionTasks } from "../src/notion.js";
+const ME = "me@example.com";
+const env = (DB) => ({ DB, NOTION_READ_TOKEN: "fixture", NOTION_TASK_DATA_SOURCE: "fixture" });
+const page = (id) => ({ id, properties: { Name: { type: "title", title: [{ plain_text: id }] } } });
+const reply = (items, has_more = false, next_cursor = null) => ({ results: items, has_more, next_cursor });
+const fake = (data) => async (_url, opts) => {
+  const cursor = JSON.parse(opts.body).start_cursor || "first";
+  const r = data[cursor];
+  if (r instanceof Error) throw r;
+  if (r.status) return new Response("error", { status: r.status });
+  return Response.json(r);
+};
+const rows = (DB) => DB.raw.prepare("SELECT source_id,status FROM external_tasks ORDER BY source_id").all();
+async function seed(DB) { assert.equal((await syncNotionTasks(env(DB), ME, fake({ first: reply([page("old")]) }))).ok, true); }
+
+test("complete multi-page snapshot is reconciled", async () => {
+  const DB = makeD1(); await seed(DB);
+  const r = await syncNotionTasks(env(DB), ME, fake({ first: reply([page("a")],true,"next"), next: reply([page("b")]) }));
+  assert.equal(r.ok,true); assert.equal(r.open,2); assert.equal(r.closed,1);
+  assert.deepEqual(rows(DB).map(x=>[x.source_id,x.status]), [["a","open"],["b","open"],["old","closed"]]);
+});
+
+test("10 pages with has_more true cannot close existing rows", async () => {
+  const DB = makeD1(); await seed(DB); const api = {};
+  for(let i=0;i<10;i++) api[i ? "c" + i : "first"] = reply(Array.from({length:100},(_,j)=>page("p"+i+"-"+j)),true,"c"+(i+1));
+  const r = await syncNotionTasks(env(DB), ME, fake(api));
+  assert.equal(r.error,"notion_incomplete_page_limit");
+  assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("Notion 429 on later page cannot commit partial snapshot", async () => {
+  const DB = makeD1(); await seed(DB);
+  const r=await syncNotionTasks(env(DB),ME,fake({first:reply([page("a")],true,"c2"),c2:{status:429}}));
+  assert.equal(r.error,"notion_http_429"); assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("malformed success response fails closed", async () => {
+  const DB=makeD1(); await seed(DB);
+  assert.equal((await syncNotionTasks(env(DB),ME,fake({first:{results:[]}}))).error,"notion_invalid_response");
+  assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("missing/repeated cursors fail closed", async () => {
+  const DB=makeD1(); await seed(DB);
+  const a=await syncNotionTasks(env(DB),ME,fake({first:reply([page("a")],true)}));
+  const b=await syncNotionTasks(env(DB),ME,fake({first:reply([page("a")],true,"c"),c:reply([page("b")],true,"c")}));
+  assert.equal(a.error,"notion_invalid_cursor"); assert.equal(b.error,"notion_invalid_cursor");
+  assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("duplicate source IDs fail closed",async()=>{
+  const DB=makeD1(); await seed(DB);
+  const r=await syncNotionTasks(env(DB),ME,fake({first:reply([page("x")],true,"c"),c:reply([page("x")])}));
+  assert.equal(r.error,"notion_duplicate_page"); assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("empty FULL snapshot closes previous open tasks",async()=>{
+  const DB=makeD1(); await seed(DB);
+  const r=await syncNotionTasks(env(DB),ME,fake({first:reply([])}));
+  assert.equal(r.ok,true); assert.equal(r.closed,1); assert.equal(rows(DB)[0].status,"closed");
+});
+
+test("database failure rolls back all snapshot modifications",async()=>{
+  const DB=makeD1(); await seed(DB);
+  const guarded={prepare(sql){if(sql.startsWith("UPDATE external_tasks SET status='closed'"))return {bind(){return {run(){throw new Error("simulated failure")}}}};return DB.prepare(sql)},batch:DB.batch};
+  const r=await syncNotionTasks(env(guarded),ME,fake({first:reply([page("new")])}));
+  assert.equal(r.ok,false); assert.deepEqual(rows(DB).map(x=>x.source_id),["old"]);
+});
+
+test("older in-flight sync cannot overwrite a newer snapshot",async()=>{
+  const DB=makeD1(); await seed(DB); let markStarted,release;
+  const started=new Promise(r=>{markStarted=r});const blocked=new Promise(r=>{release=r});
+  const slow=syncNotionTasks(env(DB),ME,async()=>{markStarted();await blocked;return Response.json(reply([page("stale")]))});
+  await started;
+  assert.equal((await syncNotionTasks(env(DB),ME,fake({first:reply([page("fresh")])}))).ok,true);
+  release();const old=await slow;
+  assert.equal(old.error,"notion_superseded");
+  assert.deepEqual(rows(DB).filter(x=>x.status==="open").map(x=>x.source_id),["fresh"]);
+});
+
+test("exactly 1000 open tasks across 10 complete pages succeeds",async()=>{
+  const DB=makeD1(); const api={};
+  for(let i=0;i<10;i++) api[i ? "c"+i : "first"] = reply(Array.from({length:100},(_,j)=>page("p"+i+"-"+j)),i<9,i<9?"c"+(i+1):null);
+  const r=await syncNotionTasks(env(DB),ME,fake(api));
+  assert.equal(r.ok,true);assert.equal(r.open,1000);
+  assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM external_tasks WHERE status='open'").get().n,1000);
+});
