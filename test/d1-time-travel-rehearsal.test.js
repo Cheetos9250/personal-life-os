@@ -238,3 +238,17 @@ test("D1 drill: malformed successful CREATE response is indeterminate and never 
   });
   assert.deepEqual(observed.map(x=>x.method),["GET","POST"]);
 });
+
+test("D1 drill: equivalent uppercase UUID in resource detail does not block verified disposable cleanup",async()=>{
+  const f=fakeRemote();
+  const api=async(method,path,body)=>{
+    const response=await f.api(method,path,body);
+    if(method==="GET"&&path==="/"+U3)
+      return {...response,result:{...response.result,uuid:U3.toUpperCase()}};
+    return response;
+  };
+  const result=await runDisposableDrill(options(api));
+  assert.equal(result.cleaned,true);
+  assert.equal(result.restored,true);
+  assert.equal(f.state.deleted,true);
+});
