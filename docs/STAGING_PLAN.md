@@ -27,3 +27,7 @@ No actual Cloudflare Worker, database, credentials or Notion resources are creat
 References:
 https://developers.cloudflare.com/workers/wrangler/commands/workers/
 https://developers.cloudflare.com/d1/configuration/environments/
+
+### Local Worker + D1 integration test
+
+CI now runs `wrangler d1 migrations apply --local` into an ephemeral directory, starts `wrangler dev --local` with a synthetic passphrase, then executes login/Today/Notion-disabled/session-revocation requests against actual localhost HTTP using `scripts/staging-local-smoke.mjs`. This does NOT contact Cloudflare infrastructure or reveal real credentials, and it does not count as a live Staging deployment.
