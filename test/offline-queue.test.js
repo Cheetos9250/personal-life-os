@@ -75,6 +75,6 @@ test("the browser application and service worker remain syntax-valid and avoid p
   }
   const client = readFileSync("public/app.js", "utf8");
   assert.doesNotMatch(client, /localStorage\.setItem\s*\(/);
-  assert.match(client, /clearCaptureSession\(\)/);
-  assert.match(client, /"activity", "inboxText", "spendToday"/);
+  assert.match(client, /clearCaptureSession\(\{/);
+  assert.match(client, /"activity","inboxText","spendToday"/);
 });
