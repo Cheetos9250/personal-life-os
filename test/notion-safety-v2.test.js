@@ -41,7 +41,8 @@ test("suspicious count drop does not close known rows", async () => {
   const DB = makeD1();
   await sync(DB, Array.from({ length: 6 }, (_, i) => page("p" + i)));
   const out = await sync(DB, [page("p0")]);
-  assert.equal(out.error, "notion_suspicious_drop");
+  assert.equal(out.ok, true);
+  assert.equal(out.warning, "notion_suspicious_drop");
   assert.equal(rows(DB).filter(x => x.status === "open").length, 6);
   assert.equal(DB.raw.prepare("SELECT last_error FROM sync_state").get().last_error, "notion_suspicious_drop");
 });
