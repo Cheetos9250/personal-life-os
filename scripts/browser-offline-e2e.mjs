@@ -65,6 +65,9 @@ async function main() {
           "Raw text must not persist to localStorage");
         await context.setOffline(false);
         await page.waitForFunction(()=>navigator.onLine===true,null,{timeout:10000});
+        // Chromium's test-only network emulation does not guarantee a window
+        // online event; dispatch the browser event explicitly after reconnect.
+        await page.evaluate(()=>window.dispatchEvent(new Event("online")));
         await page.waitForFunction(()=>document.querySelector("#pendingCapture").hidden,null,{timeout:12000});
         assert.equal(sent.length,1,"Online reconnect sends exactly one request");
         const firstKey=sent[0].idempotency_key;
