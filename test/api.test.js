@@ -509,7 +509,7 @@ test("BALANCE: mixed cash balance and coffee cost do not suppress the real expen
   assert.equal(r.body.items[0].status,"not_recorded");
   assert.equal(r.body.items[1].status,"saved");
   assert.equal(r.body.items[1].type,"transaction");
-  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all();
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all().map(row=>({...row}));
   assert.deepEqual(rows,[{direction:"expense",amount_satang:5000}]);
 });
 
@@ -520,6 +520,6 @@ test("BALANCE: expense before remaining cash amount saves expense only",async()=
   assert.equal(r.body.items.length,2);
   assert.equal(r.body.items[0].status,"saved");
   assert.equal(r.body.items[1].status,"not_recorded");
-  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all();
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all().map(row=>({...row}));
   assert.deepEqual(rows,[{direction:"expense",amount_satang:6500}]);
 });
