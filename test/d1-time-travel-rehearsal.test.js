@@ -397,3 +397,20 @@ test("D1 drill: successful restore with failed DELETE cannot report success",asy
   assert.ok(logs.some(x=>x.includes("cleanup not confirmed")));
   assert.ok(!logs.some(x=>x.includes("deleted after test")));
 });
+
+test("D1 drill: transient post-restore read errors are retried and disposable DB is deleted",async()=>{
+  const f=fakeRemote();
+  let postRestoreReadFailures=2;
+  const api=async(method,path,body)=>{
+    if(f.state.restoreCalls>0&&method==="POST"&&path==="/"+U3+"/query"&&
+       body.sql.startsWith("SELECT")&&postRestoreReadFailures-->0)
+      throw Error("Synthetic transient read during restore propagation");
+    return f.api(method,path,body);
+  };
+  let sleeps=0;
+  const result=await runDisposableDrill({...options(api),sleep:async()=>{sleeps++;}});
+  assert.equal(result.restored,true);
+  assert.equal(result.cleaned,true);
+  assert.equal(f.state.deleted,true);
+  assert.ok(sleeps>=1);
+});
