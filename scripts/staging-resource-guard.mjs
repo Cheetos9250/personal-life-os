@@ -32,17 +32,69 @@ export function inspectD1Resources(resources,{allowMissing=false}={}) {
 export function renderStagingConfig(config,stageId,prodId) {
   if(!UUID.test(stageId) || !UUID.test(prodId) || stageId.toLowerCase()===prodId.toLowerCase())
     throw Error("Invalid or overlapping D1 IDs");
-  if(!config.includes('name = "personal-life-os-staging"') ||
-     !config.includes('database_name = "plos-db-staging"') ||
-     !config.includes('crons = []')) throw Error("Staging config isolation not proven");
-  const placeholder="__STAGING_D1_DATABASE_ID__";
-  if(config.split(placeholder).length!==2) throw Error("Staging UUID placeholder missing or repeated");
-  if(config.includes('database_id = "'+stageId+'"')) throw Error("Staging UUID already used elsewhere");
-  return config.replace(placeholder,stageId);
+  const marker="\n[env.staging]";
+  const splitAt=config.indexOf(marker);
+  if(splitAt<0 || config.indexOf(marker,splitAt+1)!==-1)
+    throw Error("Exactly one staging environment is required");
+  const prod=config.slice(0,splitAt);
+  const staging=config.slice(splitAt+1);
+  // The source may include Production config for reference, but the generated
+  // staging runtime config must not. The output starts as a staging-only Worker.
+  if(!/^name = "personal-life-os"$/m.test(prod) ||
+     !/^\[\[d1_databases\]\]$/m.test(prod) ||
+     !/^database_name = "plos-db"$/m.test(prod) ||
+     !/^database_id = "__D1_DATABASE_ID__"$/m.test(prod))
+    throw Error("Unexpected Production config layout");
+  const required=[
+    /^\[env\.staging\]$/m,
+    /^name = "personal-life-os-staging"$/m,
+    /^\[env\.staging\.assets\]$/m,
+    /^\[\[env\.staging\.d1_databases\]\]$/m,
+    /^database_name = "plos-db-staging"$/m,
+    /^database_id = "__STAGING_D1_DATABASE_ID__"$/m,
+    /^\[env\.staging\.triggers\]\s*^crons = \[\]$/m,
+    /^\[env\.staging\.ai\]$/m,
+    /^\[env\.staging\.vars\]$/m
+  ];
+  if(!required.every(pattern=>pattern.test(staging)))
+    throw Error("Incomplete or unsafe Staging config");
+  if(staging.split("__STAGING_D1_DATABASE_ID__").length!==2)
+    throw Error("Staging UUID placeholder missing or repeated");
+  if(staging.includes(stageId)||staging.includes(prodId))
+    throw Error("Database UUID already in template");
+  const clean=staging.split("\n").filter(line=>!line.trimStart().startsWith("#")).join("\n");
+  if(/^\s*(NOTION_TASK_DATA_SOURCE|NOTION_READ_TOKEN|APP_PASSPHRASE|AUTH_MODE)\s*=/m.test(clean))
+    throw Error("Staging must not carry Notion or auth secrets");
+  const compat=prod.match(/^compatibility_date\s*=\s*"(\d{4}-\d{2}-\d{2})"$/m)?.[1];
+  if(!compat || !/^main = "src\/worker.js"$/m.test(prod))
+    throw Error("Unexpected Worker entrypoint/compatibility date");
+  const standalone=[
+    'name = "personal-life-os-staging"',
+    'main = "src/worker.js"',
+    'compatibility_date = "'+compat+'"',
+    'workers_dev = true',
+    '',
+    clean.replace("__STAGING_D1_DATABASE_ID__",stageId)
+  ].join("\n").trim()+"\n";
+  if(standalone.includes('database_name = "plos-db"') ||
+     standalone.includes("__D1_DATABASE_ID__") ||
+     standalone.includes("NOTION_TASK_DATA_SOURCE") ||
+     standalone.includes('15 0 * * *'))
+    throw Error("SECURITY: Production config leaked into Staging runtime");
+  return standalone;
 }
 
 const direct=process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url);
 if(direct) {
+  if(process.argv.includes("--fixture")) {
+    const config=readFileSync("wrangler.toml","utf8");
+    const data=renderStagingConfig(config,
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000001");
+    writeFileSync("wrangler.staging.preflight.toml",data);
+    console.log("Wrote STAGING-ONLY dry-run config with synthetic UUID");
+    process.exit(0);
+  }
   const [,,listPath, ...args]=process.argv;
   if(!listPath) throw Error("Usage: staging-resource-guard.mjs D1_LIST.json [--allow-missing] [--runtime-file FILE] [--source FILE]");
   const allowMissing=args.includes("--allow-missing");

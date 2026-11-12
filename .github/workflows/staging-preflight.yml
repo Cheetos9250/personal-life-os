@@ -28,5 +28,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ""
           CLOUDFLARE_ACCOUNT_ID: ""
         run: |
-          trap 'rm -f wrangler.preflight.toml' EXIT
-          npx wrangler deploy --config wrangler.preflight.toml --env staging --dry-run --outdir .wrangler/staging-preflight
+          trap 'rm -f wrangler.preflight.toml wrangler.staging.preflight.toml' EXIT
+          node scripts/staging-resource-guard.mjs --fixture
+          npx wrangler deploy --config wrangler.staging.preflight.toml --env staging --dry-run --outdir .wrangler/staging-preflight

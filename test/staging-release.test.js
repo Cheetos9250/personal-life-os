@@ -36,12 +36,15 @@ test("STAGING: invalid or malformed D1 listings are rejected",()=>{
   assert.throws(()=>inspectD1Resources([{name:"plos-db",uuid:prod},{name:"plos-db-staging"}]),/Unexpected/);
 });
 
-test("STAGING: generated Wrangler runtime config changes only staging D1 UUID",()=>{
+test("STAGING: standalone runtime cannot contain ANY production D1 binding or Notion source",()=>{
   const rendered=renderStagingConfig(conf,stage,prod);
+  assert.match(rendered,/^name = "personal-life-os-staging"$/m);
   assert.match(rendered,/database_name = "plos-db-staging"\s+database_id = "00000000-0000-4000-8000-000000000002"/);
-  assert.match(rendered,/database_name = "plos-db"\s+database_id = "__D1_DATABASE_ID__"/);
-  assert.doesNotMatch(rendered,/__STAGING_D1_DATABASE_ID__/);
+  assert.doesNotMatch(rendered,/database_name = "plos-db"|"__D1_DATABASE_ID__"|NOTION_TASK_DATA_SOURCE|15 0 \* \* \*/);
+  assert.doesNotMatch(rendered,/^name = "personal-life-os"$/m);
   assert.match(rendered,/\[env.staging.triggers\]\s*crons = \[\]/);
+  assert.match(rendered,/\[env.staging.assets\]/);
+  assert.doesNotMatch(rendered,/__STAGING_D1_DATABASE_ID__/);
 });
 
 test("STAGING: runtime config cannot be generated using production UUID",()=>{
