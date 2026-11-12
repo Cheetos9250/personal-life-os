@@ -208,6 +208,49 @@ async function main() {
         console.log("PASS [browser] incorrect income can be deleted only after owner confirmation");
       } finally { await context.close(); }
     }
+
+    // Account balances: real local Wrangler + D1, without bank integrations or
+    // real financial information. Only explicit user confirmation writes snapshots.
+    {
+      const context=await browser.newContext({serviceWorkers:"block"});
+      try{
+        const page=await context.newPage();
+        await signIn(page);
+        await page.locator('button.nav-item[data-view="finance"]').click();
+        await page.locator("#balanceKnownCount").waitFor({state:"visible"});
+        await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
+        await page.locator("#balanceAccountKind").selectOption("cash");
+        await page.locator('#balanceAccountForm button[type="submit"]').click();
+        await page.waitForFunction(()=>document.querySelector("#balanceAccount").options.length===2);
+        const account=await page.locator("#balanceAccount").inputValue();
+        assert.match(account,/^acc_/);
+        await page.locator("#balanceAmount").fill("749.11");
+        const recordButton=page.locator('#balanceSnapshotForm button[type="submit"]');
+        page.once("dialog",dialog=>dialog.dismiss());
+        await recordButton.click();
+        assert.equal(await page.locator("#balanceHistory li").count(),1,"Cancel must not write a snapshot");
+        assert.match(await page.locator("#balanceHistory").textContent(),/ยังไม่มีประวัติ/);
+        page.once("dialog",dialog=>dialog.accept());
+        await recordButton.click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
+        assert.match(await page.locator("#balanceHistory").textContent(),/749.11/);
+        assert.equal(await page.locator("#finIncome").textContent(),"฿0",
+          "A cash balance must never become income");
+        assert.equal(await page.locator("#finExpense").textContent(),"฿0",
+          "A cash balance must never become an expense");
+        await page.reload({waitUntil:"domcontentloaded"});
+        await page.locator('button.nav-item[data-view="finance"]').click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
+        assert.equal(await page.locator("#balanceKnownCount").textContent(),"1/1");
+        await page.locator("#balanceAccount").selectOption(account);
+        await page.locator("#balanceHistory [data-balance-delete]").waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.accept());
+        await page.locator("#balanceHistory [data-balance-delete]").click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent==="ยังไม่มีข้อมูล");
+        assert.equal(await page.locator("#finIncome").textContent(),"฿0");
+        console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
+      }finally{await context.close();}
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{
