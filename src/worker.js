@@ -70,6 +70,15 @@ export async function handleApi(request, env, url, deps = {}) {
   if (url.pathname === "/api/logout-all" && request.method === "POST") {
     if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
     const auth = await authenticate(request, env, deps.fetch);
+    if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
+    if (!auth.sessionId) return err(400, "auth_mode_not_supported", "ออกจากทุกเครื่องใช้ได้ในโหมดรหัสผ่าน");
+    try { await revokeAllSessions(env.DB); }
+    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากทุกเครื่องไม่ได้"); }
+    return new Response(JSON.stringify({ ok: true }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
+    } });
+  }
+  const auth = await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
   const method = request.method;
   // Cross-site request guard for state-changing calls.
