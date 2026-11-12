@@ -3,6 +3,8 @@
 const API = "https://api.notion.com";
 const VERSION = "2025-09-03";
 const MAX_PAGES = 10;
+const CHUNK_SIZE = 40;
+const LEASE_MS = 180_000;
 const nowIso = () => new Date().toISOString();
 // Unique, parseable ISO run marker, even when two syncs start in the same millisecond.
 const runIso = () => `${nowIso().slice(0, -1)}${String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0")}Z`;
@@ -51,7 +53,7 @@ async function queryOpenTasks(env, fetchImpl) {
     const res = await fetchImpl(`${API}/v1/data_sources/${env.NOTION_TASK_DATA_SOURCE}/query`, {
       method: "POST",
       headers: { authorization: `Bearer ${env.NOTION_READ_TOKEN}`, "notion-version": VERSION, "content-type": "application/json" },
-      body: JSON.stringify({ page_size: 100, filter: { property: "Done", checkbox: { equals: false } }, ...(cursor ? { start_cursor: cursor } : {}) }),
+      body: JSON.stringify({ page_size: 100, sorts: [{ timestamp: "created_time", direction: "ascending" }], filter: { property: "Done", checkbox: { equals: false } }, ...(cursor ? { start_cursor: cursor } : {}) }),
     });
     if (!res.ok) throw new Error(`notion_http_${res.status}`);
     const data = await res.json();
@@ -73,39 +75,89 @@ async function queryOpenTasks(env, fetchImpl) {
 }
 export const notionConfigured = (env) => !!(env.NOTION_READ_TOKEN && env.NOTION_TASK_DATA_SOURCE);
 
-/** Full refresh of open tasks. Rows Notion no longer returns as open are closed (done, deleted or moved). */
-/** Full snapshot reconciliation; all writes are committed in one D1 batch transaction. */
+/**
+ * Read-only Notion import. A structurally complete pagination result may still
+ * miss rows edited during traversal: close only after two full missing snapshots.
+ */
 export async function syncNotionTasks(env, email, fetchImpl = fetch) {
   const db = env.DB;
   if (!notionConfigured(env)) return { ok: false, error: "not_configured" };
-  const started = runIso();
-  await db.prepare("INSERT INTO sync_state (user_email, source, last_attempt_at) VALUES (?, 'notion', ?) ON CONFLICT(user_email, source) DO UPDATE SET last_attempt_at=excluded.last_attempt_at").bind(email, started).run();
+  const started = nowIso();
+  const runId = crypto.randomUUID();
+  const expires = new Date(Date.now() + LEASE_MS).toISOString();
+  const claim = `INSERT INTO sync_state (user_email, source, last_attempt_at, active_run_id, lease_expires_at)
+    VALUES (?, 'notion', ?, ?, ?)
+    ON CONFLICT(user_email, source) DO UPDATE SET
+      last_attempt_at=excluded.last_attempt_at, active_run_id=excluded.active_run_id,
+      lease_expires_at=excluded.lease_expires_at
+    WHERE sync_state.active_run_id IS NULL OR sync_state.lease_expires_at <= excluded.last_attempt_at`;
+  try {
+    const acquired = await db.prepare(claim).bind(email, started, runId, expires).run();
+    if (acquired.meta?.changes !== 1) return { ok: false, error: "notion_in_progress" };
+  } catch { return { ok: false, error: "notion_db_unavailable" }; }
   try {
     const pages = await queryOpenTasks(env, fetchImpl);
-    const upsert = db.prepare(`INSERT INTO external_tasks (id,user_email,source,source_id,title,due,priority,study_type,life_area,task_source,url,status,last_edited,synced_at,closed_at)
-      SELECT ?,?,'notion',?,?,?,?,?,?,?,?,'open',?,?,NULL
-      WHERE EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND last_attempt_at=?)
-      ON CONFLICT(user_email, source, source_id) DO UPDATE SET title=excluded.title, due=excluded.due, priority=excluded.priority, study_type=excluded.study_type,
-        life_area=excluded.life_area, task_source=excluded.task_source, url=excluded.url, status='open', last_edited=excluded.last_edited, synced_at=excluded.synced_at, closed_at=NULL`);
-    const writes = pages.map((page) => {
-      const m = mapPage(page);
-      return upsert.bind(`ext_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, email, m.source_id, m.title, m.due, m.priority, m.study_type, m.life_area, m.task_source, m.url, m.last_edited, started, email, started);
-    });
-    // A later sync may supersede this one; guard every write against its run marker.
-    writes.push(db.prepare("UPDATE external_tasks SET status='closed', closed_at=? WHERE user_email=? AND source='notion' AND status='open' AND synced_at<>? AND EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND last_attempt_at=?)").bind(started, email, started, email, started));
-    writes.push(db.prepare("UPDATE sync_state SET last_ok_at=?, last_error=NULL, open_count=? WHERE user_email=? AND source='notion' AND last_attempt_at=?").bind(nowIso(), pages.length, email, started));
-    const results = await db.batch(writes);
-    if (!Array.isArray(results) || results.some((r) => r?.success === false)) throw new Error("notion_db_batch_failed");
-    if (results[results.length - 1]?.meta?.changes !== 1) return { ok: false, error: "notion_superseded" };
-    const closed = results[results.length - 2]?.meta?.changes ?? null;
-    return { ok: true, open: pages.length, closed };
+    const prior = (await db.prepare(`SELECT source_id,title,due,priority,study_type,life_area,task_source,url,last_edited,status,missing_runs
+      FROM external_tasks WHERE user_email=? AND source='notion'`).bind(email).all()).results;
+    const index = new Map(prior.map(row => [row.source_id, row]));
+    const previous = await db.prepare("SELECT open_count FROM sync_state WHERE user_email=? AND source='notion'").bind(email).first();
+    const oldCount = Number(previous?.open_count ?? prior.filter(row => row.status === "open").length);
+    // A surprisingly empty or >50%-smaller response must not hide known tasks.
+    if (oldCount >= 5 && pages.length * 2 < oldCount) throw new Error("notion_suspicious_drop");
+    const seen = new Set();
+    const changes = [];
+    const fields = ["title","due","priority","study_type","life_area","task_source","url","last_edited"];
+    // JSON1 bulk upsert: one SQL statement per <=40 changed rows.
+    const bulk = db.prepare(`INSERT INTO external_tasks
+      (id,user_email,source,source_id,title,due,priority,study_type,life_area,task_source,url,status,last_edited,synced_at,closed_at,missing_runs)
+      SELECT json_extract(value,'$.id'),?,'notion',json_extract(value,'$.source_id'),
+        json_extract(value,'$.title'),json_extract(value,'$.due'),json_extract(value,'$.priority'),
+        json_extract(value,'$.study_type'),json_extract(value,'$.life_area'),json_extract(value,'$.task_source'),
+        json_extract(value,'$.url'),'open',json_extract(value,'$.last_edited'),?,NULL,0
+      FROM json_each(?)
+      WHERE EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND active_run_id=?)
+      ON CONFLICT(user_email,source,source_id) DO UPDATE SET
+        title=excluded.title,due=excluded.due,priority=excluded.priority,study_type=excluded.study_type,
+        life_area=excluded.life_area,task_source=excluded.task_source,url=excluded.url,
+        status='open',last_edited=excluded.last_edited,synced_at=excluded.synced_at,
+        closed_at=NULL,missing_runs=0`);
+    for (const page of pages) {
+      const item = mapPage(page);
+      seen.add(item.source_id);
+      const old = index.get(item.source_id);
+      const changed = !old || old.status !== "open" || old.missing_runs !== 0 ||
+        fields.some(field => (old[field] ?? null) !== (item[field] ?? null));
+      if (!changed) continue;
+      changes.push({ ...item, id: "ext_" + crypto.randomUUID().replace(/-/g,"").slice(0,20) });
+    }
+    for (let offset = 0; offset < changes.length; offset += CHUNK_SIZE) {
+      const r = await bulk.bind(email, started, JSON.stringify(changes.slice(offset, offset + CHUNK_SIZE)), email, runId).run();
+      if (r?.success === false) throw new Error("notion_db_batch_failed");
+    }
+    // The final two changes are atomic. Never reconcile until ALL pages and upserts succeeded.
+    const closeMissing = db.prepare(`UPDATE external_tasks SET
+      closed_at=CASE WHEN missing_runs>=1 THEN ? ELSE closed_at END,
+      status=CASE WHEN missing_runs>=1 THEN 'closed' ELSE status END,
+      missing_runs=missing_runs+1
+      WHERE user_email=? AND source='notion' AND status='open'
+      AND source_id NOT IN (SELECT value FROM json_each(?))
+      AND EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND active_run_id=?)`)
+      .bind(started, email, JSON.stringify([...seen]), email, runId);
+    const done = db.prepare(`UPDATE sync_state SET last_ok_at=?,last_error=NULL,open_count=?,
+      active_run_id=NULL,lease_expires_at=NULL
+      WHERE user_email=? AND source='notion' AND active_run_id=?`).bind(nowIso(), pages.length, email, runId);
+    const final = await db.batch([closeMissing, done]);
+    if (final.some(r => r?.success === false)) throw new Error("notion_db_batch_failed");
+    if (final[1]?.meta?.changes !== 1) return { ok: false, error: "notion_superseded" };
+    return { ok: true, open: pages.length, missing_or_closed: final[0]?.meta?.changes ?? 0, updated: changes.length };
   } catch (e) {
-    const message = String(e?.message || "");
-    const code = /^notion_(?:http_\d{3}|invalid_response|invalid_page|duplicate_page|invalid_cursor|incomplete_page_limit|db_batch_failed)$/.test(message)
-      ? message : "notion_sync_failed";
+    const msg = String(e?.message || "");
+    const code = /^notion_(?:http_\d{3}|invalid_response|invalid_page|duplicate_page|invalid_cursor|incomplete_page_limit|suspicious_drop|db_batch_failed)$/.test(msg)
+      ? msg : "notion_sync_failed";
     try {
-      await db.prepare("UPDATE sync_state SET last_error=? WHERE user_email=? AND source='notion' AND last_attempt_at=?").bind(code, email, started).run();
-    } catch { /* A broken DB must not cause a false success response. */ }
+      await db.prepare(`UPDATE sync_state SET last_error=?,active_run_id=NULL,lease_expires_at=NULL
+        WHERE user_email=? AND source='notion' AND active_run_id=?`).bind(code, email, runId).run();
+    } catch { /* DB errors must not be presented as a success. */ }
     return { ok: false, error: code };
   }
 }
