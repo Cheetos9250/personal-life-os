@@ -252,3 +252,26 @@ test("D1 drill: equivalent uppercase UUID in resource detail does not block veri
   assert.equal(result.restored,true);
   assert.equal(f.state.deleted,true);
 });
+
+test("D1 Cloudflare client: rejects unsupported method/path pairs before network access",async()=>{
+  const calls=[];
+  const api=createCloudflareApi({
+    token:"synthetic-test-token-1234567890",
+    accountId:"a".repeat(32),
+    fetchImpl:async(url,opts)=>{
+      calls.push({url,method:opts.method});
+      return {ok:true,status:200,json:async()=>({success:true,result:{}})};
+    }
+  });
+  for(const [method,path] of [
+    ["DELETE",""],["DELETE","?per_page=100&page=1"],
+    ["POST","/"+U3+"/time_travel/bookmark"],
+    ["GET","/"+U3+"/query"],["PATCH","/"+U3],
+    ["DELETE","/"+U3+"/query"],["GET",""]
+  ])await assert.rejects(()=>api(method,path),/unsupported/i);
+  assert.equal(calls.length,0);
+  await api("GET","?per_page=100&page=1");
+  await api("POST","/"+U3+"/query",{sql:"SELECT 1"});
+  await api("DELETE","/"+U3);
+  assert.deepEqual(calls.map(x=>x.method),["GET","POST","DELETE"]);
+});
