@@ -182,7 +182,12 @@ test("Claude path: model output is normalized; dates computed in code; model fai
   ] };
   let sent;
   const fetchOk = async (u, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(modelJson) }] })); };
-  const r = await capture(e, "ค่าวิน 40 ส่งการบ้านเลขก่อนวันศุกร์", undefined, { fetch: fetchOk });
+  // Fixed Wednesday in Bangkok: the Friday deadline must not become ambiguous at midnight in CI.
+  const r = await call(e, "POST", "/api/captures", {
+    text: "ค่าวิน 40 ส่งการบ้านเลขก่อนวันศุกร์",
+    idempotency_key: "claude-date-fixture-001",
+    client_time: "2026-11-11T11:13:00+07:00",
+  }, { deps: { fetch: fetchOk } });
   assert.equal(sent.model, "claude-haiku-5-5");
   assert.equal(r.body.overall, "success");
   const task = db.raw.prepare("SELECT * FROM tasks").get();
