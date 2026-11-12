@@ -4,7 +4,9 @@
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 
-const BASE="https://127.0.0.1:8788";
+// Chromium can register a local Service Worker over loopback HTTP; WebKit
+// needs real HTTPS to accept the HttpOnly Secure session cookie.
+const BASE=process.env.PLOS_BROWSER_ENGINE==="webkit"?"https://127.0.0.1:8788":"http://127.0.0.1:8788";
 const SECRET="synthetic-browser-ci-passphrase-1234";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 

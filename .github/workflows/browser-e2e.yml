@@ -43,11 +43,13 @@ jobs:
         run: |
           set -euo pipefail
           trap 'kill "${SERVER_PID:-}" 2>/dev/null || true; rm -f wrangler.staging.preflight.toml' EXIT
-          npx wrangler dev --config wrangler.staging.preflight.toml --env staging --local --local-protocol https --port 8788 --persist-to .wrangler/browser-e2e --var APP_PASSPHRASE:synthetic-browser-ci-passphrase-1234 --log-level error > "$RUNNER_TEMP/plos-browser-worker.log" 2>&1 &
+          PROTOCOL=http
+          if [ "$PLOS_BROWSER_ENGINE" = "webkit" ]; then PROTOCOL=https; fi
+          npx wrangler dev --config wrangler.staging.preflight.toml --env staging --local --local-protocol "$PROTOCOL" --port 8788 --persist-to .wrangler/browser-e2e --var APP_PASSPHRASE:synthetic-browser-ci-passphrase-1234 --log-level error > "$RUNNER_TEMP/plos-browser-worker.log" 2>&1 &
           SERVER_PID=$!
           READY=false
           for attempt in $(seq 1 45); do
-            if curl -kfsS https://127.0.0.1:8788/api/health > /dev/null 2>&1; then READY=true; break; fi
+            if curl -kfsS "$PROTOCOL://127.0.0.1:8788/api/health" > /dev/null 2>&1; then READY=true; break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
           done
