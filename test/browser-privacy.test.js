@@ -64,7 +64,7 @@ function harness(fetchImpl) {
   const context = {
     document: doc, window: win, navigator: nav, fetch: fetchImpl,
     crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
-    setTimeout() { return 0; }, clearTimeout() {}, console, URL, Date,
+    setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, Date,
   };
   runInNewContext(source, context, { filename: "app.js" });
   return { get, win, nav, app: context.__testing };
@@ -160,4 +160,40 @@ test("P5: online 503 leaves a visible manual retry for an unsent capture", async
   await h.app.flushPendingQueue();
   assert.equal(h.app.pendingQueue.size, 0);
   assert.equal(attempts, 2);
+});
+
+test("INTEGRATION: Notion warning is localized and disappears when session is locked",async()=>{
+  const data={...today(),notion_sync:{stale:false,last_error:"notion_suspicious_drop",
+    last_import_at:"2026-11-12T00:00:00.000Z",recent_hidden_count:3}};
+  const h=harness(async path=>{
+    if(path==="/api/today")return response(200,data);
+    if(path==="/api/logout")return response(200,{ok:true});
+    throw Error("unexpected "+path);
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.get("notionWarning").hidden,false);
+  assert.match(h.get("notionWarning").textContent,/Notion ลดลงมาก/);
+  assert.match(h.get("notionWarning").textContent,/3 รายการ/);
+  await h.get("logout").emit("click");
+  assert.equal(h.get("notionWarning").hidden,true);
+  assert.equal(h.get("notionWarning").textContent,"");
+  assert.equal(h.win.reloads,1);
+});
+
+test("INTEGRATION: login sends selected device mode and logout-all locks UI",async()=>{
+  let submitted;
+  const h=harness(async (path, options)=>{
+    if(path==="/api/today")return response(200,today());
+    if(path==="/api/login") { submitted=JSON.parse(options.body);return response(200,{ok:true,mode:"public"}); }
+    if(path==="/api/logout-all")return response(200,{ok:true});
+    throw Error("unexpected "+path);
+  });
+  h.get("publicDevice").checked=true;
+  h.get("pass").value="demo passphrase";
+  await h.get("loginForm").emit("submit");
+  assert.equal(submitted.public_device,true);
+  assert.equal(h.get("login").hidden,true);
+  await h.get("logoutAll").emit("click");
+  assert.equal(h.app.state().loginLocked,true);
+  assert.equal(h.win.reloads,1);
 });
