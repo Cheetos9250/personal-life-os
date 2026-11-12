@@ -24,6 +24,9 @@ export function inspectInventory(resources,name) {
   if(prod.length!==1||stage.length!==1||
      prod[0].uuid.toLowerCase()===stage[0].uuid.toLowerCase())
     throw Error("Cannot establish distinct Production and Staging D1 identities");
+  const resourceNames=resources.map(x=>x.name);
+  if(new Set(resourceNames).size!==resourceNames.length)
+    throw Error("D1 inventory contains duplicate database names; refuse ambiguous ownership");
   const ids=resources.map(x=>x.uuid.toLowerCase());
   if(new Set(ids).size!==ids.length)
     throw Error("D1 inventory contains duplicate resource UUIDs; refuse unsafe identity mapping");
