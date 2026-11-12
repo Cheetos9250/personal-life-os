@@ -24,10 +24,16 @@ export async function passphraseMatches(env, attempt) {
   return diff === 0;
 }
 
-export async function makeSession(env, nowSec = Math.floor(Date.now() / 1000), days = 30) {
-  const payload = b64u(enc.encode(JSON.stringify({ sub: OWNER, iat: nowSec, exp: nowSec + days * 86400 })));
+export async function makeSession(env, nowSec = Math.floor(Date.now() / 1000), days = 30, options = {}) {
+  const publicDevice = options.publicDevice === true;
+  const ttl = publicDevice ? 2 * 3600 : days * 86400;
+  const sid = crypto.randomUUID();
+  const exp = nowSec + ttl;
+  const mode = publicDevice ? "public" : "personal";
+  const payload = b64u(enc.encode(JSON.stringify({ sub: OWNER, sid, mode, iat: nowSec, exp })));
   const sig = b64u(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(payload)));
-  return { value: `${payload}.${sig}`, maxAge: days * 86400 };
+  return { value: `${payload}.${sig}`, sid, mode, issuedAt: new Date(nowSec * 1000).toISOString(),
+    expiresAt: new Date(exp * 1000).toISOString(), maxAge: publicDevice ? null : ttl };
 }
 
 export async function readSession(request, env, nowSec = Math.floor(Date.now() / 1000)) {
@@ -41,11 +47,13 @@ export async function readSession(request, env, nowSec = Math.floor(Date.now() /
   if (!ok) return null;
   try {
     const p = JSON.parse(new TextDecoder().decode(fromB64u(payload)));
-    return p.exp > nowSec && p.sub === OWNER ? p : null;
+    return p.exp > nowSec && p.sub === OWNER && typeof p.sid === "string" &&
+      /^[0-9a-f-]{36}$/i.test(p.sid) && ["public", "personal"].includes(p.mode) ? p : null;
   } catch { return null; }
 }
 
-export const setCookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+export const setCookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict` +
+  (Number.isFinite(maxAge) && maxAge > 0 ? `; Max-Age=${Math.trunc(maxAge)}` : "");
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 
 /** Rate limit: ≤5 failures per IP and ≤20 overall in 15 minutes. */
@@ -56,4 +64,18 @@ export async function loginBlocked(db, ip) {
 }
 export async function recordAttempt(db, ip, ok) {
   await db.prepare("INSERT INTO login_attempts (id, ip, at, ok) VALUES (?,?,?,?)").bind(crypto.randomUUID(), ip, new Date().toISOString(), ok ? 1 : 0).run();
+}
+
+/** Server-side session registry: the authoritative revocation control. */
+export async function registerSession(db, session) {
+  await db.prepare(`INSERT INTO app_sessions (sid,user_email,mode,issued_at,expires_at,revoked_at)
+    VALUES (?,?,?,?,?,NULL)`).bind(session.sid, OWNER, session.mode, session.issuedAt, session.expiresAt).run();
+}
+export async function revokeSession(db, sid) {
+  return db.prepare("UPDATE app_sessions SET revoked_at=? WHERE sid=? AND user_email=? AND revoked_at IS NULL")
+    .bind(new Date().toISOString(), sid, OWNER).run();
+}
+export async function revokeAllSessions(db) {
+  return db.prepare("UPDATE app_sessions SET revoked_at=? WHERE user_email=? AND revoked_at IS NULL")
+    .bind(new Date().toISOString(), OWNER).run();
 }

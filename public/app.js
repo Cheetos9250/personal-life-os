@@ -1,4 +1,5 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
+import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -11,10 +12,19 @@ const REASON = { default_applied: "ใช้เวลาจบเริ่มต
   emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์", ai_fallback: "โหมดสำรอง: ตรวจก่อนบันทึก" };
 const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
 
+// Ignore responses from prior authenticated views after a logout or expiry.
+let authEpoch = 0, loginLocked = false, logoutPending = false, manualRetryRequired = false;
+const staleSession = () => Object.assign(new Error("stale_session"), { code: "stale_session" });
 async function api(path, opts = {}) {
+  if (loginLocked) throw staleSession();
+  const epoch = authEpoch;
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = null; try { data = await res.json(); } catch {}
-  if (res.status === 401 && data?.error === "login_required") { showLogin(); throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data }); }
+  if (epoch !== authEpoch || loginLocked) throw staleSession();
+  if (res.status === 401 && data?.error === "login_required") {
+    showLogin("expired");
+    throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data });
+  }
   if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
   return data;
 }
@@ -30,13 +40,14 @@ const PH = { study: "Study จะเชื่อมกับ Study OS และ 
   life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
 let view = "today";
 function show(v) {
+  if (loginLocked) return;
   view = v;
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance(); }
-  else if (v === "more") { $("#view-more").hidden = false; loadMore(); }
+  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
@@ -69,7 +80,10 @@ function notionLastImport(s) {
 
 async function loadToday() {
   let d;
-  try { d = await api("/api/today"); } catch (e) { $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`; return; }
+  try { d = await api("/api/today"); } catch (e) {
+    if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`;
+    return;
+  }
   const dt = new Date(`${d.date}T12:00:00+07:00`);
   $("#dateLabel").textContent = dt.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
@@ -149,12 +163,55 @@ $("#scrim").addEventListener("click", closeCapture);
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } });
 
-const QKEY = "plos-queue";
-const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch { return []; } };
-const writeQ = (q) => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch {} };
+// Pending captures are deliberately TAB-ONLY. Never persist raw personal text.
+const pendingQueue = createEphemeralQueue();
+let removedLegacyQueue = false;
+try { removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage); }
+catch { /* Storage may be disabled by privacy or public-computer browser policies. */ }
+function clearCaptureSession({ discardPending = true } = {}) {
+  if (discardPending) pendingQueue.clear();
+  input.value = "";
+  feed.replaceChildren();
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "พิมพ์บันทึกใหม่ได้ที่นี่";
+  feed.append(hint);
+  for (const id of ["nextCard","timeline","tasks","doneList","finCats","finList",
+    "activity","inboxText","spendToday","finExpense","finIncome","notionStatus","notionWarning",
+    "dateLabel","taskCount","doneSummary","phText"]) {
+    const node = document.getElementById(id);
+    if (node) node.replaceChildren();
+  }
+  for (const id of ["setLimit","setUndo","setEvMin"]) {
+    const node = document.getElementById(id);
+    if (node) node.value = "";
+  }
+  const stop = document.getElementById("setStop");
+  if (stop) stop.checked = false;
+  for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
+    const node = document.getElementById(id);
+    if (node) node.hidden = true;
+  }
+  closeCapture();
+  updatePendingUI();
+}
+function updatePendingUI() {
+  const count = pendingQueue.size;
+  const banner = document.getElementById("pendingCapture");
+  if (banner) banner.hidden = loginLocked || !count;
+  const label = document.getElementById("pendingCaptureText");
+  if (label) label.textContent = `มีข้อความยังไม่ได้ส่ง ${count} รายการ (ค้างเฉพาะในแท็บนี้)`;
+  const loginNotice = document.getElementById("loginPending");
+  if (loginNotice) {
+    loginNotice.hidden = !loginLocked || !count;
+    loginNotice.textContent = count ? `มีข้อความยังไม่ได้ส่ง ${count} รายการ ค้างเฉพาะในแท็บนี้ กรุณาเข้าสู่ระบบแล้วกดส่งอีกครั้ง ปิดแท็บแล้วข้อความจะหาย` : "";
+  }
+}
+let flushingQueue = false;
 
 $("#composer").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (loginLocked) return;
   const text = input.value.trim(); if (!text) return;
   input.value = "";
   const job = { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString() };
@@ -165,27 +222,70 @@ $("#composer").addEventListener("submit", async (e) => {
 });
 
 async function send(job, box) {
-  if (!navigator.onLine) { writeQ([...readQ(), job]); box.innerHTML = resultCard({ type: "", status: "queued" }, "ยังไม่ได้ส่ง — จะส่งอัตโนมัติเมื่อกลับมาออนไลน์"); return; }
+  if (!navigator.onLine) {
+    const queued = pendingQueue.add(job);
+    box.innerHTML = resultCard({ type: "", status: queued ? "queued" : "failed" },
+      queued ? "ยังไม่ได้ส่ง — ค้างเฉพาะในแท็บนี้ จะลองส่งเมื่อออนไลน์ (ปิดแท็บแล้วข้อความจะหาย)" :
+        "คิวเต็ม — โปรดคัดลอกข้อความไว้และส่งใหม่เมื่อออนไลน์");
+    updatePendingUI();
+    return false;
+  }
   box.innerHTML = `<div class="msg-ai">กำลังอ่านข้อความ…</div>`;
   try {
     const r = await api("/api/captures", { method: "POST", body: job });
     renderResult(r, box);
-    writeQ(readQ().filter((q) => q.idempotency_key !== job.idempotency_key));
-    if (view === "today") loadToday();
+    pendingQueue.remove(job.idempotency_key);
+    updatePendingUI();
+    if (!loginLocked && view === "today") loadToday();
   } catch (err) {
-    if (err.status === undefined || err.status >= 500) { writeQ([...readQ().filter((q) => q.idempotency_key !== job.idempotency_key), job]); }
-    box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${err.status >= 500 || err.status === undefined ? " — เก็บไว้ในเครื่องและจะลองส่งใหม่" : ""}</div></div>`;
+    const expired = err.status === 401 && err.data?.error === "login_required";
+    const retryable = expired || err.status === undefined || err.status >= 500;
+    const queued = retryable && pendingQueue.add(job);
+    if (!retryable && err.code !== "stale_session") pendingQueue.remove(job.idempotency_key);
+    if (expired) showLogin("expired");
+    updatePendingUI();
+    if (!loginLocked) box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${queued ? " — เก็บในแท็บนี้ กดส่งอีกครั้งเมื่อพร้อม" : ""}</div></div>`;
+    return false;
   }
   feed.scrollTop = feed.scrollHeight;
+  return true;
 }
-window.addEventListener("online", async () => {
+async function flushPendingQueue() {
+  if (!navigator.onLine || loginLocked || flushingQueue || !pendingQueue.size) return;
+  flushingQueue = true;
+  try {
+    const jobs = pendingQueue.list();
+    toast(`กำลังลองส่งข้อความที่ค้างในแท็บนี้ ${jobs.length} รายการ`);
+    for (const job of jobs) {
+      if (!navigator.onLine) break;
+      if (!pendingQueue.has(job.idempotency_key)) continue;
+      const box = document.createElement("div");
+      feed.append(box);
+      if (!(await send(job, box))) break; // Keep remaining jobs for the next reconnect.
+    }
+  } finally { flushingQueue = false; updatePendingUI(); }
+}
+$("#retryPending").addEventListener("click", () => { manualRetryRequired = false; openCapture(); return flushPendingQueue(); });
+async function finishPendingLogout() {
+  if (!logoutPending || !navigator.onLine) return;
+  try {
+    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (response.ok) {
+      logoutPending = false;
+      window.location.reload();
+      return;
+    }
+  } catch { /* Keep warning visible until the server confirms. */ }
+  $("#loginErr").textContent = "ยังออกจากระบบฝั่งเซิร์ฟเวอร์ไม่ได้ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+}
+window.addEventListener("online", () => {
   $("#netBadge").hidden = true;
-  const q = readQ(); if (!q.length) return;
-  toast(`ส่งข้อความที่ค้างไว้ ${q.length} รายการ`);
-  for (const job of q) { const box = document.createElement("div"); feed.append(box); await send(job, box); }
+  if (logoutPending) finishPendingLogout();
+  else if (!loginLocked && !manualRetryRequired) flushPendingQueue();
 });
 window.addEventListener("offline", () => ($("#netBadge").hidden = false));
 $("#netBadge").hidden = navigator.onLine;
+if (removedLegacyQueue) toast("เพื่อความปลอดภัย ลบข้อความออฟไลน์แบบเก่าที่เคยค้างในเบราว์เซอร์แล้ว หากยังไม่ได้ส่ง โปรดพิมพ์ใหม่");
 
 function describe(it) {
   const d = it.proposed || it.data || {};
@@ -303,16 +403,60 @@ $("#notionSync").addEventListener("click", async () => {
 });
 
 // ---------- Login ----------
-function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").focus(), 50); }
+function showLogin(reason = "expired") {
+  authEpoch++;
+  loginLocked = true;
+  manualRetryRequired = reason === "expired";
+  clearCaptureSession({ discardPending: reason === "logout" });
+  $("#login").hidden = false;
+  $("#loginErr").textContent = reason === "expired" && pendingQueue.size ?
+    `เซสชันหมดอายุ มีข้อความยังไม่ได้ส่ง ${pendingQueue.size} รายการ กรุณาเข้าสู่ระบบอีกครั้ง` : "";
+  updatePendingUI();
+  setTimeout(() => $("#pass").focus(), 50);
+}
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#loginErr").textContent = "";
-  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value }) });
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value, public_device: $("#publicDevice").checked }) });
   const d = await res.json().catch(() => ({}));
-  if (res.ok) { $("#pass").value = ""; $("#login").hidden = true; show(view); return; }
+  if (res.ok) {
+    $("#pass").value = "";
+    loginLocked = false;
+    logoutPending = false;
+    authEpoch++;
+    $("#login").hidden = true;
+    show(view);
+    updatePendingUI();
+    if (pendingQueue.size) toast(`มีข้อความยังไม่ส่ง ${pendingQueue.size} รายการ กด 'ลองส่งอีกครั้ง' เพื่อส่งหลังเข้าสู่ระบบ`);
+    return;
+  }
   $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
+  updatePendingUI();
 });
-$("#logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } }); showLogin(); });
+$("#logout").addEventListener("click", async () => {
+  showLogin("logout"); // Lock/clear UI before any network round-trip.
+  logoutPending = true;
+  try {
+    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (response.ok) {
+      logoutPending = false;
+      window.location.reload(); // Cancels any stale page work.
+      return;
+    }
+  } catch { /* Offline logout cannot clear an HttpOnly cookie. */ }
+  $("#loginErr").textContent =
+    "ยังยืนยันการออกจากระบบไม่ได้ ระบบจะลองอีกครั้งเมื่อออนไลน์ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+});
+
+$("#logoutAll").addEventListener("click", async () => {
+  if (!confirm("ออกจากระบบทุกเครื่องหรือไม่?")) return;
+  showLogin("logout"); logoutPending = true;
+  try {
+    const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (response.ok) { logoutPending = false; window.location.reload(); return; }
+  } catch { /* Keep UI locked while logout is pending. */ }
+  $("#loginErr").textContent = "ยังออกจากระบบทุกเครื่องไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่";
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

@@ -49,7 +49,14 @@ export async function authenticate(request, env, fetchImpl = fetch) {
     // No Cloudflare Access: fall back to the app's own passphrase login (signed session cookie).
     if (!passphraseConfigured(env)) return { ok: false, status: 503, why: "auth_not_configured" };
     const s = await readSession(request, env);
-    return s ? { ok: true, email: OWNER } : { ok: false, status: 401, why: "login_required" };
+    if (!s) return { ok: false, status: 401, why: "login_required" };
+    try {
+      const row = await env.DB.prepare(`SELECT sid FROM app_sessions WHERE sid=? AND user_email=?
+        AND revoked_at IS NULL AND expires_at > ?`)
+        .bind(s.sid, OWNER, new Date().toISOString()).first();
+      return row ? { ok: true, email: OWNER, sessionId: s.sid, sessionMode: s.mode } :
+        { ok: false, status: 401, why: "login_required" };
+    } catch { return { ok: false, status: 503, why: "auth_store_unavailable" }; }
   }
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!token) return { ok: false, status: 401, why: "no_token" };

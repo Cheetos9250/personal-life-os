@@ -1,6 +1,7 @@
 // Personal Life OS — Phase 1 Worker (API + static PWA).
 import { authenticate } from "./auth.js";
-import { passphraseConfigured, passphraseMatches, makeSession, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
+import { passphraseConfigured, passphraseMatches, makeSession, readSession,
+  registerSession, revokeSession, revokeAllSessions, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
 import { d1Store, tableFor } from "./store.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
@@ -47,13 +48,28 @@ export async function handleApi(request, env, url, deps = {}) {
     const ok = await passphraseMatches(env, body.passphrase);
     await recordAttempt(env.DB, ip, ok);
     if (!ok) return err(401, "wrong_passphrase", "รหัสผ่านไม่ถูกต้อง");
-    const s = await makeSession(env);
-    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge) } });
+    // Fail safe: public computer mode unless explicitly opting into personal.
+    const publicDevice = body.public_device !== false;
+    const s = await makeSession(env, undefined, 30, { publicDevice });
+    try { await registerSession(env.DB, s); }
+    catch { return err(503, "auth_store_unavailable", "ยังไม่สามารถเปิดเซสชันได้"); }
+    return new Response(JSON.stringify({ ok: true, mode: s.mode }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge),
+    } });
   }
   if (url.pathname === "/api/logout" && request.method === "POST") {
-    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie() } });
+    if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "ระบบล็อกอินยังไม่พร้อม");
+    const token = await readSession(request, env);
+    try { if (token) await revokeSession(env.DB, token.sid); }
+    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากระบบไม่ได้"); }
+    return new Response(JSON.stringify({ ok: true }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
+    } });
   }
-  const auth = await authenticate(request, env, deps.fetch);
+  if (url.pathname === "/api/logout-all" && request.method === "POST") {
+    if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+    const auth = await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
   const method = request.method;
   // Cross-site request guard for state-changing calls.

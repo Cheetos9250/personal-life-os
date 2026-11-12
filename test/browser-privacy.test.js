@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { randomUUID } from "node:crypto";
+import { createEphemeralQueue, purgeLegacyPersistentQueue } from "../public/offline-queue.js";
+
+const response = (status, data = {}) => ({ status, ok: status >= 200 && status < 300, json: async () => data });
+const today = () => ({ date: "2026-11-12", emergency_stop: false, inbox_count: 0,
+  next_action: { title: "PRIVATE TASK", reason: "test", id: "private", status: "todo" },
+  next_event: null, events: [], tasks: [], done_today: [],
+  spend_today_thb: 0, transactions_today: 0 });
+
+function harness(fetchImpl) {
+  const elements = new Map(), windowEvents = new Map();
+  class Element {
+    constructor() {
+      this.listeners = new Map(); this.hidden = false; this.value = ""; this.textContent = "";
+      this.innerHTML = ""; this.style = {}; this.scrollHeight = 0; this.dataset = {};
+      this.disabled = false;
+      this.classList = { add() {}, remove() {}, toggle() {} };
+    }
+    addEventListener(kind, fn) {
+      if (!this.listeners.has(kind)) this.listeners.set(kind, []);
+      this.listeners.get(kind).push(fn);
+    }
+    async emit(kind) {
+      for (const fn of this.listeners.get(kind) || [])
+        await fn({ preventDefault() {}, stopPropagation() {} });
+    }
+    append() {}
+    replaceChildren() { this.innerHTML = ""; this.textContent = ""; }
+    querySelector() { return null; }
+    focus() {}
+    remove() {}
+    get firstElementChild() { return new Element(); }
+  }
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  };
+  const doc = {
+    getElementById: get,
+    querySelector(selector) { return selector.startsWith("#") ? get(selector.slice(1)) : null; },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    createElement() { return new Element(); },
+  };
+  const win = {
+    localStorage: { getItem: () => null, removeItem() {} },
+    reloads: 0,
+    location: { reload() { win.reloads++; } },
+    addEventListener(kind, fn) {
+      if (!windowEvents.has(kind)) windowEvents.set(kind, []);
+      windowEvents.get(kind).push(fn);
+    },
+    async emit(kind) { for (const fn of windowEvents.get(kind) || []) await fn(); },
+  };
+  const nav = { onLine: true };
+  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8")
+    .replace('import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";',
+      'const { createEphemeralQueue, purgeLegacyPersistentQueue } = globalThis.__queue;') +
+    '\nglobalThis.__testing = { flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
+  const context = {
+    document: doc, window: win, navigator: nav, fetch: fetchImpl,
+    crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
+    setTimeout() { return 0; }, clearTimeout() {}, console, URL, Date,
+  };
+  runInNewContext(source, context, { filename: "app.js" });
+  return { get, win, nav, app: context.__testing };
+}
+
+test("P3: expired session keeps unsent messages and requires explicit retry after login", async () => {
+  let expired = true, captures = 0;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") {
+      captures++;
+      return expired ? response(401, { error: "login_required" }) : response(200, { overall: "success", items: [] });
+    }
+    if (path === "/api/login") return response(200, { ok: true });
+    throw Error("unexpected " + path);
+  });
+  h.nav.onLine = false;
+  for (const text of ["message 1", "message 2"]) {
+    h.get("input").value = text;
+    await h.get("composer").emit("submit");
+  }
+  assert.equal(h.app.pendingQueue.size, 2);
+  h.nav.onLine = true;
+  await h.app.flushPendingQueue();
+  assert.equal(h.app.state().loginLocked, true);
+  assert.equal(h.app.pendingQueue.size, 2);
+  assert.match(h.get("loginPending").textContent, /2 รายการ/);
+  assert.equal(h.get("login").hidden, false);
+  h.get("pass").value = "demo";
+  await h.get("loginForm").emit("submit");
+  assert.equal(h.app.state().loginLocked, false);
+  assert.equal(h.app.pendingQueue.size, 2, "login must not auto-send private text");
+  expired = false;
+  await h.win.emit("online");
+  assert.equal(h.app.pendingQueue.size, 2, "reconnect after re-login must require manual retry");
+  await h.get("retryPending").emit("click");
+  assert.equal(h.app.pendingQueue.size, 0);
+  assert.equal(captures, 3);
+});
+
+test("P4: logging out prevents deferred Today API from repainting private tasks", async () => {
+  let complete;
+  const delayed = new Promise(resolve => complete = resolve);
+  const h = harness(async path => {
+    if (path === "/api/today") return delayed;
+    if (path === "/api/logout") return response(200, { ok: true });
+    throw Error("unexpected " + path);
+  });
+  await h.get("logout").emit("click");
+  assert.equal(h.app.state().loginLocked, true);
+  assert.equal(h.win.reloads, 1);
+  complete(response(200, today()));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.get("nextCard").innerHTML, "");
+  assert.equal(h.get("login").hidden, false);
+});
+
+test("P2: offline logout warns, blocks UI, then retries and reloads on reconnect", async () => {
+  let online = false;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/logout") {
+      if (!online) throw Error("offline");
+      return response(200, { ok: true });
+    }
+    throw Error("unexpected " + path);
+  });
+  h.nav.onLine = false;
+  await h.get("logout").emit("click");
+  assert.equal(h.app.state().logoutPending, true);
+  assert.match(h.get("loginErr").textContent, /ยังยืนยันการออกจากระบบไม่ได้/);
+  h.nav.onLine = true; online = true;
+  await h.app.finishPendingLogout();
+  assert.equal(h.app.state().logoutPending, false);
+  assert.equal(h.win.reloads, 1);
+});
+
+test("P5: online 503 leaves a visible manual retry for an unsent capture", async () => {
+  let fail = true, attempts = 0;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") {
+      attempts++;
+      return fail ? response(503, { message: "unavailable" }) : response(200, { overall: "success", items: [] });
+    }
+    throw Error("unexpected " + path);
+  });
+  h.get("input").value = "Expense 50";
+  await h.get("composer").emit("submit");
+  assert.equal(h.app.pendingQueue.size, 1);
+  assert.equal(h.get("pendingCapture").hidden, false);
+  fail = false;
+  await h.app.flushPendingQueue();
+  assert.equal(h.app.pendingQueue.size, 0);
+  assert.equal(attempts, 2);
+});
