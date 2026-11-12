@@ -100,6 +100,8 @@ export async function runDisposableDrill({
   const inventory=await listAll(api);
   const identities=inspectInventory(inventory,name);
   let created=null,createAttempted=false,restored=false,cleaned=false;
+  // Preserve the first failure when cleanup also fails; the second error is retained as its cause.
+  let operationError=null;
   const db=(id)=>"/"+id;
   const exec=async(uuid,sql,params)=>{
     safeDisposableTarget(name,uuid,identities.prodId,identities.stageId);
@@ -156,6 +158,9 @@ export async function runDisposableDrill({
     if(!restored)throw Error("Disposable D1 restore failed the wallet/snapshot integrity check");
     logger("PASS: disposable Cloudflare D1 restored synthetic wallet and 749.11 THB snapshot");
     // Success is finalized only after the finally cleanup successfully deletes the resource.
+  } catch(e) {
+    operationError=e;
+    throw e;
   } finally {
     // Cleanup exclusively the UUID that was newly created by THIS invocation.
     // Never delete Production, Staging, or any existing database.
@@ -176,7 +181,7 @@ export async function runDisposableDrill({
       } catch(e) {
         // The run must fail if cleanup fails; never claim the drill is complete.
         logger("ERROR: disposable D1 cleanup not confirmed, temporary name: "+name);
-        throw new Error("Disposable D1 cleanup failed: "+String(e.message));
+        throw new Error("Disposable D1 cleanup failed: "+String(e.message), {cause: operationError ?? e});
       }
     }
     if(createAttempted&&!cleaned)throw Error("Disposable D1 was not confirmed deleted");
