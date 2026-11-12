@@ -155,10 +155,9 @@ export async function runDisposableDrill({
     // Never delete Production, Staging, or any existing database.
     if(createAttempted) {
       try {
-        if(!created){
-          const entries=(await listAll(api)).filter(x=>x.name===name);
-          if(entries.length===1)created=entries[0].uuid;
-        }
+        // A failed or indeterminate CREATE request does NOT establish
+        // ownership. Never guess from a matching name in a refreshed listing:
+        // another actor might have created that name after our preflight.
         if(created){
           safeDisposableTarget(name,created,identities.prodId,identities.stageId);
           const info=await api("GET",db(created));
