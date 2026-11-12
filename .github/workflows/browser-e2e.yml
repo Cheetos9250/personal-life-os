@@ -10,17 +10,23 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install app dependencies and pinned Playwright
+        env:
+          PLOS_BROWSER_ENGINE: ${{ matrix.engine }}
         run: |
           npm ci
           npm install --no-save playwright@1.65.0
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps "$PLOS_BROWSER_ENGINE"
       - name: Build isolated Wrangler config and migrate ephemeral D1
         env:
           CLOUDFLARE_API_TOKEN: ""
@@ -33,6 +39,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ""
           CLOUDFLARE_ACCOUNT_ID: ""
+          PLOS_BROWSER_ENGINE: ${{ matrix.engine }}
         run: |
           set -euo pipefail
           trap 'kill "${SERVER_PID:-}" 2>/dev/null || true; rm -f wrangler.staging.preflight.toml' EXIT

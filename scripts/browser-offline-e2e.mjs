@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Run real Chromium against Wrangler + ephemeral D1 on loopback ONLY.
+// Run Chromium and WebKit against Wrangler + ephemeral D1 on loopback ONLY.
 // Browser runs with synthetic account and mock capture API; no real user data.
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 
 const BASE="http://127.0.0.1:8788";
@@ -19,7 +19,11 @@ async function signIn(page) {
 }
 
 async function main() {
-  const browser=await chromium.launch({headless:true});
+  const engine=process.env.PLOS_BROWSER_ENGINE || "chromium";
+  if(!["chromium","webkit"].includes(engine))throw Error("Unrecognized browser engine");
+  const launcher=engine==="webkit"?webkit:chromium;
+  console.log("Browser E2E engine:",engine,"(WebKit is a proxy, not an iPad Safari test)");
+  const browser=await launcher.launch({headless:true});
   try {
     // Browser-mode login/logout is exercised against real local Worker/D1.
     {
