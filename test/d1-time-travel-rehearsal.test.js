@@ -293,3 +293,17 @@ test("D1 Cloudflare client: malformed 36-character database IDs cannot reach net
       await assert.rejects(()=>api(method,"/"+id+suffix),/untrusted|unsupported/i);
   assert.equal(requests,0);
 });
+
+test("D1 drill: malformed restore bookmark response fails closed and still cleans up",async()=>{
+  for(const bad of [null,123,{}, "", "x".repeat(257)]){
+    const f=fakeRemote();
+    const api=async(method,path,body)=>{
+      const result=await f.api(method,path,body);
+      if(method==="POST"&&path.includes("/time_travel/restore?bookmark="))
+        return {success:true,result:{bookmark:bad}};
+      return result;
+    };
+    await assert.rejects(()=>runDisposableDrill(options(api)),/valid bookmark/);
+    assert.equal(f.state.deleted,true,"Disposable DB must be cleaned up even if restore response is malformed");
+  }
+});
