@@ -1,0 +1,36 @@
+name: Staging D1 read-only recovery check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/staging-readonly-audit.yml"
+      - "scripts/staging-readonly-audit.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plos-staging-readonly-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    env:
+      STAGING_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+      STAGING_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify audit scripts with synthetic tests first
+        run: node --test test/staging-readonly-audit.test.js
+      - name: Read staging D1 metadata and current Time Travel bookmark only
+        run: node scripts/staging-readonly-audit.mjs
