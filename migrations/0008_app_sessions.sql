@@ -1,5 +1,4 @@
--- AUTH-01: D1-revocable sessions. Stateless cookies from prior app
--- require a fresh login after rollout because they have no registered sid.
+-- AUTH-01: signed tokens now require an active D1 record. Prior cookies are invalidated.
 CREATE TABLE app_sessions (
   sid TEXT PRIMARY KEY,
   user_email TEXT NOT NULL,
