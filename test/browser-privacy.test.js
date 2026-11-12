@@ -98,7 +98,9 @@ test("P3: expired session keeps unsent messages and requires explicit retry afte
   assert.equal(h.app.state().loginLocked, false);
   assert.equal(h.app.pendingQueue.size, 2, "login must not auto-send private text");
   expired = false;
-  await h.app.flushPendingQueue();
+  await h.win.emit("online");
+  assert.equal(h.app.pendingQueue.size, 2, "reconnect after re-login must require manual retry");
+  await h.get("retryPending").emit("click");
   assert.equal(h.app.pendingQueue.size, 0);
   assert.equal(captures, 3);
 });

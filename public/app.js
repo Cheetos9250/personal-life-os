@@ -13,7 +13,7 @@ const REASON = { default_applied: "ใช้เวลาจบเริ่มต
 const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
 
 // Ignore responses from prior authenticated views after a logout or expiry.
-let authEpoch = 0, loginLocked = false, logoutPending = false;
+let authEpoch = 0, loginLocked = false, logoutPending = false, manualRetryRequired = false;
 const staleSession = () => Object.assign(new Error("stale_session"), { code: "stale_session" });
 async function api(path, opts = {}) {
   if (loginLocked) throw staleSession();
@@ -230,7 +230,7 @@ async function flushPendingQueue() {
     }
   } finally { flushingQueue = false; updatePendingUI(); }
 }
-$("#retryPending").addEventListener("click", () => { openCapture(); flushPendingQueue(); });
+$("#retryPending").addEventListener("click", () => { manualRetryRequired = false; openCapture(); return flushPendingQueue(); });
 async function finishPendingLogout() {
   if (!logoutPending || !navigator.onLine) return;
   try {
@@ -246,7 +246,7 @@ async function finishPendingLogout() {
 window.addEventListener("online", () => {
   $("#netBadge").hidden = true;
   if (logoutPending) finishPendingLogout();
-  else if (!loginLocked) flushPendingQueue();
+  else if (!loginLocked && !manualRetryRequired) flushPendingQueue();
 });
 window.addEventListener("offline", () => ($("#netBadge").hidden = false));
 $("#netBadge").hidden = navigator.onLine;
@@ -365,6 +365,7 @@ $("#notionSync").addEventListener("click", async () => {
 function showLogin(reason = "expired") {
   authEpoch++;
   loginLocked = true;
+  manualRetryRequired = reason === "expired";
   clearCaptureSession({ discardPending: reason === "logout" });
   $("#login").hidden = false;
   $("#loginErr").textContent = reason === "expired" && pendingQueue.size ?
