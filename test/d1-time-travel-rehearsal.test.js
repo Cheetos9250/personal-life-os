@@ -145,3 +145,47 @@ test("D1 Cloudflare client: only D1 paths allowed, never leaks token into errors
   assert.equal(calls.length,2);
   assert.throws(()=>createCloudflareApi({token:"",accountId:"a".repeat(32)}),/Missing/);
 });
+
+test("D1 drill: ambiguous CREATE must never delete a matching name belonging to someone else",async()=>{
+  const observed=[];
+  const api=async(method,path,body)=>{
+    observed.push({method,path,body});
+    if(method==="GET"&&path.startsWith("?per_page="))
+      return {success:true,result:names,result_info:{total_pages:1}};
+    if(method==="POST"&&path==="")throw Error("Synthetic CREATE timeout / conflict");
+    // Any post-failure lookup, DELETE or restore would violate ownership.
+    throw Error("Unexpected operation after ambiguous create: "+method+" "+path);
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/not confirmed deleted/);
+  assert.deepEqual(observed.map(x=>x.method),["GET","POST"]);
+  assert.equal(observed.some(x=>x.method==="DELETE"),false);
+});
+
+test("D1 drill: malicious CREATE response pointing at Production or Staging never causes delete",async()=>{
+  for(const uuid of [U1,U2]){
+    const seen=[];
+    const api=async(method,path,body)=>{
+      seen.push({method,path});
+      if(method==="GET"&&path.startsWith("?per_page="))
+        return {success:true,result:names,result_info:{total_pages:1}};
+      if(method==="POST"&&path==="")
+        return {success:true,result:{name:disposableName("123456","1"),uuid}};
+      throw Error("Unsafe followup: "+method+" "+path);
+    };
+    await assert.rejects(()=>runDisposableDrill(options(api)),/not confirmed deleted/);
+    assert.ok(seen.every(x=>x.method==="GET"||(x.method==="POST"&&x.path==="")));
+  }
+});
+
+test("D1 drill: no deletions after partial Cloudflare resource identity mismatch",async()=>{
+  const f=fakeRemote();
+  const original=f.api;
+  const api=async(method,path,body)=>{
+    if(method==="GET"&&path==="/"+U3)
+      return {success:true,result:{name:"unrelated-database",uuid:U3,version:"production"}};
+    return original(method,path,body);
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/cleanup failed/);
+  assert.equal(f.state.deleted,false);
+  assert.ok(f.state.calls.every(x=>x.method!=="DELETE"));
+});
