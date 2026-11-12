@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** ba1c1f725a16d68246f2c1001984d1188d34f37f from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 8797aed11f841abf057891b0518cdf4091c9dceb from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -29,3 +29,7 @@ Use a restricted Cloudflare token from the intended account. Do **not** reuse th
 
 ## Current status
 Only the release gate on main and this manual bootstrap have been committed. No actual Staging resources or deployments were invoked.
+
+## November 12 privacy patch
+
+The pinned code now includes the explicit stale-session guard preventing a late Quick Capture response from recreating queued private content after Logout. Integration regression suite: 107/107 passed. This update **does not deploy the patch automatically**; the existing Cloudflare Staging Worker still runs its previous deployed version until an explicitly authorized manual staging workflow run is completed. Since `plos-db-staging` already exists, subsequent runs should use `create_staging_d1=false`.
