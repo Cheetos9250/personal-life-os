@@ -32,3 +32,19 @@ A successful rehearsal proves a real **single-table-pair balance snapshot** Time
 ## Release gate
 
 The manually dispatched workflow on `main` intentionally checks out a pinned reviewed commit. Changes to this PR branch do **not** automatically change the code executed by that workflow. Before any real drill, independently review the new SHA, its test results, the exact workflow ref, staging-only credentials, account quota, and approval scope. Updating the pinned SHA is a separate reviewed change; do not assume a green PR CI authorizes remote D1 mutation.
+
+## PR #6 integration and acceptance checklist
+
+PR #6 is based on `feat/account-balances-wallet-mvp` (the account-balances feature branch), **not directly on `main`**. Its green checks apply to the PR head and test harness; they do not prove that the entire dependency chain has been merged or that the manually dispatched workflow on `main` runs this revision.
+
+- [x] Mocked D1 tests cover disposable ownership, quota, malformed responses, restore failures, cleanup failures, and API method/path validation.
+- [x] Browser E2E, staging preflight, synthetic CPU profile, and Test and Deploy passed on PR head `014af1aeccdb6025c44fc7229b29ed5b16420ca4` (checked in GitHub Actions).
+- [ ] Recheck all CI on the final PR head after any further commits.
+- [ ] Review account-balances dependency and ensure the eventual merge order is correct.
+- [ ] Review the manually dispatched workflow's pinned checkout SHA: it currently references `69f5fa4a5ef683ce8adc00705a3e9d22757fceab`, not the latest PR head. Changing this pin requires a separate review.
+- [ ] Verify Cloudflare D1 inventory and quota read-only, and verify staging-scoped token permissions without disclosing credentials.
+- [ ] Obtain explicit approval **specifically** for remote create/restore/delete of a new disposable D1 before running the manual workflow.
+- [ ] Run a real remote drill only after approval, and independently confirm cleanup; otherwise report the drill as unverified.
+- [ ] Obtain separate approval for any merge, Production deployment, or existing-database migration.
+
+**Current conclusion:** Automated mocked and browser tests passing is a code-quality milestone, **not** proof of a real Cloudflare Time Travel restore. Do not label remote recovery validated until the remote drill and cleanup are both confirmed.
