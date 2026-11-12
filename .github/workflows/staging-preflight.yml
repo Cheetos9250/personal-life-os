@@ -20,7 +20,9 @@ jobs:
       - name: Verify isolated Staging config and manual Production gate
         run: node scripts/staging-preflight.mjs --fixture
       - name: Test all SQL migrations against local SQLite
-        run: python3 -B scripts/check-migrations.py
+        run: |
+          python3 -B scripts/check-migrations.py
+          python3 -B scripts/check-staging-recovery.py
       - name: Compile isolated Staging Worker without deployment
         env:
           CLOUDFLARE_API_TOKEN: ""

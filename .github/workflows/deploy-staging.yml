@@ -48,6 +48,7 @@ jobs:
         run: |
           node scripts/staging-preflight.mjs
           python3 -B scripts/check-migrations.py
+          python3 -B scripts/check-staging-recovery.py
           npm test
 
       - name: Read Cloudflare D1 inventory and enforce isolation

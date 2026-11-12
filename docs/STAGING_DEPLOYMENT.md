@@ -28,3 +28,7 @@ References:
 https://developers.cloudflare.com/d1/wrangler-commands/
 https://developers.cloudflare.com/d1/configuration/environments/
 https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/
+
+## Recovery rehearsal (offline)
+
+`python3 -B scripts/check-staging-recovery.py` now creates a synthetic post-migration database, records an independent SQLite backup, deliberately deletes temporary test records, then restores to an independent database and also checks SQL-dump import. This proves the local recovery scripts work; **it does not exercise D1 Time Travel or production backup/restore**.
