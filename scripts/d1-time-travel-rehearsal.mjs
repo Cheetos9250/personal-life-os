@@ -21,8 +21,12 @@ export function inspectInventory(resources,name) {
     throw Error("Invalid or incomplete D1 inventory");
   if(!name.startsWith(DB_PREFIX)||!/^[a-z0-9-]+$/.test(name))throw Error("Disallowed disposable name");
   const prod=resources.filter(x=>x.name===PROD),stage=resources.filter(x=>x.name===STAGE);
-  if(prod.length!==1||stage.length!==1||prod[0].uuid===stage[0].uuid)
+  if(prod.length!==1||stage.length!==1||
+     prod[0].uuid.toLowerCase()===stage[0].uuid.toLowerCase())
     throw Error("Cannot establish distinct Production and Staging D1 identities");
+  const ids=resources.map(x=>x.uuid.toLowerCase());
+  if(new Set(ids).size!==ids.length)
+    throw Error("D1 inventory contains duplicate resource UUIDs; refuse unsafe identity mapping");
   if(resources.some(x=>x.name===name))throw Error("Disposable database name already exists; refuse to reuse");
   if(resources.length>=10)throw Error("D1 inventory has 10+ databases; do not risk exceeding the Free plan limit");
   return {prodId:prod[0].uuid,stageId:stage[0].uuid};
