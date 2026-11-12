@@ -65,3 +65,16 @@ test("malformed or empty jobs are not persisted in memory", () => {
   assert.equal(q.add(null), false);
   assert.equal(q.size, 0);
 });
+
+test("the browser application and service worker remain syntax-valid and avoid persistent queue writes", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { readFileSync } = await import("node:fs");
+  for (const path of ["public/app.js", "public/offline-queue.js", "public/sw.js"]) {
+    const checked = spawnSync(process.execPath, ["--check", path], { encoding: "utf8" });
+    assert.equal(checked.status, 0, path + ": " + checked.stderr);
+  }
+  const client = readFileSync("public/app.js", "utf8");
+  assert.doesNotMatch(client, /localStorage\.setItem\s*\(/);
+  assert.match(client, /clearCaptureSession\(\)/);
+  assert.match(client, /"activity", "inboxText", "spendToday"/);
+});

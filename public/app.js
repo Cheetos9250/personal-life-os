@@ -117,7 +117,9 @@ input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey 
 
 // Pending captures are deliberately TAB-ONLY. Never persist raw personal text.
 const pendingQueue = createEphemeralQueue();
-const removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage);
+let removedLegacyQueue = false;
+try { removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage); }
+catch { /* Storage may be disabled by privacy or public-computer browser policies. */ }
 function clearCaptureSession() {
   pendingQueue.clear();
   input.value = "";
@@ -126,6 +128,12 @@ function clearCaptureSession() {
   hint.className = "hint";
   hint.textContent = "พิมพ์บันทึกใหม่ได้ที่นี่";
   feed.append(hint);
+  for (const id of ["nextCard", "timeline", "tasks", "doneList", "finCats", "finList",
+    "activity", "inboxText", "spendToday", "finExpense", "finIncome", "notionStatus"]) {
+    const node = document.getElementById(id);
+    if (node) node.replaceChildren();
+  }
+  closeCapture();
 }
 let flushingQueue = false;
 
