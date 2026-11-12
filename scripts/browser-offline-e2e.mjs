@@ -40,10 +40,15 @@ async function main() {
         assert.equal(session.secure,true);
         assert.equal(session.expires,-1,"Public-device session must not persist across browser closure");
         await page.locator('button.nav-item[data-view="more"]').click();
+        const logoutResponse=page.waitForResponse(r=>r.url().endsWith("/api/logout")&&r.request().method()==="POST");
         await page.locator("#logout").click();
+        assert.equal((await logoutResponse).status(),200,"Logout must revoke the server-side session");
+        // Explicit navigation verifies the final auth state, not an intermediate
+        // login overlay that could disappear while the browser reloads.
+        await page.goto(BASE,{waitUntil:"domcontentloaded"});
         await page.locator("#login").waitFor({state:"visible",timeout:15000});
-        // A reload is expected; all private UI should remain locked.
-        assert.equal(await page.locator("#login").isVisible(),true);
+        assert.equal((await page.request.get(BASE+"/api/today")).status(),401,
+          "Revoked session cookie must not authorize Today data");
         console.log("PASS [browser] public-device login and logout with revocable cookie");
       }finally{await context.close();}
     }
