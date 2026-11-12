@@ -3,6 +3,7 @@ import { authenticate } from "./auth.js";
 import { passphraseConfigured, passphraseMatches, makeSession, readSession,
   registerSession, revokeSession, revokeAllSessions, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
 import { d1Store, tableFor } from "./store.js";
+import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
@@ -250,6 +251,9 @@ export async function handleApi(request, env, url, deps = {}) {
     return J({ record_id: p[2], status: "deleted" });
   }
 
+  // ---- Accounts and balance snapshots (separate from income/expense) ----
+  if (p[1] === "accounts") return handleAccountsApi(db, auth.email, method, p, body);
+
   // ---- Finance (FIN-02/05 basic) ----
   if (p[1] === "transactions" && method === "GET") {
     const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
@@ -275,7 +279,7 @@ export async function handleApi(request, env, url, deps = {}) {
   }
   if (p[1] === "export" && method === "GET") {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
-    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks"])
+    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
