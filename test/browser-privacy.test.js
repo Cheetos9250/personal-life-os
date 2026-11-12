@@ -260,9 +260,13 @@ test("OFFLINE: reconnect sends a queued capture exactly once, never writes brows
   assert.equal(attempts, 0);
   h.nav.onLine = true;
   await h.win.emit("online");
+  // The browser event handler starts asynchronous replay without returning its promise.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(attempts, 1);
   assert.equal(h.app.pendingQueue.size, 0);
   await h.win.emit("online");
+  // The browser event handler starts asynchronous replay without returning its promise.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(attempts, 1, "repeated online event cannot send duplicate");
   assert.equal(new Set(sentKeys).size, 1);
 });
@@ -287,10 +291,14 @@ test("OFFLINE: transient 503 leaves all drafts queued and retries them after rec
   assert.equal(h.app.pendingQueue.size, 2);
   h.nav.onLine = true;
   await h.win.emit("online");
+  // The browser event handler starts asynchronous replay without returning its promise.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(attempts, 1, "first 503 stops replay of the remaining jobs");
   assert.equal(h.app.pendingQueue.size, 2);
   outage = false;
   await h.win.emit("online");
+  // The browser event handler starts asynchronous replay without returning its promise.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(attempts, 3);
   assert.equal(h.app.pendingQueue.size, 0);
   assert.equal(sentKeys[0], sentKeys[1], "retry must reuse idempotency key");
@@ -316,6 +324,8 @@ test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but n
   assert.equal(h.app.pendingQueue.size, 0);
   h.nav.onLine = true;
   await h.win.emit("online");
+  // The browser event handler starts asynchronous replay without returning its promise.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.win.reloads, 1);
   assert.equal(captureCalls, 0);
 });
