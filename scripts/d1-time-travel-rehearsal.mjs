@@ -184,7 +184,7 @@ export async function runDisposableDrill({
         throw new Error("Disposable D1 cleanup failed: "+String(e.message), {cause: operationError ?? e});
       }
     }
-    if(createAttempted&&!cleaned)throw Error("Disposable D1 was not confirmed deleted");
+    if(createAttempted&&!cleaned)throw new Error("Disposable D1 was not confirmed deleted", {cause:operationError});
   }
   return {passed:restored,restored,cleaned,name};
 }
