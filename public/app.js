@@ -238,6 +238,9 @@ async function send(job, box) {
     updatePendingUI();
     if (!loginLocked && view === "today") loadToday();
   } catch (err) {
+    // A response arriving after an explicit logout must NEVER resurrect a discarded
+    // private draft. The auth epoch guard in api() marks this as stale_session.
+    if (err.code === "stale_session") return false;
     const expired = err.status === 401 && err.data?.error === "login_required";
     const retryable = expired || err.status === undefined || err.status >= 500;
     const queued = retryable && pendingQueue.add(job);

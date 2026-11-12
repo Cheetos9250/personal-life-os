@@ -218,3 +218,104 @@ test("INTEGRATION: offline Logout All retries all-session revocation rather than
   assert.deepEqual(urls,["/api/logout-all","/api/logout-all"]);
   assert.equal(h.win.reloads,1);
 });
+
+test("PRIVACY: a capture response arriving AFTER logout never recreates the cleared queue", async () => {
+  let finishCapture;
+  const delayed = new Promise(resolve => { finishCapture = resolve; });
+  let sent = 0;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") { sent++; return delayed; }
+    if (path === "/api/logout") return response(200, { ok: true });
+    throw Error("unexpected " + path);
+  });
+  h.get("input").value = "PRIVATE TEXT — discard on logout";
+  const sending = h.get("composer").emit("submit");
+  await h.get("logout").emit("click");
+  assert.equal(h.app.state().loginLocked, true);
+  assert.equal(h.app.pendingQueue.size, 0);
+  finishCapture(response(200, { overall: "success", items: [] }));
+  await sending;
+  assert.equal(sent, 1);
+  assert.equal(h.app.pendingQueue.size, 0, "late API response must never revive private text");
+  assert.equal(h.get("pendingCapture").hidden, true);
+});
+
+test("OFFLINE: reconnect sends a queued capture exactly once, never writes browser storage", async () => {
+  let attempts = 0;
+  const sentKeys = [];
+  const h = harness(async (path, opts) => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") {
+      attempts++;
+      sentKeys.push(JSON.parse(opts.body).idempotency_key);
+      return response(200, { overall: "success", items: [] });
+    }
+    throw Error("unexpected " + path);
+  });
+  h.nav.onLine = false;
+  h.get("input").value = "test offline finance 50";
+  await h.get("composer").emit("submit");
+  assert.equal(h.app.pendingQueue.size, 1);
+  assert.equal(attempts, 0);
+  h.nav.onLine = true;
+  await h.win.emit("online");
+  assert.equal(attempts, 1);
+  assert.equal(h.app.pendingQueue.size, 0);
+  await h.win.emit("online");
+  assert.equal(attempts, 1, "repeated online event cannot send duplicate");
+  assert.equal(new Set(sentKeys).size, 1);
+});
+
+test("OFFLINE: transient 503 leaves all drafts queued and retries them after recovery", async () => {
+  let outage = true, attempts = 0;
+  const sentKeys = [];
+  const h = harness(async (path, opts) => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") {
+      attempts++;
+      sentKeys.push(JSON.parse(opts.body).idempotency_key);
+      return outage ? response(503, { message: "temporary" }) : response(200, { overall: "success", items: [] });
+    }
+    throw Error("unexpected " + path);
+  });
+  h.nav.onLine = false;
+  for (const msg of ["offline note A", "offline note B"]) {
+    h.get("input").value = msg;
+    await h.get("composer").emit("submit");
+  }
+  assert.equal(h.app.pendingQueue.size, 2);
+  h.nav.onLine = true;
+  await h.win.emit("online");
+  assert.equal(attempts, 1, "first 503 stops replay of the remaining jobs");
+  assert.equal(h.app.pendingQueue.size, 2);
+  outage = false;
+  await h.win.emit("online");
+  assert.equal(attempts, 3);
+  assert.equal(h.app.pendingQueue.size, 0);
+  assert.equal(sentKeys[0], sentKeys[1], "retry must reuse idempotency key");
+  assert.notEqual(sentKeys[1], sentKeys[2], "different drafts get different keys");
+});
+
+test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but not capture", async () => {
+  let captureCalls = 0;
+  const h = harness(async path => {
+    if (path === "/api/today") return response(200, today());
+    if (path === "/api/captures") { captureCalls++; return response(200, { overall: "success" }); }
+    if (path === "/api/logout") {
+      if (!h.nav.onLine) throw Error("offline");
+      return response(200, { ok: true });
+    }
+    throw Error("unexpected " + path);
+  });
+  h.nav.onLine = false;
+  h.get("input").value = "must not survive logout";
+  await h.get("composer").emit("submit");
+  assert.equal(h.app.pendingQueue.size, 1);
+  await h.get("logout").emit("click");
+  assert.equal(h.app.pendingQueue.size, 0);
+  h.nav.onLine = true;
+  await h.win.emit("online");
+  assert.equal(h.win.reloads, 1);
+  assert.equal(captureCalls, 0);
+});
