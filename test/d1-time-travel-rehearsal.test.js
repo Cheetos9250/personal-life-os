@@ -156,7 +156,11 @@ test("D1 drill: ambiguous CREATE must never delete a matching name belonging to 
     // Any post-failure lookup, DELETE or restore would violate ownership.
     throw Error("Unexpected operation after ambiguous create: "+method+" "+path);
   };
-  await assert.rejects(()=>runDisposableDrill(options(api)),/not confirmed deleted/);
+  await assert.rejects(()=>runDisposableDrill(options(api)),e=>{
+    assert.match(e.message,/not confirmed deleted/);
+    assert.match(e.cause?.message??"",/Synthetic CREATE timeout \/ conflict/);
+    return true;
+  });
   assert.deepEqual(observed.map(x=>x.method),["GET","POST"]);
   assert.equal(observed.some(x=>x.method==="DELETE"),false);
 });
@@ -215,4 +219,22 @@ test("D1 drill: simultaneous restore and cleanup failures retain original restor
   assert.equal(f.state.deleted,false);
   assert.equal(f.state.restoreCalls,1);
   assert.ok(f.state.calls.every(x=>x.method==="GET"||!x.path.includes(U1)&&!x.path.includes(U2)));
+});
+
+test("D1 drill: malformed successful CREATE response is indeterminate and never deletes by guessed UUID",async()=>{
+  const observed=[];
+  const api=async(method,path,body)=>{
+    observed.push({method,path,body});
+    if(method==="GET"&&path.startsWith("?per_page="))
+      return {success:true,result:names,result_info:{total_pages:1}};
+    if(method==="POST"&&path==="")
+      return {success:true,result:{name:body.name,uuid:null}};
+    throw Error("Unexpected operation after malformed CREATE");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),e=>{
+    assert.match(e.message,/not confirmed deleted/);
+    assert.match(e.cause?.message??"",/identity could not be verified/);
+    return true;
+  });
+  assert.deepEqual(observed.map(x=>x.method),["GET","POST"]);
 });
