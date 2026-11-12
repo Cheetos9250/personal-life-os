@@ -77,6 +77,15 @@ if(direct) {
     accountId:process.env.STAGING_CLOUDFLARE_ACCOUNT_ID,
     token:process.env.STAGING_CLOUDFLARE_ANALYTICS_TOKEN,
   }).then(m=>{
+    // A successful API response with zero observations is NOT CPU evidence.
+    // Keep the local parsing contract (null P99), but fail the manual release gate.
+    if(m.returnedRows===0 || m.reportedRequests===0){
+      const warning="INCONCLUSIVE: no observed Staging Worker CPU invocations in the 24-hour window; the CPU release gate remains unverified";
+      if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,"## CPU evidence unavailable\n"+warning+"\n");
+      console.error(warning);
+      process.exitCode=2;
+      return;
+    }
     const text=[
       "## Cloudflare Staging Workers CPU — official GraphQL metrics",
       "- Script: \`"+m.script+"\` ONLY (Production not queried)",
