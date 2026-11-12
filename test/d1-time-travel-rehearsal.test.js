@@ -189,3 +189,15 @@ test("D1 drill: no deletions after partial Cloudflare resource identity mismatch
   assert.equal(f.state.deleted,false);
   assert.ok(f.state.calls.every(x=>x.method!=="DELETE"));
 });
+
+test("D1 drill: duplicate UUIDs and case-variant Production/Staging UUIDs fail closed",async()=>{
+  const cases=[
+    [{name:"plos-db",uuid:U1},{name:"plos-db-staging",uuid:U2},{name:"other-db",uuid:U1}],
+    [{name:"plos-db",uuid:"AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"},{name:"plos-db-staging",uuid:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}],
+  ];
+  for(const initial of cases){
+    const remote=fakeRemote({initial});
+    await assert.rejects(()=>runDisposableDrill(options(remote.api)),/distinct|duplicate/i);
+    assert.ok(remote.state.calls.every(x=>x.method==="GET"),"Ambiguous D1 inventory must never mutate Cloudflare");
+  }
+});
