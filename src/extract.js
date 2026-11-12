@@ -179,7 +179,7 @@ export function extractWithRules(req) {
     }
     if (money && !isTask && /\D/.test(p.replace(money[0], "").trim() || "x")) {
       const desc = p.replace(money[0], "").replace(/^จ่าย/, "").trim();
-      const income = /(โอนมา|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา)/.test(desc);
+      const income = /(ได้รับเงิน|รับเงิน|โอนเข้ามา|โอนมา|โอนเข้า|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา)/.test(desc);
       const category = income ? (/เงินเดือน|พาร์ทไทม์/.test(desc) ? "Salary" : "Other")
         : /ข้าว|กิน|กาแฟ|ชา|น้ำ|หมู|สลัด|อาหาร|เซเว่น|ขนม/.test(desc) ? "Food"
         : /วิน|แท็กซี่|รถ|BTS|น้ำมัน|จักรยาน/.test(desc) ? "Transport"
