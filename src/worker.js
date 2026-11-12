@@ -118,8 +118,12 @@ export async function handleApi(request, env, url, deps = {}) {
     const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
     let ext = [];
+    let notionSync = null;
     if (notionConfigured(env)) {
       const st = await notionStatus(db, auth.email);
+      const okAt = st?.last_ok_at ? Date.parse(st.last_ok_at) : NaN;
+      notionSync = { last_ok_at: st?.last_ok_at || null, last_error: st?.last_error || null,
+        stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
       ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
@@ -130,7 +134,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const nowStr = toBkk(new Date());
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
-      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop });
+      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync });
   }
 
   // ---- Tasks (PLAN-06) ----

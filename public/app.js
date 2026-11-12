@@ -48,6 +48,11 @@ async function loadToday() {
   const dt = new Date(`${d.date}T12:00:00+07:00`);
   $("#dateLabel").textContent = dt.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
+  const notionWarn = $("#notionWarning");
+  if (notionWarn) {
+    notionWarn.hidden = !(d.notion_sync?.stale || d.notion_sync?.last_error);
+    if (!notionWarn.hidden) notionWarn.textContent = "ข้อมูล Notion อาจไม่อัปเดต: " + (d.notion_sync.last_error || "ซิงก์ล่าสุดเกิน 30 นาที") + " · ตรวจใน ตั้งค่า & ข้อมูล";
+  }
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} รายการรอคุณตรวจ`;
   const n = d.next_action, ev = d.next_event;

@@ -371,5 +371,7 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
   assert.equal(bad.ok, false);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1, "failed sync closes nothing");
   assert.match((await call(e, "GET", "/api/notion/status")).body.last_error, /401/);
+  const staleToday = await call(e, "GET", "/api/today");
+  assert.match(staleToday.body.notion_sync.last_error, /401/);
   assert.equal(mapPage(page("p9", "", null)).title, "(ไม่มีชื่อ)");
 });
