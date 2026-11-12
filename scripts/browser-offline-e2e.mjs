@@ -41,11 +41,15 @@ async function main() {
         assert.equal(session.expires,-1,"Public-device session must not persist across browser closure");
         await page.locator('button.nav-item[data-view="more"]').click();
         const logoutResponse=page.waitForResponse(r=>r.url().endsWith("/api/logout")&&r.request().method()==="POST");
+        // The app itself reloads after logout. Observe THAT navigation; a
+        // separate page.goto() races with location.reload() and is aborted.
+        const didReload=page.waitForEvent("framenavigated",{
+          predicate:frame=>frame===page.mainFrame() && frame.url().startsWith(BASE),
+          timeout:15000
+        });
         await page.locator("#logout").click();
         assert.equal((await logoutResponse).status(),200,"Logout must revoke the server-side session");
-        // Explicit navigation verifies the final auth state, not an intermediate
-        // login overlay that could disappear while the browser reloads.
-        await page.goto(BASE,{waitUntil:"domcontentloaded"});
+        await didReload;
         await page.locator("#login").waitFor({state:"visible",timeout:15000});
         assert.equal((await page.request.get(BASE+"/api/today")).status(),401,
           "Revoked session cookie must not authorize Today data");
