@@ -1,0 +1,22 @@
+name: Synthetic Notion CPU profile (no Cloudflare access)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate deterministic 150/1000-task fixtures
+        run: node --test test/notion-cpu-profile.test.js
+      - name: Profile JSON decode and task field mapping with synthetic data
+        run: node scripts/notion-cpu-profile.mjs
