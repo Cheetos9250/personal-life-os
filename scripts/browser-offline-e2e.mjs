@@ -119,6 +119,55 @@ async function main() {
         console.log("PASS [browser] delayed failed capture cannot resurrect drafts after Logout");
       }finally{await context.close();}
     }
+
+    // Run the REAL installed Service Worker (not mocked) against loopback Wrangler.
+    // Private API results must never enter CacheStorage, even when an authorized
+    // session has fetched Today data. The app shell must still open offline.
+    {
+      const context=await browser.newContext({serviceWorkers:"allow"});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        await page.waitForFunction(()=>Boolean(navigator.serviceWorker?.controller),null,{timeout:20000});
+        await page.evaluate(()=>fetch("/api/today").then(r=>r.json()));
+
+        const paths=await page.evaluate(async()=>{
+          const out=[];
+          for(const name of await caches.keys()){
+            const cache=await caches.open(name);
+            for(const request of await cache.keys())out.push({name,url:request.url});
+          }
+          return out;
+        });
+        const approved=new Set(["/","/index.html","/styles.css","/app.js",
+          "/offline-queue.js","/manifest.json","/icon.svg"]);
+        assert.ok(paths.length>=7,"The public application shell should be cached");
+        assert.ok(paths.every(x=>approved.has(new URL(x.url).pathname)),
+          "The Service Worker must only cache approved public shell assets");
+        assert.ok(paths.every(x=>!new URL(x.url).search),
+          "No private query parameters may be present in CacheStorage");
+
+        // An unknown same-origin route may return SPA HTML from Cloudflare,
+        // but must never be retained by the Service Worker.
+        await page.evaluate(()=>fetch("/hypothetical-private-page").then(r=>r.text()));
+        const after=await page.evaluate(async()=>{
+          const out=[];
+          for(const name of await caches.keys())for(const req of await (await caches.open(name)).keys())out.push(req.url);
+          return out;
+        });
+        assert.ok(after.every(x=>approved.has(new URL(x).pathname)));
+        await context.setOffline(true);
+        await page.reload({waitUntil:"domcontentloaded",timeout:20000});
+        assert.equal(await page.locator("#view-today").isVisible(),true,
+          "Offline PWA shell must load without accessing Cloudflare");
+        const apiResult=await page.evaluate(async()=>{
+          try {const r=await fetch("/api/today");return "HTTP "+r.status;}
+          catch {return "network error";}
+        });
+        assert.equal(apiResult,"network error","Authenticated API data must not be available offline from cache");
+        console.log("PASS [browser] installed Service Worker caches public shell only, loads offline, never caches Today API");
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{
