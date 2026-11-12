@@ -109,7 +109,7 @@ async function main() {
         await sleep(350);
         assert.equal(await page.locator("#login").isVisible(),true);
         assert.equal(await page.locator("#pendingCapture").isVisible(),false);
-        assert.equal(await page.locator("#feed").textContent()??"".includes("DO NOT RESURRECT"),false);
+        assert.equal((await page.locator("#feed").textContent() || "").includes("DO NOT RESURRECT"),false);
         assert.equal(await page.evaluate(()=>localStorage.getItem("plos-queue")),null);
         console.log("PASS [browser] delayed failed capture cannot resurrect drafts after Logout");
       }finally{await context.close();}
