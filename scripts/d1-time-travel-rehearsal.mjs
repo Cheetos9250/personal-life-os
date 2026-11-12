@@ -157,7 +157,9 @@ export async function runDisposableDrill({
 
     safeDisposableTarget(name,created,identities.prodId,identities.stageId);
     const restoration=await api("POST",db(created)+"/time_travel/restore?bookmark="+encodeURIComponent(bookmark));
-    if(!restoration.result?.bookmark)throw Error("Restore endpoint did not return a bookmark");
+    if(typeof restoration.result?.bookmark!=="string"||!restoration.result.bookmark||
+       restoration.result.bookmark.length>256)
+      throw Error("Restore endpoint did not return a valid bookmark");
     for(let n=0;n<15;n++){
       try {
         const restoredData=await read();
