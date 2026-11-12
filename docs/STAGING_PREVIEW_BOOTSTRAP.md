@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 8797aed11f841abf057891b0518cdf4091c9dceb from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 5b1f77cb80b4d8a0909f289e1df92b607b07d718 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -33,3 +33,16 @@ Only the release gate on main and this manual bootstrap have been committed. No 
 ## November 12 privacy patch
 
 The pinned code now includes the explicit stale-session guard preventing a late Quick Capture response from recreating queued private content after Logout. Integration regression suite: 107/107 passed. This update **does not deploy the patch automatically**; the existing Cloudflare Staging Worker still runs its previous deployed version until an explicitly authorized manual staging workflow run is completed. Since `plos-db-staging` already exists, subsequent runs should use `create_staging_d1=false`.
+
+## Current tested candidate (2026-11-12)
+
+Pinned integration head: `5b1f77cb80b4d8a0909f289e1df92b607b07d718`.
+- Node regression suite: **119/119 passed**, GitHub Actions run `43224896997`.
+- Isolated preflight passed: `43224896889`.
+- Real Chromium/Playwright E2E against a LOCAL Wrangler Worker + disposable D1 passed: `43224897050`.
+- Fixes normal reconnect after fresh login without breaking manual consent for drafts left pending by expired sessions.
+- Fixes late in-flight capture responses repopulating ephemeral memory after logout.
+
+The pin update only changes the **manual deployment candidate**; it has NOT redeployed Staging or Production.
+
+When authorized to update Staging, select `deploy_staging=true` and `create_staging_d1=false` because the isolated Staging D1 already exists. Never turn on Production deployment as part of this operation.
