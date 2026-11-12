@@ -5,11 +5,18 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
   let key=null;
   const message=s=>{if(!isLocked())$("#balanceMessage").textContent=s;};
   const when=s=>new Date(s).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"});
+  // The shared API client keeps HTTP 409 for capture-pending semantics.
+  // Account-specific 409 replies are errors, never successes.
+  async function request(path,opts) {
+    const result=await api(path,opts);
+    if(result?.error)throw new Error(result.message || result.error);
+    return result;
+  }
 
   async function history() {
     const account=$("#balanceAccount").value;
     if(!account){$("#balanceHistory").replaceChildren();return;}
-    const d=await api("/api/accounts/"+encodeURIComponent(account)+"/snapshots");
+    const d=await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots");
     if($("#balanceAccount").value!==account)return;
     $("#balanceHistory").innerHTML=d.snapshots.length ? d.snapshots.map(s=>
       '<li><span>'+esc(when(s.observed_at))+'</span><b>'+thb(s.balance_thb)+'</b>'+
@@ -18,7 +25,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
   }
 
   async function load() {
-    const d=await api("/api/accounts");
+    const d=await request("/api/accounts");
     $("#balanceKnownTotal").textContent=d.known_account_count ? thb(d.known_total_thb) : "ยังไม่มีข้อมูล";
     $("#balanceKnownCount").textContent=String(d.known_account_count)+"/"+String(d.account_count);
     $("#balanceAccountList").innerHTML=d.accounts.length ? d.accounts.map(a=>
@@ -45,7 +52,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(button.disabled)return;
     button.disabled=true;
     try{
-      const account=await api("/api/accounts",{method:"POST",body:{
+      const account=await request("/api/accounts",{method:"POST",body:{
         name:$("#balanceAccountName").value.trim(),kind:$("#balanceAccountKind").value
       }});
       $("#balanceAccountName").value="";
@@ -68,7 +75,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!key)key=crypto.randomUUID(); // keep key after unknown network outcome
     button.disabled=true;
     try {
-      const r=await api("/api/accounts/"+encodeURIComponent(account)+"/snapshots",{
+      const r=await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots",{
         method:"POST",body:{amount_thb:amount,confirm:true,idempotency_key:key}
       });
       key=null;
@@ -85,7 +92,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!account||!confirm("ลบประวัติยอดนี้จาก Life OS หรือไม่? ธนาคารจริงไม่เปลี่ยน"))return;
     button.disabled=true;
     try{
-      await api("/api/accounts/"+encodeURIComponent(account)+"/snapshots/"+encodeURIComponent(button.dataset.balanceDelete),{
+      await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots/"+encodeURIComponent(button.dataset.balanceDelete),{
         method:"DELETE",body:{confirm:true}
       });
       message("ลบประวัติยอดแล้ว และเก็บหลักฐานไว้");
@@ -98,7 +105,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!confirm("เก็บบัญชีนี้ออกจาก Life OS? ประวัติยังอยู่ในไฟล์ส่งออก และไม่ได้ปิดบัญชีธนาคารจริง"))return;
     button.disabled=true;
     try{
-      await api("/api/accounts/"+encodeURIComponent(button.dataset.balanceArchive),{
+      await request("/api/accounts/"+encodeURIComponent(button.dataset.balanceArchive),{
         method:"DELETE",body:{confirm:true}
       });
       key=null;message("เก็บบัญชีแล้ว ประวัติยังอยู่ในไฟล์ส่งออก");

@@ -35,8 +35,8 @@ export async function handleAccountsApi(db,email,method,p,body) {
   if(p.length===2 && method==="GET"){
     const rows=(await db.prepare(
       "SELECT a.id,a.name,a.kind,a.currency,a.created_at,"+
-      "(SELECT s.balance_satang FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC,s.created_at DESC,s.id DESC LIMIT 1) AS balance_satang,"+
-      "(SELECT s.observed_at FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC,s.created_at DESC,s.id DESC LIMIT 1) AS observed_at "+
+      "(SELECT s.balance_satang FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC,s.rowid DESC LIMIT 1) AS balance_satang,"+
+      "(SELECT s.observed_at FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC,s.rowid DESC LIMIT 1) AS observed_at "+
       "FROM balance_accounts a WHERE a.user_email=? AND a.archived_at IS NULL ORDER BY a.created_at,a.id"
     ).bind(email).all()).results;
     // Partial balances are NOT current balances and cannot be treated as a bank ledger.
@@ -85,7 +85,7 @@ export async function handleAccountsApi(db,email,method,p,body) {
     const rows=(await db.prepare(
       "SELECT id,account_id,balance_satang,currency,observed_at,created_at,source "+
       "FROM account_balance_snapshots WHERE user_email=? AND account_id=? AND deleted_at IS NULL "+
-      "ORDER BY observed_at DESC,created_at DESC,id DESC LIMIT 50"
+      "ORDER BY observed_at DESC,rowid DESC LIMIT 50"
     ).bind(email,p[2]).all()).results;
     return reply({account_id:p[2],snapshots:rows.map(toSnapshot)});
   }
