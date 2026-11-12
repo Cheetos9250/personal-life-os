@@ -84,7 +84,7 @@ async function listAll(api) {
     if(!Array.isArray(response.result))throw Error("D1 inventory response is not an array");
     found.push(...response.result);
     const pages=response.result_info?.total_pages;
-    if(pages!==undefined&&(!Number.isInteger(pages)||pages<1||pages>5))throw Error("D1 inventory pagination is untrusted");
+    if(pages!==undefined&&(!Number.isInteger(pages)||pages<page||pages>5))throw Error("D1 inventory pagination is untrusted");
     if(pages!==undefined) {
       if(page>=pages)return found;
     } else if(response.result.length<100)return found;
