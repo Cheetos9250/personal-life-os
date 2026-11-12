@@ -460,3 +460,43 @@ test("FINANCE CORRECTION: wrong historical income requires explicit confirmation
   assert.ok(db.raw.prepare("SELECT deleted_at FROM transactions WHERE id=?").get(transactionId).deleted_at);
   assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='delete' AND entity_id=?").get(transactionId).n>=1);
 });
+
+test("BALANCE: rule extractor separates a real scholarship from a cash balance in one message",async()=>{
+  const db=makeD1();const e=env(db);
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].type,"balance_snapshot");
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].type,"transaction");
+  assert.equal(r.body.items[1].status,"needs_confirmation");
+  assert.equal(r.body.items[1].proposed.amount,200);
+  assert.equal(r.body.items[1].proposed.direction,"income");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: AI model with a truncated quote cannot book the exact balance as income",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.99,evidence_span:"749.11",
+      data:{direction:"income",amount:749.11,category:"Other",description:"รายรับ",occurred_at:"2026-11-12"},missing_fields:[]},
+    {type:"transaction",confidence:0.99,evidence_span:"ได้รับเงิน 200 บาท",
+      data:{direction:"income",amount:200,category:"Other",description:"ได้รับเงิน",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้รับเงิน 200 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].status,"needs_confirmation");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: full mixed AI quote with a separate real income does not lose the income",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.99,evidence_span:"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท",
+      data:{direction:"income",amount:200,category:"Other",description:"ได้ทุน",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].type,"transaction");
+  assert.equal(r.body.items[0].status,"needs_confirmation");
+  assert.equal(r.body.items[0].proposed.amount,200);
+});

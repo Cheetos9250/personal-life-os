@@ -2,7 +2,7 @@
 // Storage is injected: in-memory store for unit tests, D1 store (src/store.js) in production.
 import { validateExtraction } from "./validate.js";
 import { decide, DEFAULTS } from "./permissions.js";
-import { balanceAmount, isBalanceEvidence, isStandaloneBalanceSnapshot } from "./financeIntent.js";
+import { balanceAmount, isStandaloneBalanceSnapshot, isBalanceTransaction } from "./financeIntent.js";
 
 const STATUS = { L0: "saved", L1: "needs_info", L2: "needs_confirmation", L3: "needs_approval", BLOCKED: "unauthorized" };
 export const SAVABLE = ["transaction", "task", "event", "idea"];
@@ -46,10 +46,10 @@ export async function processExtraction(req, extraction, { store, settings = DEF
   for (const it of v.items) {
     // Multi-intent messages may include genuine cash flows AND a balance.
     // Guard only the matching extracted span; never discard unrelated items.
-    if (it.type === "transaction" && isBalanceEvidence(it.evidence_span || it.data?.description || "")) {
+    if (it.type === "transaction" && isBalanceTransaction(it, req.text)) {
       results.push({ item_index: it.item_index, type: "balance_snapshot",
         status: "not_recorded", reason: "balance_not_cashflow",
-        data: { amount: balanceAmount(it.evidence_span) ?? it.data?.amount ?? null } });
+        data: { amount: balanceAmount(it.evidence_span) ?? balanceAmount(req.text) ?? it.data?.amount ?? null } });
       continue;
     }
     if (it.type === "question") { results.push({ item_index: it.item_index, status: "answer_only", type: "question" }); continue; }

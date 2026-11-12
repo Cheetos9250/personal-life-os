@@ -176,3 +176,12 @@ test("BALANCE: deterministic financial interpretation recognises stock not flow"
   }
   assert.equal(isBalanceEvidence("เงินคงเหลือ"),true);
 });
+
+test("BALANCE: mixed evidence excludes same-price balance but preserves distinct income",async()=>{
+  const {isStandaloneBalanceSnapshot,isBalanceTransaction}=await import("../src/core/financeIntent.js");
+  const raw="เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท";
+  assert.equal(isStandaloneBalanceSnapshot(raw),false);
+  assert.equal(isBalanceTransaction({data:{amount:749.11},evidence_span:"749.11"},raw),true);
+  assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:raw},raw),false);
+  assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:"ได้ทุน 200 บาท"},raw),false);
+});
