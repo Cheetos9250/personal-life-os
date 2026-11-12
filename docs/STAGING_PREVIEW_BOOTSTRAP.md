@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 5b1f77cb80b4d8a0909f289e1df92b607b07d718 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 8772d51544133d66e7d1f7dd2b9f1b9ccb7cb337 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -34,7 +34,7 @@ Only the release gate on main and this manual bootstrap have been committed. No 
 
 The pinned code now includes the explicit stale-session guard preventing a late Quick Capture response from recreating queued private content after Logout. Integration regression suite: 107/107 passed. This update **does not deploy the patch automatically**; the existing Cloudflare Staging Worker still runs its previous deployed version until an explicitly authorized manual staging workflow run is completed. Since `plos-db-staging` already exists, subsequent runs should use `create_staging_d1=false`.
 
-## Current tested candidate (2026-11-12)
+## Prior tested candidate (2026-11-12)
 
 Pinned integration head: `5b1f77cb80b4d8a0909f289e1df92b607b07d718`.
 - Node regression suite: **119/119 passed**, GitHub Actions run `43224896997`.
@@ -46,3 +46,14 @@ Pinned integration head: `5b1f77cb80b4d8a0909f289e1df92b607b07d718`.
 The pin update only changes the **manual deployment candidate**; it has NOT redeployed Staging or Production.
 
 When authorized to update Staging, select `deploy_staging=true` and `create_staging_d1=false` because the isolated Staging D1 already exists. Never turn on Production deployment as part of this operation.
+
+## Latest tested candidate (2026-11-12)
+
+- Current manual preview pin: `8772d51544133d66e7d1f7dd2b9f1b9ccb7cb337`.
+- Node regressions: **129/129** passed (run `43227802306`).
+- Real Chromium/Playwright including a **real Service Worker**: passed (run `43227802100`).
+- Isolated Staging preflight: passed (run `43227802214`).
+- PWA cache hardened: only seven public shell paths; no API, arbitrary private page or external origin caching. Offline app shell verified in Chromium.
+- Node synthetic Notion conversion at 1,000 tasks: CPU median 5.943 ms, p95 7.427 ms (run `43227802528`); **not Cloudflare Worker CPU time**.
+
+**Important:** The running Staging Worker is still the older deployed version. This pin update is not a deployment. To update isolated Staging only, manually run on `main` with `deploy_staging=true` and `create_staging_d1=false`. Do not merge/deploy Production without the remaining release checks.
