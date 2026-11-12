@@ -49,6 +49,8 @@ export function createCloudflareApi({token,accountId,fetchImpl=globalThis.fetch}
       method,
       headers:{"authorization":"Bearer "+token,"content-type":"application/json"},
       ...(body===undefined?{}:{body:JSON.stringify(body)}),
+      // Bounded requests let finally{} attempt cleanup on network stalls.
+      signal:AbortSignal.timeout(25000),
     });
     let json;
     try{json=await response.json();}catch{throw Error("Cloudflare API returned non-JSON, HTTP "+response.status);}
