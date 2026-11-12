@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 4c773ca8cbc4b016b8c810ee55371a85e4019620 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 66956df68bbdc452ea3e42029a838b1bd1f54c84 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -76,7 +76,7 @@ The staging candidate is pinned to `64cf50d95a2ea1ead69884c40d562d1d9e55567c` (v
 
 Updating this SHA pin is **NOT** a deployment. Manually run `Deploy Staging Preview (pinned; manual)` from main with `deploy_staging=true`, `create_staging_d1=false` when ready. Keep all Production tasks/D1 unchanged.
 
-## Current finance-safe Staging candidate (12 November 2026)
+## Previous finance-safe Staging candidate (12 November 2026)
 
 **Pinned SHA:** `4c773ca8cbc4b016b8c810ee55371a85e4019620` (from Draft PR #4; not merged to Production).
 
@@ -87,3 +87,14 @@ Updating this SHA pin is **NOT** a deployment. Manually run `Deploy Staging Prev
 - Existing Staging balance misclassification of `749.11` is **not automatically deleted**. After Staging deployment, owner can use Finance → ลบ → confirm to remove exactly that incorrect transaction. The database backend performs a soft delete and records an activity-log entry.
 
 This updates the **manual staging release pin only**; it does not redeploy or touch Production or any database. Manual next deployment on `main` requires `deploy_staging=true`, `create_staging_d1=false`.
+
+## Account Balance / Wallet Tracking MVP — next manual staging candidate
+
+- **Pinned tested SHA:** `66956df68bbdc452ea3e42029a838b1bd1f54c84` from Draft PR #5.
+- CI: Node tests **139/139 passed**, run https://github.com/Cheetos9250/personal-life-os/actions/runs/43245649892 (deploy skipped).
+- Real Chromium E2E passed including wallet creation, confirmed snapshot, refresh persistence, soft-delete, duplicate account errors and Quick Capture balance shortcut: https://github.com/Cheetos9250/personal-life-os/actions/runs/43245651353
+- Staging preflight (no deploy), local SQL migrations 0001–0009 and synthetic recovery tests passed: https://github.com/Cheetos9250/personal-life-os/actions/runs/43245649587
+- New migration `0009_account_balances.sql` adds balance_accounts and account_balance_snapshots without changing existing transactions.
+- Balances are manually entered, confirmed, THB-only, never imported from banks or reconciled with cash-flow transactions.
+- **Staging Worker has NOT been deployed by this pin change.** Manual deployment on `main` requires `deploy_staging=true` and `create_staging_d1=false`. No Production merge or deployment.
+- Validate with synthetic account/amounts before entering real balances.
