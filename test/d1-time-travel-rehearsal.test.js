@@ -341,3 +341,18 @@ test("D1 drill: inconsistent paginated inventory fails before any write",async()
   await assert.rejects(()=>runDisposableDrill(options(api)),/pagination is untrusted/);
   assert.deepEqual(calls.map(x=>x.method),["GET","GET"]);
 });
+
+test("D1 drill: invalid initial Time Travel bookmark never attempts restore and cleans up",async()=>{
+  for(const bad of [null,0,{}, "", "x".repeat(257)]){
+    const f=fakeRemote();
+    const api=async(method,path,body)=>{
+      const result=await f.api(method,path,body);
+      if(method==="GET"&&path.endsWith("/time_travel/bookmark"))
+        return {success:true,result:{bookmark:bad}};
+      return result;
+    };
+    await assert.rejects(()=>runDisposableDrill(options(api)),/Unable to retrieve/);
+    assert.equal(f.state.restoreCalls,0);
+    assert.equal(f.state.deleted,true);
+  }
+});
