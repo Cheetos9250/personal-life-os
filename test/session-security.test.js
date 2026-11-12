@@ -68,7 +68,7 @@ test("AUTH-01: logout-all revokes every active passphrase session",async()=>{
 test("AUTH-01: unsigned/missing/expired/unregistered sessions are rejected",async()=>{
   const db=makeD1(),e=env(db), {cookie}=await login(e);
   assert.equal((await call(e,"/api/today")).status,401);
-  assert.equal((await call(e,"/api/today","GET",undefined,cookie.replace(/.$/,"x"))).status,401);
+  assert.equal((await call(e,"/api/today","GET",undefined,cookie.replace(/\.([A-Za-z0-9_-])/, (match, c) => "." + (c === "A" ? "B" : "A")))).status,401);
   const fresh=await makeSession(e);
   assert.equal((await call(e,"/api/today","GET",undefined,"plos_session="+fresh.value)).status,401,
     "a valid signed token absent from the server registry must not authenticate");
