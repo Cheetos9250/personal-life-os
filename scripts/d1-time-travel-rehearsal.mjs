@@ -30,7 +30,7 @@ export function inspectInventory(resources,name) {
 
 export function safeDisposableTarget(name,uuid,prodId,stageId) {
   if(!/^plos-restore-drill-\d{1,18}-\d{1,5}$/.test(name)||!UUID.test(uuid)||
-     !UUID.test(prodId)||!UUID.test(stageId)||uuid===prodId||uuid===stageId)
+     !UUID.test(prodId)||!UUID.test(stageId)||uuid.toLowerCase()===prodId.toLowerCase()||uuid.toLowerCase()===stageId.toLowerCase())
     throw Error("Refuse unsafe disposable D1 target");
 }
 
@@ -39,8 +39,11 @@ export function createCloudflareApi({token,accountId,fetchImpl=globalThis.fetch}
      typeof fetchImpl!=="function")throw Error("Missing scoped D1 token, account ID, or HTTP implementation");
   const base="https://api.cloudflare.com/client/v4/accounts/"+accountId+"/d1/database";
   return async (method,path,body) => {
-    if(typeof path!=="string"||!/^\/?(?:[a-z0-9?=&%-]+\/?)*$/i.test(path)||
-       path.includes("..")||path.includes("//"))throw Error("Refuse untrusted Cloudflare API path");
+    if(typeof path!=="string" || !(
+      path==="" ||
+      /^\?per_page=100&page=[1-5]$/.test(path) ||
+      /^\/[0-9a-f-]{36}(?:\/query|\/time_travel\/bookmark|\/time_travel\/restore\?bookmark=[a-zA-Z0-9%._~-]{1,256})?$/.test(path)
+    ))throw Error("Refuse untrusted Cloudflare API path");
     const url=base+path;
     const response=await fetchImpl(url,{
       method,
@@ -146,7 +149,7 @@ export async function runDisposableDrill({
     }
     if(!restored)throw Error("Disposable D1 restore failed the wallet/snapshot integrity check");
     logger("PASS: disposable Cloudflare D1 restored synthetic wallet and 749.11 THB snapshot");
-    return {passed:true,restored:true,cleaned:null,name};
+    // Success is finalized only after the finally cleanup successfully deletes the resource.
   } finally {
     // Cleanup exclusively the UUID that was newly created by THIS invocation.
     // Never delete Production, Staging, or any existing database.
@@ -173,6 +176,7 @@ export async function runDisposableDrill({
     }
     if(createAttempted&&!cleaned)throw Error("Disposable D1 was not confirmed deleted");
   }
+  return {passed:restored,restored,cleaned,name};
 }
 
 const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href;
