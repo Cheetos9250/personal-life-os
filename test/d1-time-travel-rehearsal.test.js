@@ -1,0 +1,147 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+  disposableName,inspectInventory,safeDisposableTarget,
+  createCloudflareApi,runDisposableDrill
+} from "../scripts/d1-time-travel-rehearsal.mjs";
+
+const U1="00000000-0000-4000-8000-000000000001";
+const U2="00000000-0000-4000-8000-000000000002";
+const U3="00000000-0000-4000-8000-000000000003";
+const migration=readFileSync(new URL("../migrations/0009_account_balances.sql",import.meta.url),"utf8");
+const names=[{name:"plos-db",uuid:U1},{name:"plos-db-staging",uuid:U2}];
+const options=(api)=>({api,runId:"123456",attempt:"1",approved:true,migration,sleep:async()=>{}});
+
+function fakeRemote({failRestore=false,failCleanup=false,initial=names,wrongCreatedIdentity=false}={}){
+  const state={calls:[],created:null,deleted:false,seeded:false,wallet:null,amount:null,
+    restoreCalls:0};
+  async function api(method,path,body){
+    state.calls.push({method,path,body});
+    if(method==="GET"&&path.startsWith("?per_page=")){
+      return {success:true,result:initial.concat(state.created&&!state.deleted?
+        [{name:state.created.name,uuid:state.created.uuid}]:[]),result_info:{total_pages:1}};
+    }
+    if(method==="POST"&&path===""){
+      if(state.created)throw Error("Two create calls are not allowed");
+      state.created={name:body.name,uuid:wrongCreatedIdentity?U2:U3};
+      return {success:true,result:{...state.created,version:"production"}};
+    }
+    if(!state.created)throw Error("Unknown API operation before disposable creation");
+    const root="/"+state.created.uuid;
+    if(method==="GET"&&path===root)
+      return {success:true,result:{...state.created,version:"production"}};
+    if(method==="GET"&&path===root+"/time_travel/bookmark")
+      return {success:true,result:{bookmark:"00000085-0000024c-synthetic-bookmark"}};
+    if(method==="POST"&&path===root+"/time_travel/restore?bookmark=00000085-0000024c-synthetic-bookmark"){
+      state.restoreCalls++;
+      if(failRestore)throw Error("Simulated Cloudflare restore unavailable");
+      state.wallet="Synthetic cash";state.amount=74911;
+      return {success:true,result:{bookmark:"synthetic-restored-bookmark",previous_bookmark:"synthetic-damaged"}};
+    }
+    if(method==="POST"&&path===root+"/query"){
+      const sql=body.sql;
+      let results=[];
+      if(sql.includes("CREATE TABLE balance_accounts"))state.seeded=true;
+      else if(sql.startsWith("INSERT INTO balance_accounts")){
+        assert.equal(state.seeded,true);state.wallet=body.params[2];
+      }else if(sql.startsWith("INSERT INTO account_balance_snapshots")){
+        assert.equal(state.seeded,true);state.amount=Number(body.params[3]);
+      }else if(sql.startsWith("SELECT name FROM balance_accounts")){
+        if(state.wallet!==null)results=[{name:state.wallet}];
+      }else if(sql.startsWith("SELECT balance_satang FROM account_balance_snapshots")){
+        if(state.amount!==null)results=[{balance_satang:state.amount}];
+      }else if(sql.startsWith("UPDATE balance_accounts")){
+        state.wallet="SYNTHETIC-CORRUPTED";
+      }else if(sql.startsWith("DELETE FROM account_balance_snapshots")){
+        state.amount=null;
+      }else throw Error("Unexpected SQL operation in recovery script");
+      return {success:true,result:[{success:true,results}]};
+    }
+    if(method==="DELETE"&&path===root){
+      if(failCleanup)throw Error("Simulated cleanup failed");
+      state.deleted=true;
+      return {success:true,result:{}};
+    }
+    throw Error("Unexpected D1 call "+method+" "+path);
+  }
+  return {api,state};
+}
+
+test("D1 drill: requires explicit opt-in before any remote operation",async()=>{
+  const remote=fakeRemote();
+  await assert.rejects(()=>runDisposableDrill({...options(remote.api),approved:false}),/approval/i);
+  assert.equal(remote.state.calls.length,0);
+});
+
+test("D1 drill: creates only a run-specific disposable D1 and completes real-flow simulated restore and deletion",async()=>{
+  const f=fakeRemote();
+  const r=await runDisposableDrill(options(f.api));
+  assert.equal(r.passed,true);
+  assert.equal(r.restored,true);
+  assert.equal(r.cleaned,true);
+  assert.equal(r.name,disposableName("123456","1"));
+  assert.equal(f.state.created.name,r.name);
+  assert.equal(f.state.restoreCalls,1);
+  assert.equal(f.state.deleted,true);
+  assert.equal(f.state.wallet,"Synthetic cash");
+  assert.equal(f.state.amount,74911);
+  const mutators=f.state.calls.filter(x=>x.method!=="GET");
+  assert.ok(mutators.every(x=>!x.path.includes(U1)&&!x.path.includes(U2)));
+  assert.equal(mutators.filter(x=>x.method==="DELETE").length,1);
+});
+
+test("D1 drill: rejected pre-existing resource, full free quota, or unknown Production/Staging identity never mutates anything",async()=>{
+  const cases=[
+    names.concat([{name:disposableName("123456","1"),uuid:U3}]),
+    names.concat(Array.from({length:8},(_,i)=>({name:"other"+i,uuid:"00000000-0000-4000-8000-"+String(i+20).padStart(12,"0")}))),
+    [{name:"plos-db",uuid:U1},{name:"plos-db-staging",uuid:U1}],
+  ];
+  for(const initial of cases){
+    const f=fakeRemote({initial});
+    await assert.rejects(()=>runDisposableDrill(options(f.api)));
+    assert.ok(f.state.calls.every(x=>x.method==="GET"),"Inventory errors must not create databases");
+  }
+});
+
+test("D1 drill: failed Time Travel restoration still deletes disposable DB and reports failure",async()=>{
+  const f=fakeRemote({failRestore:true});
+  await assert.rejects(()=>runDisposableDrill(options(f.api)),/Simulated Cloudflare restore unavailable/);
+  assert.equal(f.state.deleted,true);
+  assert.equal(f.state.restoreCalls,1);
+  assert.ok(f.state.calls.every(x=>x.method==="GET"||!x.path.includes(U1)&&!x.path.includes(U2)));
+});
+
+test("D1 drill: failed disposable cleanup never returns a success claim",async()=>{
+  const f=fakeRemote({failCleanup:true});
+  await assert.rejects(()=>runDisposableDrill(options(f.api)),/cleanup failed/i);
+  assert.equal(f.state.deleted,false);
+  assert.equal(f.state.restoreCalls,1);
+});
+
+test("D1 drill: target and name guards reject shared databases and invalid run identifiers",()=>{
+  assert.throws(()=>safeDisposableTarget("plos-restore-drill-123-1",U1,U1,U2),/unsafe/);
+  assert.throws(()=>safeDisposableTarget("plos-restore-drill-123-1",U2,U1,U2),/unsafe/);
+  assert.throws(()=>safeDisposableTarget("plos-db",U3,U1,U2),/unsafe/);
+  assert.throws(()=>disposableName("../../prod","1"),/ambiguous/);
+  assert.throws(()=>disposableName("123","1/2"),/ambiguous/);
+  assert.deepEqual(inspectInventory(names,disposableName("123","1")),{prodId:U1,stageId:U2});
+});
+
+test("D1 Cloudflare client: only D1 paths allowed, never leaks token into errors",async()=>{
+  const calls=[],token="temporary-synthetic-testing-token-123";
+  const api=createCloudflareApi({token,accountId:"a".repeat(32),fetchImpl:async(url,opts)=>{
+    calls.push({url,method:opts.method,authorization:opts.headers.authorization});
+    return {ok:true,status:200,json:async()=>({success:true,result:{bookmark:"safe"}})};
+  }});
+  const url=await api("GET",U3?"/"+U3+"/time_travel/bookmark":"");
+  assert.equal(url.result.bookmark,"safe");
+  await api("POST","/"+U3+"/time_travel/restore?bookmark=00000085-0000024c");
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(x=>x.url.startsWith("https://api.cloudflare.com/client/v4/accounts/")));
+  assert.ok(calls.every(x=>x.authorization==="Bearer "+token));
+  await assert.rejects(()=>api("DELETE","/"+U1+"/../../token"),/untrusted/);
+  await assert.rejects(()=>api("GET","https://example.com"),/untrusted/);
+  assert.equal(calls.length,2);
+  assert.throws(()=>createCloudflareApi({token:"",accountId:"a".repeat(32)}),/Missing/);
+});
