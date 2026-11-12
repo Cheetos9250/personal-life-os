@@ -26,7 +26,7 @@ jobs:
       - name: Checkout immutable, tested drill code (not arbitrary PR head)
         uses: actions/checkout@v4
         with:
-          ref: 2f7b68b59c7255fef4c9bb7053fbae6c1b5e0747
+          ref: 69f5fa4a5ef683ce8adc00705a3e9d22757fceab
 
       - uses: actions/setup-node@v4
         with:

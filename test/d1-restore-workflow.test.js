@@ -18,5 +18,5 @@ test("D1 manual workflow: default branch, explicit owner opt-in, isolated stagin
   assert.doesNotMatch(src,/\bon:\s*\n\s+push:/);
   assert.doesNotMatch(src,/wrangler\s+deploy|d1 time-travel restore\s+plos-db\b|d1 delete\s+plos-db\b/);
   const p=src.match(/ref: ([a-f0-9]{40})/);
-  assert.equal(p[1],"2f7b68b59c7255fef4c9bb7053fbae6c1b5e0747");
+  assert.equal(p[1],"69f5fa4a5ef683ce8adc00705a3e9d22757fceab");
 });
