@@ -217,5 +217,5 @@ export async function syncNotionTasks(env, email, fetchImpl = fetch, options = {
   }
 }
 export async function notionStatus(db, email) {
-  return (await db.prepare("SELECT last_ok_at, last_attempt_at, last_error, open_count FROM sync_state WHERE user_email=? AND source='notion'").bind(email).first()) || null;
+  return (await db.prepare("SELECT last_ok_at,last_import_at,last_attempt_at,last_error,open_count FROM sync_state WHERE user_email=? AND source='notion'").bind(email).first()) || null;
 }

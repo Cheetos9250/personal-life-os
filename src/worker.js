@@ -121,8 +121,16 @@ export async function handleApi(request, env, url, deps = {}) {
     let notionSync = null;
     if (notionConfigured(env)) {
       const st = await notionStatus(db, auth.email);
-      const okAt = st?.last_ok_at ? Date.parse(st.last_ok_at) : NaN;
-      notionSync = { last_ok_at: st?.last_ok_at || null, last_error: st?.last_error || null,
+      const importedAt = st?.last_import_at || st?.last_ok_at || null;
+      const okAt = importedAt ? Date.parse(importedAt) : NaN;
+      const recent = await db.prepare("SELECT at,detail_json FROM activity_log WHERE user_email=? AND action='notion_tasks_hidden' AND at>=? ORDER BY at DESC LIMIT 1")
+        .bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
+      let hiddenCount = 0;
+      try { hiddenCount = Math.max(0, Number(JSON.parse(recent?.detail_json || "{}").count || 0)); }
+      catch { /* Ignore old malformed logs. */ }
+      notionSync = { last_ok_at: st?.last_ok_at || null, last_import_at: importedAt,
+        last_error: st?.last_error || null, recent_hidden_count: hiddenCount,
+        recent_hidden_at: recent?.at || null,
         stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));

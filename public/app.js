@@ -42,6 +42,31 @@ function show(v) {
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
 // ---------- Today ----------
+function notionWarningText(s) {
+  if (!s) return "";
+  const parts = [];
+  if (s.last_error === "notion_suspicious_drop") {
+    parts.push("งานใน Notion ลดลงมาก ระบบนำเข้างานใหม่แล้ว แต่กำลังตรวจซ้ำก่อนซ่อนงานเก่า");
+  } else if (s.stale) {
+    const error = s.last_error;
+    const why = error === "notion_http_429" ? "Notion จำกัดการเรียกข้อมูลชั่วคราว"
+      : error === "notion_http_401" || error === "notion_http_403" ? "สิทธิ์เชื่อมต่อ Notion มีปัญหา"
+      : error === "notion_incomplete_page_limit" ? "มีงานมากกว่าขีดจำกัดการซิงก์"
+      : error ? "การเชื่อมต่อ Notion ขัดข้อง" : "ยังไม่เคยซิงก์สำเร็จหรือข้อมูลเกิน 30 นาที";
+    parts.push("ข้อมูล Notion อาจไม่ครบ: " + why);
+  }
+  if (s.recent_hidden_count > 0) {
+    parts.push("ระบบซ่อนงานที่ไม่พบใน Notion " + s.recent_hidden_count + " รายการใน 24 ชม.ที่ผ่านมา โปรดตรวจสอบใน Notion");
+  }
+  return parts.join(" · ");
+}
+function notionLastImport(s) {
+  if (!s?.last_import_at && !s?.last_ok_at) return "ยังไม่เคยนำเข้าข้อมูลสำเร็จ";
+  const date = new Date(s.last_import_at || s.last_ok_at);
+  return Number.isNaN(date.getTime()) ? "ไม่ทราบเวลานำเข้าล่าสุด"
+    : "นำเข้าล่าสุด " + date.toLocaleString("th-TH", { dateStyle:"short", timeStyle:"short" });
+}
+
 async function loadToday() {
   let d;
   try { d = await api("/api/today"); } catch (e) { $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`; return; }
@@ -50,8 +75,9 @@ async function loadToday() {
   $("#stopBadge").hidden = !d.emergency_stop;
   const notionWarn = $("#notionWarning");
   if (notionWarn) {
-    notionWarn.hidden = !(d.notion_sync?.stale || d.notion_sync?.last_error);
-    if (!notionWarn.hidden) notionWarn.textContent = "ข้อมูล Notion อาจไม่อัปเดต: " + (d.notion_sync.last_error || "ซิงก์ล่าสุดเกิน 30 นาที") + " · ตรวจใน ตั้งค่า & ข้อมูล";
+    const message = notionWarningText(d.notion_sync);
+    notionWarn.hidden = !message;
+    notionWarn.textContent = message ? message + " · " + notionLastImport(d.notion_sync) : "";
   }
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} รายการรอคุณตรวจ`;
@@ -99,7 +125,11 @@ async function loadMore() {
   const s = await api("/api/settings");
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
   const ns = await api("/api/notion/status").catch(() => null);
-  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" : ns.last_error ? `ซิงก์ล่าสุดมีปัญหา: ${ns.last_error}` : ns.last_ok_at ? `ซิงก์ล่าสุด ${new Date(ns.last_ok_at).toLocaleString("th-TH")} · งานค้าง ${ns.open_count} งาน` : "รอซิงก์ครั้งแรก";
+  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" :
+    notionLastImport(ns) + (ns.last_error === "notion_suspicious_drop" ?
+      " · งานลดลงมาก ระบบกำลังตรวจซ้ำก่อนซ่อนงานเก่า" :
+      ns.last_error ? " · การซิงก์มีปัญหา กรุณาตรวจสอบสิทธิ์หรือการเชื่อมต่อ" : "") +
+      (ns.open_count != null ? " · จำนวนงานอ้างอิงล่าสุด " + ns.open_count : "");
   $("#notionSync").hidden = !ns?.configured;
   const a = await api("/api/activity");
   $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("th-TH"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
@@ -262,7 +292,13 @@ async function loadInbox() {
 
 $("#notionSync").addEventListener("click", async () => {
   $("#notionSync").disabled = true;
-  try { const r = await api("/api/notion/sync", { method: "POST", body: {} }); toast(r.ok ? `ซิงก์ Notion แล้ว: งานค้าง ${r.open} งาน` : `ซิงก์ไม่สำเร็จ: ${r.error}`); loadMore(); }
+  try {
+    const r = await api("/api/notion/sync", { method: "POST", body: {} });
+    toast(r.ok ? (r.warning ? "นำเข้างานใหม่แล้ว ระบบกำลังตรวจงานที่หายไปก่อนซ่อน" :
+      "ซิงก์ Notion แล้ว: พบงาน " + r.open + " รายการ") :
+      r.error === "notion_in_progress" ? "กำลังซิงก์ Notion อยู่" : "ซิงก์ Notion ไม่สำเร็จ โปรดลองใหม่");
+    loadMore();
+  }
   catch (e) { toast(e.message); } finally { $("#notionSync").disabled = false; }
 });
 

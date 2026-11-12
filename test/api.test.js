@@ -375,3 +375,19 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
   assert.match(staleToday.body.notion_sync.last_error, /401/);
   assert.equal(mapPage(page("p9", "", null)).title, "(ไม่มีชื่อ)");
 });
+
+test("R3/R5: Today exposes fresh import and 24-hour local-hidden audit, without raw error leaks",async()=>{
+  const db=makeD1(), e=env(db,{NOTION_READ_TOKEN:"fixture",NOTION_TASK_DATA_SOURCE:"fixture"});
+  const ts=new Date().toISOString();
+  db.raw.prepare("INSERT INTO sync_state (user_email,source,last_ok_at,last_import_at,last_error,open_count) VALUES (?,'notion',?,?,?,?)")
+    .run(ME,ts,ts,"notion_suspicious_drop",6);
+  db.raw.prepare("INSERT INTO activity_log (id,user_email,at,actor,action,entity_type,detail_json) VALUES (?,?,?,?,?,?,?)")
+    .run("audit-1",ME,ts,"system","notion_tasks_hidden","external_tasks",JSON.stringify({count:4,titles:["Old A"]}));
+  const result=await call(e,"GET","/api/today");
+  assert.equal(result.status,200);
+  assert.equal(result.body.notion_sync.last_import_at,ts);
+  assert.equal(result.body.notion_sync.stale,false);
+  assert.equal(result.body.notion_sync.recent_hidden_count,4);
+  const other=await call(env(db,{DEV_EMAIL:"another@example.com",NOTION_READ_TOKEN:"fixture",NOTION_TASK_DATA_SOURCE:"fixture"}),"GET","/api/today");
+  assert.equal(other.body.notion_sync.recent_hidden_count,0);
+});
