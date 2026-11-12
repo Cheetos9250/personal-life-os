@@ -325,3 +325,19 @@ test("D1 Cloudflare client: HTTP failures and non-JSON replies do not leak crede
     });
   }
 });
+
+test("D1 drill: inconsistent paginated inventory fails before any write",async()=>{
+  const calls=[];
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(path==="?per_page=100&page=1")
+      return {success:true,result:Array.from({length:100},(_,i)=>({
+        name:"other-"+i,uuid:"00000000-0000-4000-8000-"+String(i+100).padStart(12,"0")
+      })),result_info:{total_pages:2}};
+    if(path==="?per_page=100&page=2")
+      return {success:true,result:[],result_info:{total_pages:1}};
+    throw Error("Unexpected mutation or page");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/pagination is untrusted/);
+  assert.deepEqual(calls.map(x=>x.method),["GET","GET"]);
+});
