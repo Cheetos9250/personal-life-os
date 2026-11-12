@@ -1,0 +1,43 @@
+name: Staging Workers CPU Analytics (read-only; manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      inspect_staging_cpu:
+        description: "Read only the isolated Staging Worker CPU metrics (no D1, no Production)"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  staging-cpu:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.inspect_staging_cpu == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - name: Check out exact reviewed, read-only analytics script
+        uses: actions/checkout@v4
+        with:
+          ref: 454c6743f106f62b858b6894067d2973dceb5945
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify read-only GraphQL response isolation with synthetic tests
+        run: node --test test/staging-cpu-analytics.test.js
+
+      - name: Query Cloudflare Staging Worker CPU metrics (no writes)
+        env:
+          STAGING_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_ANALYTICS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing account ID"; exit 1; }
+          test -n "$STAGING_CLOUDFLARE_ANALYTICS_TOKEN" || { echo "::error::Missing Analytics Read token"; exit 1; }
+          node scripts/staging-cpu-analytics.mjs
