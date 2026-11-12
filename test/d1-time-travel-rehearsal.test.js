@@ -275,3 +275,21 @@ test("D1 Cloudflare client: rejects unsupported method/path pairs before network
   await api("DELETE","/"+U3);
   assert.deepEqual(calls.map(x=>x.method),["GET","POST","DELETE"]);
 });
+
+test("D1 Cloudflare client: malformed 36-character database IDs cannot reach network",async()=>{
+  let requests=0;
+  const api=createCloudflareApi({
+    token:"synthetic-test-token-1234567890",accountId:"a".repeat(32),
+    fetchImpl:async()=>{requests++;return {ok:true,status:200,json:async()=>({success:true,result:{}})};}
+  });
+  const malformed=[
+    "a".repeat(36),
+    "000000000000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-00000000000z",
+    "00000000-0000-4000-8000-000000000003/../../x"
+  ];
+  for(const id of malformed)
+    for(const [method,suffix] of [["GET",""],["DELETE",""],["POST","/query"],["GET","/time_travel/bookmark"]])
+      await assert.rejects(()=>api(method,"/"+id+suffix),/untrusted|unsupported/i);
+  assert.equal(requests,0);
+});
