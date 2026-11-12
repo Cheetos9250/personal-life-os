@@ -1,0 +1,31 @@
+# Staging preview bootstrap (manual, isolated)
+
+Production Worker source was **not updated** by enabling this workflow.
+
+## Purpose
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** c1531b141ded713214b5cd85752419c692b8da56 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+
+## Workflow
+GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
+
+Inputs:
+- deploy_staging=true (explicit affirmative)
+- create_staging_d1=true only on initial setup (creates distinct staging D1 by name; otherwise false)
+
+Secrets required under GitHub Environment "staging" (or repository secrets of these exact unique names if eligible):
+- STAGING_CLOUDFLARE_API_TOKEN
+- STAGING_CLOUDFLARE_ACCOUNT_ID
+- STAGING_APP_PASSPHRASE (12+ chars, distinct from Production)
+
+Use a restricted Cloudflare token from the intended account. Do **not** reuse the Production passphrase or place actual secrets into git, comments, or chat. No Notion token/data-source is configured for Staging.
+
+## Failure behavior
+- If staging credentials are missing, the job exits **before Cloudflare changes**.
+- If Production and Staging D1 UUIDs overlap, the job aborts.
+- No production app, D1, Notion task, or production secrets are modified.
+- Staging Worker will run with crons=[].
+- The smoke test creates only synthetic passphrase sessions, with no tasks/expenses.
+- The bootstrap file is temporary; remove after PR #4 is safely released or update its pinned ref deliberately.
+
+## Current status
+Only the release gate on main and this manual bootstrap have been committed. No actual Staging resources or deployments were invoked.
