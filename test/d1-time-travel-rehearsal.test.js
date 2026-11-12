@@ -307,3 +307,21 @@ test("D1 drill: malformed restore bookmark response fails closed and still clean
     assert.equal(f.state.deleted,true,"Disposable DB must be cleaned up even if restore response is malformed");
   }
 });
+
+test("D1 Cloudflare client: HTTP failures and non-JSON replies do not leak credentials",async()=>{
+  const token="synthetic-secret-token-never-log-12345";
+  const accountId="a".repeat(32);
+  const scenarios=[
+    {ok:false,status:403,json:async()=>({success:false,errors:[{code:9109,message:"secret remote detail"}]})},
+    {ok:true,status:200,json:async()=>{throw Error("secret parser detail");}},
+    {ok:false,status:500,json:async()=>({success:false,errors:[{message:"secret remote detail"}]})}
+  ];
+  for(const response of scenarios){
+    const api=createCloudflareApi({token,accountId,fetchImpl:async()=>response});
+    await assert.rejects(()=>api("GET","?per_page=100&page=1"),e=>{
+      assert.doesNotMatch(String(e.message),/synthetic-secret-token|secret remote detail|secret parser detail/);
+      assert.match(String(e.message),/Cloudflare API/);
+      return true;
+    });
+  }
+});
