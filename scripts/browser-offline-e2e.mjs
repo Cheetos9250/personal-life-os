@@ -233,6 +233,7 @@ async function main() {
         page.once("dialog",dialog=>dialog.accept());
         await recordButton.click();
         await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
+        await page.waitForFunction(()=>document.querySelector("#balanceHistory")?.textContent?.includes("749.11"));
         assert.match(await page.locator("#balanceHistory").textContent(),/749.11/);
         assert.equal(await page.locator("#finIncome").textContent(),"฿0",
           "A cash balance must never become income");
