@@ -331,10 +331,10 @@ test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but n
 });
 
 test("OFFLINE: normal login without leftover drafts allows automatic resend on reconnect", async () => {
-  let attempts = 0;
+  let attempts = 0, authenticated = false;
   const h = harness(async path => {
-    if (path === "/api/today") return response(401, { error: "login_required" });
-    if (path === "/api/login") return response(200, { ok: true, mode: "public" });
+    if (path === "/api/today") return authenticated ? response(200, today()) : response(401, { error: "login_required" });
+    if (path === "/api/login") { authenticated = true; return response(200, { ok: true, mode: "public" }); }
     if (path === "/api/captures") { attempts++; return response(200, { overall: "success", items: [] }); }
     throw Error("unexpected " + path);
   });
