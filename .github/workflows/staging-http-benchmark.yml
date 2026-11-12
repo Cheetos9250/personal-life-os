@@ -1,0 +1,28 @@
+name: Live Staging HTTP health and access benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/staging-http-benchmark.yml"
+      - "scripts/staging-http-benchmark.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test no-auth, read-only benchmark before live calls
+        run: node --test test/staging-http-benchmark.test.js
+      - name: Run small GET-only probe against real Staging Worker
+        run: node scripts/staging-http-benchmark.mjs
