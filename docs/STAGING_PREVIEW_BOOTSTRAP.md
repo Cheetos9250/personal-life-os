@@ -3,7 +3,7 @@
 Production Worker source was **not updated** by enabling this workflow.
 
 ## Purpose
-GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** c63741bb42608614e2216f63b60d8add01d7d6a1 from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
+GitHub requires workflow_dispatch files to exist on the default branch. To keep the unmerged integration code out of Production, this bootstrap workflow lives on main but checks out **pinned tested commit** 64cf50d95a2ea1ead69884c40d562d1d9e55567c from PR #4. It can deploy only when manually authorized and when staging-only Cloudflare credentials have been configured.
 
 ## Workflow
 GitHub → repository Actions → **Deploy Staging Preview (pinned; manual)** → Run workflow on main.
@@ -49,7 +49,7 @@ When authorized to update Staging, select `deploy_staging=true` and `create_stag
 
 ## Latest tested candidate (2026-11-12)
 
-- Current manual preview pin: `c63741bb42608614e2216f63b60d8add01d7d6a1`.
+- Current manual preview pin: `64cf50d95a2ea1ead69884c40d562d1d9e55567c`.
 - Node regressions: **129/129** passed (run `43227802306`).
 - Real Chromium/Playwright including a **real Service Worker**: passed (run `43227802100`).
 - Isolated Staging preflight: passed (run `43227802214`).
@@ -60,7 +60,18 @@ When authorized to update Staging, select `deploy_staging=true` and `create_stag
 
 ## 12 November — Finance balance / income fix
 
-- Staging-only release candidate `c63741bb42608614e2216f63b60d8add01d7d6a1`: **134/134 Node tests** passed (run `43232491331`); **real Chromium E2E** passed (run `43232491303`); isolated preflight passed (run `43232491209`).
+- Staging-only release candidate `64cf50d95a2ea1ead69884c40d562d1d9e55567c`: **134/134 Node tests** passed (run `43232491331`); **real Chromium E2E** passed (run `43232491303`); isolated preflight passed (run `43232491209`).
 - A balance snapshot is never booked as income or expense, even when AI guesses the wrong transaction direction.
 - Finance now offers a user-initiated **ลบ** button with browser confirmation; server requires a second explicit confirmation bit and performs soft deletion with activity log. Existing erroneous UAT transactions remain unchanged until the owner elects to remove them.
 - This pin update does **not** deploy automatically. For the existing `plos-db-staging` database select `deploy_staging=true` and `create_staging_d1=false` from the manual Staging workflow. Do not deploy or modify Production.
+
+## 12 November — latest balance-classification guard
+
+The staging candidate is pinned to `64cf50d95a2ea1ead69884c40d562d1d9e55567c` (verified by GitHub Actions).
+- Node tests **138/138 PASS**, Test and Deploy run `43236992688`; Production deploy skipped.
+- Real Chromium Browser E2E run `43236986619`: PASS.
+- Staging Preflight `43236986911`: PASS; no deployment.
+- Cash balance (e.g. `เงินคงเหลือ 749.11 บาท`) is not income/expense, even when the LLM misclassifies it. Mixed utterances containing a real scholarship or received income do not suppress the separate income; incomes still require confirmation.
+- The Finance UI includes a user-confirmed soft-delete for past misclassified transactions. The old incorrectly saved `749.11` item **has not been touched**; only the owner should confirm removal after Staging is updated.
+
+Updating this SHA pin is **NOT** a deployment. Manually run `Deploy Staging Preview (pinned; manual)` from main with `deploy_staging=true`, `create_staging_d1=false` when ready. Keep all Production tasks/D1 unchanged.
