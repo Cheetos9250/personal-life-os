@@ -98,10 +98,22 @@ export async function syncNotionTasks(env, email, fetchImpl = fetch) {
     const prior = (await db.prepare(`SELECT source_id,title,due,priority,study_type,life_area,task_source,url,last_edited,status,missing_runs
       FROM external_tasks WHERE user_email=? AND source='notion'`).bind(email).all()).results;
     const index = new Map(prior.map(row => [row.source_id, row]));
-    const previous = await db.prepare("SELECT open_count FROM sync_state WHERE user_email=? AND source='notion'").bind(email).first();
+    const previous = await db.prepare("SELECT open_count,suspicious_hash,suspicious_runs FROM sync_state WHERE user_email=? AND source='notion'").bind(email).first();
     const oldCount = Number(previous?.open_count ?? prior.filter(row => row.status === "open").length);
-    // A surprisingly empty or >50%-smaller response must not hide known tasks.
-    if (oldCount >= 5 && pages.length * 2 < oldCount) throw new Error("notion_suspicious_drop");
+    // A large drop might be legitimate (e.g., an exam week ends) OR a partial Notion view.
+    // Always import visible open tasks, but defer closing missing rows until the same
+    // complete snapshot has appeared three times. Never permanently block the sync.
+    const suspicious = oldCount >= 5 && pages.length * 2 < oldCount;
+    const fingerprint = suspicious
+      ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
+          new TextEncoder().encode(JSON.stringify(pages.map(p => p.id).sort())))))
+          .map(x => x.toString(16).padStart(2, "0")).join("")
+      : null;
+    const repeated = suspicious
+      ? (previous?.suspicious_hash === fingerprint ? Number(previous.suspicious_runs || 0) + 1 : 1)
+      : 0;
+    const acceptedDrop = suspicious && repeated >= 3;
+    const reconcile = !suspicious || acceptedDrop;
     const seen = new Set();
     const changes = [];
     const fields = ["title","due","priority","study_type","life_area","task_source","url","last_edited"];
@@ -132,22 +144,35 @@ export async function syncNotionTasks(env, email, fetchImpl = fetch) {
       const r = await bulk.bind(email, started, JSON.stringify(changes.slice(offset, offset + CHUNK_SIZE)), email, runId).run();
       if (r?.success === false) throw new Error("notion_db_batch_failed");
     }
-    // The final two changes are atomic. Never reconcile until ALL pages and upserts succeeded.
+    // Only reconcile missing rows from a complete, trusted snapshot.
+    // The third identical suspicious snapshot provides three confirmations of absence.
     const closeMissing = db.prepare(`UPDATE external_tasks SET
-      closed_at=CASE WHEN missing_runs>=1 THEN ? ELSE closed_at END,
-      status=CASE WHEN missing_runs>=1 THEN 'closed' ELSE status END,
+      closed_at=CASE WHEN missing_runs>=1 OR ?=1 THEN ? ELSE closed_at END,
+      status=CASE WHEN missing_runs>=1 OR ?=1 THEN 'closed' ELSE status END,
       missing_runs=missing_runs+1
       WHERE user_email=? AND source='notion' AND status='open'
       AND source_id NOT IN (SELECT value FROM json_each(?))
       AND EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND active_run_id=?)`)
-      .bind(started, email, JSON.stringify([...seen]), email, runId);
-    const done = db.prepare(`UPDATE sync_state SET last_ok_at=?,last_error=NULL,open_count=?,
-      active_run_id=NULL,lease_expires_at=NULL
-      WHERE user_email=? AND source='notion' AND active_run_id=?`).bind(nowIso(), pages.length, email, runId);
-    const final = await db.batch([closeMissing, done]);
+      .bind(acceptedDrop ? 1 : 0, started, acceptedDrop ? 1 : 0, email, JSON.stringify([...seen]), email, runId);
+    const finish = reconcile
+      ? db.prepare(`UPDATE sync_state SET last_ok_at=?,last_error=NULL,open_count=?,
+          suspicious_hash=NULL,suspicious_runs=0,active_run_id=NULL,lease_expires_at=NULL
+          WHERE user_email=? AND source='notion' AND active_run_id=?`)
+        .bind(nowIso(), pages.length, email, runId)
+      : db.prepare(`UPDATE sync_state SET last_error='notion_suspicious_drop',
+          suspicious_hash=?,suspicious_runs=?,active_run_id=NULL,lease_expires_at=NULL
+          WHERE user_email=? AND source='notion' AND active_run_id=?`)
+        .bind(fingerprint, repeated, email, runId);
+    // The state write and optional close are atomic. A failed finalization leaves all
+    // previously open tasks untouched; next sync can resume without losing evidence.
+    const final = await db.batch(reconcile ? [closeMissing, finish] : [finish]);
     if (final.some(r => r?.success === false)) throw new Error("notion_db_batch_failed");
-    if (final[1]?.meta?.changes !== 1) return { ok: false, error: "notion_superseded" };
-    return { ok: true, open: pages.length, missing_or_closed: final[0]?.meta?.changes ?? 0, updated: changes.length };
+    if (final[final.length - 1]?.meta?.changes !== 1) return { ok: false, error: "notion_superseded" };
+    return {
+      ok: true, open: pages.length, updated: changes.length,
+      missing_or_closed: reconcile ? (final[0]?.meta?.changes ?? 0) : 0,
+      ...(reconcile ? {} : { warning: "notion_suspicious_drop", suspicious_runs: repeated }),
+    };
   } catch (e) {
     const msg = String(e?.message || "");
     const code = /^notion_(?:http_\d{3}|invalid_response|invalid_page|duplicate_page|invalid_cursor|incomplete_page_limit|suspicious_drop|db_batch_failed)$/.test(msg)

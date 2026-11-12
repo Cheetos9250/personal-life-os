@@ -94,3 +94,52 @@ test("exactly 1000 open tasks across 10 complete pages succeeds",async()=>{
   assert.equal(r.ok,true);assert.equal(r.open,1000);
   assert.equal(DB.raw.prepare("SELECT COUNT(*) AS n FROM external_tasks WHERE status='open'").get().n,1000);
 });
+
+test("N1: legitimate drop 6→2 does not stall; new tasks appear immediately and missing tasks close after three matches",async()=>{
+  const DB=makeD1(), e=env(DB);
+  const initial=Array.from("abcdef").map(page);
+  assert.equal((await syncNotionTasks(e,ME,fake({first:reply(initial)}))).ok,true);
+  for(let round=1;round<=3;round++){
+    const r=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("NEW")])}));
+    assert.equal(r.ok,true);
+    assert.equal(r.open,2);
+    assert.equal(r.updated,round===1 ? 1 : 0);
+    assert.equal(rows(DB).find(t=>t.source_id==="NEW")?.status,"open");
+    if(round<3) {
+      assert.equal(r.warning,"notion_suspicious_drop");
+      assert.equal(rows(DB).filter(t=>t.status==="open").length,7);
+      const s=DB.raw.prepare("SELECT suspicious_runs,last_error,open_count FROM sync_state WHERE user_email=?").get(ME);
+      assert.equal(s.suspicious_runs,round);
+      assert.equal(s.open_count,6);
+    } else {
+      assert.equal(r.warning,undefined);
+      assert.deepEqual(rows(DB).filter(t=>t.status==="open").map(t=>t.source_id),["NEW","a"]);
+      const s=DB.raw.prepare("SELECT suspicious_runs,last_error,open_count FROM sync_state WHERE user_email=?").get(ME);
+      assert.equal(s.suspicious_runs,0);
+      assert.equal(s.last_error,null);
+      assert.equal(s.open_count,2);
+    }
+  }
+});
+test("N1: changing suspicious snapshot resets the three-match safety counter",async()=>{
+  const DB=makeD1(),e=env(DB);
+  await syncNotionTasks(e,ME,fake({first:reply(Array.from("abcdef").map(page))}));
+  const s1=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("new1")])}));
+  const s2=await syncNotionTasks(e,ME,fake({first:reply([page("a"),page("new2")])}));
+  assert.equal(s1.suspicious_runs,1);
+  assert.equal(s2.suspicious_runs,1);
+  assert.equal(rows(DB).filter(t=>t.status==="closed").length,0);
+  assert.equal(rows(DB).find(t=>t.source_id==="new2")?.status,"open");
+});
+test("N1: sudden empty snapshot cannot close everything on first or second attempt",async()=>{
+  const DB=makeD1(),e=env(DB);
+  await syncNotionTasks(e,ME,fake({first:reply(Array.from("abcdef").map(page))}));
+  for(let attempt=0;attempt<2;attempt++){
+    const r=await syncNotionTasks(e,ME,fake({first:reply([])}));
+    assert.equal(r.ok,true);
+    assert.equal(r.warning,"notion_suspicious_drop");
+    assert.equal(rows(DB).filter(t=>t.status==="open").length,6);
+  }
+  assert.equal((await syncNotionTasks(e,ME,fake({first:reply([])}))).ok,true);
+  assert.equal(rows(DB).filter(t=>t.status==="open").length,0);
+});
