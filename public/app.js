@@ -266,12 +266,26 @@ function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").f
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#loginErr").textContent = "";
-  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value }) });
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value, public_device: $("#publicDevice").checked }) });
   const d = await res.json().catch(() => ({}));
   if (res.ok) { $("#pass").value = ""; $("#login").hidden = true; show(view); return; }
   $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
 });
-$("#logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } }); showLogin(); });
+$("#logout").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (!response.ok) throw new Error("logout rejected");
+    location.replace("/"); // Clear all in-flight views and private DOM.
+  } catch { toast("ยังออกจากระบบไม่สำเร็จ กรุณาลองใหม่ และลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ"); }
+});
+$("#logoutAll").addEventListener("click", async () => {
+  if (!confirm("ต้องการออกจากระบบทุกเครื่องหรือไม่?")) return;
+  try {
+    const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (!response.ok) throw new Error("logout-all rejected");
+    location.replace("/");
+  } catch { toast("ยังออกจากระบบทุกเครื่องไม่สำเร็จ โปรดลองใหม่"); }
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

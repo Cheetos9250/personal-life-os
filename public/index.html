@@ -88,6 +88,7 @@
         <h2>ข้อมูลของฉัน</h2>
         <a class="btn ghost" href="/api/export" download>ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a>
         <button class="btn quiet" id="logout">ออกจากระบบเครื่องนี้</button>
+        <button class="btn quiet" id="logoutAll">ออกจากระบบทุกเครื่อง</button>
       </div>
       <div class="card">
         <h2>Activity Log</h2>
@@ -126,6 +127,7 @@
     <div class="brand-big">Life OS</div>
     <p>ใส่รหัสผ่านของแอป</p>
     <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
+    <label class="row"><span>ใช้คอมสาธารณะ (แนะนำ)<small>เซสชันไม่เก็บถาวร และหมดอายุภายใน 2 ชั่วโมง</small></span><input type="checkbox" id="publicDevice" checked></label>
     <button class="btn" type="submit">เข้าสู่ระบบ</button>
     <div class="login-err" id="loginErr" role="alert"></div>
   </form>
