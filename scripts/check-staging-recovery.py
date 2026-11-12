@@ -79,7 +79,11 @@ assert original.execute("SELECT COUNT(*) FROM external_tasks WHERE id='ext-001'"
 # Also confirm a portable SQL export is internally consistent.
 exported = "\n".join(snapshot.iterdump())
 from_export = db()
+# sqlite iterdump may INSERT child rows before parent tables exist. Disable FK
+# ONLY during the synthetic import; validate all links after it completes.
+from_export.execute("PRAGMA foreign_keys=OFF")
 from_export.executescript(exported)
+from_export.execute("PRAGMA foreign_keys=ON")
 verify(from_export)
 
 print("PASS: synthetic SQLite backup captured consistent app, auth and Notion state")
