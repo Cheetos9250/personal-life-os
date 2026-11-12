@@ -116,7 +116,7 @@ export async function runDisposableDrill({
     safeDisposableTarget(name,uuid,identities.prodId,identities.stageId);
     created=uuid;
     const info=await api("GET",db(created));
-    if(info.result?.uuid!==created||info.result?.name!==name||
+    if(info.result?.uuid?.toLowerCase()!==created.toLowerCase()||info.result?.name!==name||
        info.result?.version!=="production")throw Error("Disposable D1 lacks production Time Travel backend");
 
     await exec(created,migration);
@@ -172,7 +172,7 @@ export async function runDisposableDrill({
         if(created){
           safeDisposableTarget(name,created,identities.prodId,identities.stageId);
           const info=await api("GET",db(created));
-          if(info.result?.uuid!==created||info.result?.name!==name)
+          if(info.result?.uuid?.toLowerCase()!==created.toLowerCase()||info.result?.name!==name)
             throw Error("Cleanup identity changed; refusing deletion");
           await api("DELETE",db(created));
           cleaned=true;
