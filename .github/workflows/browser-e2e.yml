@@ -1,0 +1,55 @@
+name: Browser E2E (offline and public-device privacy)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies and pinned Playwright
+        run: |
+          npm ci
+          npm install --no-save playwright@1.65.0
+          npx playwright install --with-deps chromium
+      - name: Build isolated Wrangler config and migrate ephemeral D1
+        env:
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+        run: |
+          set -euo pipefail
+          node scripts/staging-resource-guard.mjs --fixture
+          npx wrangler d1 migrations apply plos-db-staging --config wrangler.staging.preflight.toml --env staging --local --persist-to .wrangler/browser-e2e
+      - name: Run real local browser E2E with synthetic credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+        run: |
+          set -euo pipefail
+          trap 'kill "${SERVER_PID:-}" 2>/dev/null || true; rm -f wrangler.staging.preflight.toml' EXIT
+          npx wrangler dev --config wrangler.staging.preflight.toml --env staging --local --port 8788 --persist-to .wrangler/browser-e2e --var APP_PASSPHRASE:synthetic-browser-ci-passphrase-1234 --log-level error > "$RUNNER_TEMP/plos-browser-worker.log" 2>&1 &
+          SERVER_PID=$!
+          READY=false
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:8788/api/health > /dev/null 2>&1; then READY=true; break; fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$READY" != true ]; then
+            echo "::error::Ephemeral local Worker failed to start"
+            tail -n 60 "$RUNNER_TEMP/plos-browser-worker.log"
+            exit 1
+          fi
+          node scripts/browser-offline-e2e.mjs
+      - name: Clean up disposable local database files
+        if: always()
+        run: rm -rf .wrangler/browser-e2e wrangler.staging.preflight.toml
