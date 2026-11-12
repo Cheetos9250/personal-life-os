@@ -1,34 +1,30 @@
-# Claude Review Request — Notion Full Snapshot Safety
+# Claude Re-review — PR #1 (Iteration 2)
 
-## Scope
-Review branch `fix/notion-safe-full-snapshot-review` against `main` in private repository `Cheetos9250/personal-life-os`. This is a **Draft PR**. No production deploy, merge or Notion writes are authorized.
+Please independently review https://github.com/Cheetos9250/personal-life-os/pull/1.
+Status: Draft; no production merge/deploy authorized.
 
-## Goal
-Fix a risk in `src/notion.js`: earlier code fetched at most ten pages and would still close all existing external tasks not seen even when pagination was incomplete.
+## Your findings F1–F9
+- F1: STAGING NOT DONE — release blocker. See docs/STAGING_PLAN.md.
+- F2: stable created_time sort, two consecutive full-miss snapshots before close, suspicious drop guard (old>=5, new count reduced >50%).
+- F3: JSON1 bulk upsert of max 40 changed rows/statement. REAL Workers Free CPU and D1 constraints still need staging test.
+- F4: D1 node:sqlite shim uses synchronous transactional batch; concurrent sync regression tests added.
+- F5: Today now reports and displays Notion stale/error status.
+- F6: unchanged records no longer upserted every 15 minutes.
+- F7: UUID-fenced lease prevents concurrent runs; scheduled Notion sync only on 15-minute cron.
+- F8: initial D1 lease claim guarded and returns safe error.
+- F9: unused timestamp helper removed.
 
-## Change
-- Require complete, structurally valid paginated response before any reconcile.
-- Reject missing/repeated cursors, duplicate page IDs and truncated 10-page snapshots.
-- Use D1 transactional `batch()` to atomically upsert and close missing tasks.
-- Fence overlapping sync attempts with a unique ISO marker and guarded writes.
-- Preserve prior successful snapshot on errors and record safe error codes.
-- Update the node:sqlite D1 test shim with transactional batch.
-- Add 10 focused regression tests in `test/notion-sync.test.js`.
+## Verified vs unverified
+- Last complete CI run: 60/60 tests passed; deploy skipped.
+- No live Notion queries, production migrations or real D1 Time Travel restores have been tested.
+- A legitimate >50% drop currently fails closed: human acknowledgement workflow still needed.
 
-## How to review
-1. Inspect the PR diff and exact SQL placeholder counts and SQLite `INSERT ... SELECT ... WHERE ... ON CONFLICT` behavior.
-2. Evaluate error conditions, concurrency, legitimate empty snapshots, D1 limits, and Notion API pagination.
-3. Run `npm ci && npm test`; report actual counts from CI.
-4. Evaluate whether a large snapshot should impose an explicit cap and whether long D1 batches fit Workers limits.
-5. Identify any security, data loss or compatibility risks without assuming successful production sync.
-6. Provide severity, file/line reference, a minimal reproduction and proposed fix for each finding.
+## What Claude should check carefully
+1. Concurrency lease lifetime, failed/incomplete import, D1 batch atomicity and SQLite JSON1 semantics.
+2. Notion deletion/edit during pagination, repeated snapshots, restored tasks, many-user isolation and count-drop behavior.
+3. Free limits for 150 and 1000 rows, Worker CPU 10ms per invocation, D1 Free 50 queries/invocation.
+4. Migration 0005 with realistic legacy records and rollback tested in isolated staging.
+5. Staging plan feasibility, no data/secrets crossover with production.
+6. No merge/deploy until F1 and real-service tests pass.
 
-## Non-goals
-- No live Notion query or real token usage.
-- No changes to Notion, Cloudflare production D1 or existing Study OS.
-- No auto-merge. Owner approval and UAT are required before deployment.
-
-## Known limitations
-- The live Notion connection and D1 production recovery have NOT been verified.
-- Tests use mocked Notion pagination and in-memory SQLite; they are not production evidence.
-- A full 1,000-row D1 batch may need additional performance validation.
+Return findings with severity, file:line and concrete fix. If no blockers remain in code review, still distinguish that from staging or production approval.

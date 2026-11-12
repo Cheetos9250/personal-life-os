@@ -6,8 +6,6 @@ const MAX_PAGES = 10;
 const CHUNK_SIZE = 40;
 const LEASE_MS = 180_000;
 const nowIso = () => new Date().toISOString();
-// Unique, parseable ISO run marker, even when two syncs start in the same millisecond.
-const runIso = () => `${nowIso().slice(0, -1)}${String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0")}Z`;
 
 const plain = (prop) => {
   if (!prop) return "";
