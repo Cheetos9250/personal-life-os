@@ -69,13 +69,21 @@ jobs:
             exit 1
           fi
 
-      - name: Require production access configuration before any D1 changes
+      - name: Validate authentication configuration before any D1 changes
         if: steps.creds.outputs.ready == 'true'
         run: |
-          if [ -z "$ACCESS_TEAM_DOMAIN" ] || [ -z "$ACCESS_AUD" ] || [ -z "$ALLOWED_EMAIL" ]; then
-            echo "::error::Cloudflare Access domain, audience and allowed email must be configured before production changes."
-            exit 1
-          fi
+          set -euo pipefail
+          # Worker auth uses passphrase sessions when all Access settings are absent.
+          # Reject partial Access config: silently falling back would be unsafe.
+          ACCESS_FIELDS=0
+          if [ -n "$ACCESS_TEAM_DOMAIN" ]; then ACCESS_FIELDS=$((ACCESS_FIELDS + 1)); fi
+          if [ -n "$ACCESS_AUD" ]; then ACCESS_FIELDS=$((ACCESS_FIELDS + 1)); fi
+          if [ -n "$ALLOWED_EMAIL" ]; then ACCESS_FIELDS=$((ACCESS_FIELDS + 1)); fi
+          case "$ACCESS_FIELDS" in
+            0) echo "Passphrase login configured; Cloudflare Access not enabled." ;;
+            3) echo "Complete Cloudflare Access configuration found." ;;
+            *) echo "::error::Partial Cloudflare Access configuration; refusing production changes."; exit 1 ;;
+          esac
 
       - name: Verify existing production D1 database (never create)
         if: steps.creds.outputs.ready == 'true'
