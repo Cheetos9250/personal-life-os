@@ -130,3 +130,6 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Commit policy regression checkpoint
 - Check exact-head CI for PR #13 after rename/mode regression test and inspect Test and Deploy logs if failed. Keep Browser E2E verification separate from unit-test results.
 - Next safety work: test nested symlink ancestors and ensure any future write-capable agent verifies final pushed SHA against its approved manifest. No provider or spending authority granted.
+
+## Current CI gate
+- Recheck exact PR #13 head after nested symlink test. If Test and Deploy fails, inspect the job logs and fix the regression on the same branch. Do not infer Browser E2E passed from the unit-test workflow.
