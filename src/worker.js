@@ -10,6 +10,7 @@ import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate, isDueDate, isIsoDate } from "./core/dateResolver.js";
+import { DUE_INSTANT_SQL, dueBangkokDay } from "./core/due.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
@@ -152,7 +153,13 @@ export async function handleApi(request, env, url, deps = {}) {
     // Use half-open day bounds to exclude events ending at exactly local midnight.
     const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND julianday(start) < julianday(?) AND julianday("end") > julianday(?) ORDER BY julianday(start)')
       .bind(auth.email, dayAfter, dayStart).all()).results;
-    const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
+    // Include through the end of the second upcoming local day. Compare
+    // actual instants; date-only deadlines mean 23:59 Bangkok time.
+    const dueCutoff = `${addDays(day, 3)}T00:00:00+07:00`;
+    const open = (await db.prepare(`SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL
+      AND status!='done' AND (due IS NULL OR ${DUE_INSTANT_SQL} < julianday(?))
+      ORDER BY due IS NULL, ${DUE_INSTANT_SQL}, id LIMIT 100`)
+      .bind(auth.email, dueCutoff).all()).results;
     // Completed tasks belong to the selected Bangkok calendar day, not every later day.
     const doneStart = new Date(dayStart).toISOString();
     const doneEnd = new Date(`${addDays(day, 1)}T00:00:00+07:00`).toISOString();
@@ -176,8 +183,11 @@ export async function handleApi(request, env, url, deps = {}) {
         stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
-      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,source_id FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
-        .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
+      ext = (await db.prepare(`SELECT id,title,due,priority,study_type,life_area,task_source,source_id
+        FROM external_tasks WHERE user_email=? AND status='open'
+        AND (due IS NULL OR ${DUE_INSTANT_SQL} < julianday(?))
+        ORDER BY due IS NULL, ${DUE_INSTANT_SQL}, id LIMIT 60`)
+        .bind(auth.email, dueCutoff).all()).results
         .map(({ source_id, ...x }) => ({ ...x, url: notionPageUrl(source_id), status: "todo", source: "notion", read_only: true }));
     }
     const tasks = [...open, ...ext].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
@@ -336,7 +346,7 @@ function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(
 // PLAN-03 v1: deterministic, explainable priority score.
 export function scoreTask(t, day) {
   let score = 0; const why = [];
-  const dueDay = t.due ? t.due.slice(0, 10) : null;
+  const dueDay = dueBangkokDay(t.due);
   if (t.status === "in_progress") { score += 40; why.push("กำลังทำอยู่"); }
   if (dueDay && dueDay < day) { score += 100; why.push("เลยกำหนดแล้ว"); }
   else if (dueDay === day) { score += 80; why.push("ครบกำหนดวันนี้"); }

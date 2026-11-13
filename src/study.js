@@ -1,5 +1,6 @@
 // Study Hub reads the existing Notion cache only. No upstream calls or writes.
 import { notionConfigured, notionStatus } from './notion.js';
+import { DUE_INSTANT_SQL, dueBangkokDay } from './core/due.js';
 
 export const STUDY_TASK_LIMIT = 100;
 const STUDY_AREAS = ['study', 'learning', 'education', 'academic', 'study & learning', 'การเรียน', 'การศึกษา'];
@@ -26,15 +27,17 @@ export async function studyOverview(env, email, now = new Date()) {
     FROM external_tasks WHERE user_email=? AND source='notion' AND status='open'
       AND (LOWER(TRIM(COALESCE(study_type,''))) NOT IN ('','none','-')
         OR LOWER(TRIM(COALESCE(life_area,''))) IN (${STUDY_AREAS.map(() => '?').join(',')}))
-    ORDER BY due IS NULL, due,
+    ORDER BY due IS NULL, ${DUE_INSTANT_SQL},
       CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, id
     LIMIT ?`).bind(email, ...STUDY_AREAS, STUDY_TASK_LIMIT + 1).all()).results;
   const tasks = rows.slice(0, STUDY_TASK_LIMIT).map(row => ({
     id: row.id, title: row.title, due: row.due, priority: row.priority,
     study_type: row.study_type, task_source: row.task_source,
     source: 'notion', read_only: true, url: notionPageUrl(row.source_id),
-    reason: !row.due ? 'ไม่มีกำหนดส่ง' : row.due.slice(0, 10) < date ? 'เลยกำหนดแล้ว'
-      : row.due.slice(0, 10) === date ? 'ครบกำหนดวันนี้' : `ครบกำหนด ${row.due.slice(0, 10)}`,
+    reason: !dueBangkokDay(row.due) ? 'ไม่มีกำหนดส่ง'
+      : dueBangkokDay(row.due) < date ? 'เลยกำหนดแล้ว'
+      : dueBangkokDay(row.due) === date ? 'ครบกำหนดวันนี้'
+      : `ครบกำหนด ${dueBangkokDay(row.due)}`,
   }));
   // Error codes are sanitized; never expose raw upstream messages.
   const error = state?.last_error;

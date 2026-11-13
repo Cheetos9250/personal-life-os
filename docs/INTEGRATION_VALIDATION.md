@@ -45,3 +45,9 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 ## Malformed signed JWT rejection hardening — 2026-11-13
 - Refreshed `src/auth.js` and `test/api.test.js` from latest separate PR #20 (`0630125284d0e22b5ea0b6cbd33ae9c3377c157d`), preserving exclusive `exp` validation and optional `nbf` checks, and rejecting signed arrays, null and scalar JSON claims/headers with `malformed` instead of throwing a 503.
 - This is proposed code only; recheck full integration CI at the exact new head. No Cloudflare settings, credentials or production authentication were changed.
+
+## Bangkok deadline time-zone integrity — 2026-11-13
+- `src/core/due.js` supplies a shared instant-aware SQLite expression and Bangkok local-date conversion. Date-only deadlines are interpreted as **23:59 on that Bangkok date**; timestamps with `Z` or offsets are compared as real instants.
+- Today local and read-only Notion deadline windows now use an **exclusive** start of day +3 boundary, rather than lexicographic ISO strings. The two-upcoming-day planning window is unchanged; no-user deadlines and owner scoping are preserved.
+- Study Hub sorts due dates chronologically using real instants and gives local-day due reasons. Tests in `test/due-timezone.test.js` cover UTC crossing local midnight, date-only deadlines, owner isolation, closed/deleted rows, and the exclusive boundary.
+- Proposed on unmerged draft PR #19 only. Exact-head CI must be inspected before PASS; no live Notion/D1 modifications, migrations, staging or production deployment.
