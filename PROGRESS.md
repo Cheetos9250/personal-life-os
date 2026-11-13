@@ -160,3 +160,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 exact head `a0e8d9a567a821d43a96b343cfea548cacfb0f02`: all four GitHub workflows completed successfully, including Browser E2E.
 - Added read-only exact committed-diff verifier and disposable Git repository tests, checking ancestor relationship, changed paths, rename paths and Git symlink/gitlink modes against the disabled manifest. New head CI requires verification.
 - No merge/deploy, API billing, production changes or enabled agent execution.
+
+## Committed rename and mode regression — 2026-11-13
+- Verified PR #13 exact head `5abd62904cd134ad35dd05411faa5cf877e7fbb9`: three CI workflows passed; Browser E2E still in progress at inspection.
+- Extended `test/agent-commit-policy.test.js` with disposable Git repo cases for renamed files (both source and destination must be allowlisted), denied source path, and executable mode changes. These are unmerged PR changes; check latest exact-head CI before claiming green.
+- No agent execution, merge, deploy, billing or production changes.
