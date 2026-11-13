@@ -474,3 +474,19 @@ test("D1 drill: disappearing pagination metadata blocks all writes",async()=>{
   await assert.rejects(()=>runDisposableDrill(options(api)),/pagination metadata disappeared/);
   assert.deepEqual(calls.map(x=>x.method),["GET","GET"]);
 });
+
+test("D1 drill: oversized inventory page blocks CREATE and all other mutations",async()=>{
+  const calls=[];
+  const oversized=Array.from({length:101},(_,i)=>({
+    name:"inventory-"+i,
+    uuid:"00000000-0000-4000-8000-"+String(i+100).padStart(12,"0")
+  }));
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(method==="GET"&&path==="?per_page=100&page=1")
+      return {success:true,result:oversized,result_info:{total_pages:1}};
+    throw Error("Unexpected remote mutation");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/exceeds requested page size/);
+  assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
+});
