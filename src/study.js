@@ -19,7 +19,7 @@ export async function studyOverview(env, email, now = new Date()) {
 
   const state = await notionStatus(env.DB, email);
   const importedAt = stamp(state?.last_import_at) || stamp(state?.last_ok_at);
-  const stale = !importedAt || now.getTime() - Date.parse(importedAt) > 30 * 60000;
+  const stale = !importedAt || Date.parse(importedAt) > now.getTime() + 5 * 60000 || now.getTime() - Date.parse(importedAt) > 30 * 60000;
   // Metadata is explicit. Do not guess a study subject from task titles, and
   // filter in SQL before limiting so unrelated tasks cannot hide learning tasks.
   const rows = (await env.DB.prepare(`SELECT id,source_id,title,due,priority,study_type,task_source
