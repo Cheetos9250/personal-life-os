@@ -10,6 +10,7 @@
 - `src/auth.js` / `src/session.js`: Access JWT verification and revocable passphrase sessions; public-device mode defaults to short-lived session cookies.
 - Proposed `src/study.js` (PR #16): owner-scoped GET /api/study over existing external_tasks/sync_state. Explicit study metadata is filtered in SQL before bounding the list. No sync triggers, model calls, persistence or source mutations. Canonical Notion URLs use validated page IDs.
 - `src/notion.js`: read-only Notion import with partial-sync protection. `src/reprocess.js`: retries unhandled fallback captures using original capture time.
+- Proposed #19 Today hardening: the API derives imported navigation links only from validated Notion page IDs, the client allowlists canonical Notion HTTPS URLs, and the date filter plus completed-task lookup use real Bangkok calendar-day bounds. Untrusted cached `external_tasks.url` is never used for Today navigation.
 
 ## Capture flow
 Raw capture → extraction → deterministic normalization/validation → duplicate and permission checks → save/read-back or Inbox → explicit user correction/confirmation. Validation runs again at confirmation. PR #15 extends validation to real calendar dates and decimal THB, skips event enrichment for invalid proposals, and exposes correction fields.

@@ -15,6 +15,9 @@ Run the actual production smoke-test shell with a fake curl and synthetic URL. A
 ## 2026-11-13 — Resolve missing CI data through a second read path
 A commit-specific connector query returned no main runs. The branch-wide Actions API returned successful push run 43356418233 and its skipped deployment job. Missing query results are inconclusive; preserve the actual run evidence rather than inferring failure or success.
 
+## 2026-11-13 — Fail closed on imported links and Today date boundaries
+Importing a third-party URL is not authorization to render it as a clickable navigation target. Today uses canonical Notion page IDs on the API and checks the exact HTTPS Notion host/path on the client; invalid IDs produce a non-clickable label. Reject impossible Today dates with HTTP 400. Count completed tasks in the half-open Bangkok local-day interval `[start, next start)` rather than including all future completions. These are unmerged changes on PR #19, tested with synthetic records.
+
 ## Product boundary
 Life OS coordinates study tasks and learning progress. Existing Study OS/VocaBloom own their learning engines. Routine/study captures currently remain notes; structured logging and a Study hub are future work, not completed features.
 

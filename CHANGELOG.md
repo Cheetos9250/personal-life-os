@@ -8,6 +8,8 @@
 
 These changes are unmerged. No deployment or production migration is implied.
 
+- PR #19 (unreleased): reject malformed Today dates; derive safe Notion links from validated page IDs, guard client links against untrusted schemes/hosts, and bound done-today tasks to the requested Bangkok day. Exact head `a8e9ede` passed 246/246 Node tests and 4/4 CI workflows; PR remains unmerged.
+
 ## Previously merged into source
 - PR #1/#4: protected Notion import and integrated privacy/auth foundation.
 - PR #5: separate manual THB account balance snapshots.

@@ -29,4 +29,5 @@ Never merge, deploy production, change production data/schema, restore databases
 ## Current development status — 2026-11-13
 - Open, unmerged proposals: #13 documentation, #14 deploy safety, #15 capture money/date integrity, #16 read-only Study Hub, #17 manual routine plan/completion MVP; combined validation candidate #19 incorporates #14–#17 without merging them.
 - #18 was closed without merge because #17 already covers routines. None of #13–#17 is a released feature on main.
+- PR #19 additionally proposes Today Notion-link allowlisting, real-date rejection and Bangkok-day completed-task filtering. Its exact-head CI passed 4/4 workflows and 246/246 Node tests at `a8e9ede`; none of these changes is on main or deployed.
 - Current release blocker: explicit merge/deploy authorization, plus independently verified production D1 backup and recovery readiness.
