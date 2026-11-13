@@ -2,7 +2,17 @@
 const SHA=/^[a-f0-9]{40}$/;
 const TASK_ID=/^[a-z][a-z0-9-]{2,63}$/;
 const SAFE_PATH=/^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))(?!.*\\)[a-zA-Z0-9._/-]+$/;
-const BLOCKED=[/^\.github\//,/^migrations\//,/^wrangler\./,/^\.env/,/^\.dev\.vars/,/^src\/auth/,/^src\/worker\.js$/,/^public\/app\.js$/];
+// Safety-default scope for the disabled-only prototype. A future agent must
+// also sandbox executable tests and verify the final diff before any writes.
+const BLOCKED=[
+ /^\.git/, /^migrations(?:\/|$)/, /^wrangler(?:\.|$)/,
+ /^\.env(?:\.|$)/, /^\.dev\.vars(?:\.|$)/,
+ /^(?:\.npmrc|\.nvmrc|\.node-version)$/,
+ /^(?:package(?:-lock)?|npm-shrinkwrap)\.json$/,
+ /^scripts\//,
+ /^src\/(?:auth|session|store|worker|accounts|notion|extract|reprocess)\.js$/,
+ /^public\/(?:app|balances|offline-queue|sw)\.js$/,
+];
 export function validateManifest(input){
  const errors=[];
  if(!input||typeof input!=="object"||Array.isArray(input))return {ok:false,errors:["Manifest must be an object"]};

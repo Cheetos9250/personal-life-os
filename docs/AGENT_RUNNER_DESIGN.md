@@ -56,3 +56,6 @@ The only implemented automation is the read-only snapshot workflow in PR #13. No
 ## Exact local branch ref guard
 - `verifyLocalRef(cwd,manifest,expectedSha,refName)` validates a local `refs/heads/...` reference, requires it to resolve to the exact reviewed SHA and then invokes the committed-diff policy. Tests cover a moved branch and malformed ref.
 - This is **not** remote GitHub ref verification and does not push anything. A future runner must verify the remote ref after pushing and refuse changes to the reviewed commit.
+
+## Additional protected-file defaults — 2026-11-13
+The disabled dry-run manifest now rejects Git internals/control files, package manifests and package manager settings, executable scripts, D1 migrations and deployment config, auth/session/storage/Notion/finance handlers, and sensitive PWA shell modules. Ordinary documentation, test fixtures and core utility paths remain eligible for offline scope validation. This is **not a security sandbox**: tests themselves can execute arbitrary code, so a future write-capable runner must use isolated execution, a final committed-diff gate, a separate provider budget and human approval. No such runner is enabled.

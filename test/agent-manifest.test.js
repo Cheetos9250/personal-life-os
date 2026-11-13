@@ -17,3 +17,10 @@ test("agent manifest rejects malformed and duplicate scopes",()=>{
  assert.equal(validateManifest(null).ok,false);
  assert.equal(validateManifest({...valid,allowed_paths:["docs/a.md","docs/a.md"]}).ok,false);
 });
+
+test("agent manifest blocks Git control files, dependency scripts and session/financial internals",()=>{
+ for(const path of [".git/config",".github"," .git/config".trim(),".gitmodules",".gitattributes","package.json","package-lock.json","npm-shrinkwrap.json",".npmrc","scripts/agent-dry-run.mjs","src/session.js","src/store.js","src/accounts.js","src/notion.js","public/sw.js","public/balances.js"]){
+  assert.equal(validateManifest({...valid,allowed_paths:[path]}).ok,false,path);
+ }
+ assert.equal(validateManifest({...valid,allowed_paths:["src/core/normalize.js"]}).ok,true);
+});

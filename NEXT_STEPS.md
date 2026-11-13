@@ -1,5 +1,9 @@
 # Next steps
 
+## Protected-manifest CI follow-up — 2026-11-13
+- Check the exact newest PR #13 CI, including `test/agent-manifest.test.js` protection regressions, and self-heal any failures on that branch. Do not describe old CI as testing this commit.
+- Before enabling future autonomous code writes, isolate test execution, require immutable head SHA checks and a human-approved sandbox/provider/budget/permissions policy. The current manifest is disabled-only and not authorization to execute.
+
 ## Active handoff — 2026-11-13 (most recent)
 1. Verify exact-head CI for the latest documentation PR #13 commit after this update. Its previous head was `0e1ec74bf7adc274b4a631a82faf68d97b91f85c`; previously green runs cannot be applied to the new commit.
 2. Combined [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `2186ca742b3755e15e19b8745b482c7d01e254e3` passed all four workflows and **249/249** Node tests, including Chromium/WebKit and the synthetic SQLite event-benchmark regression. Independently review event sorting, authorized user scoping, JWT/CSRF, Routine state transitions, Study read-only boundaries and migration 0010 before any release.

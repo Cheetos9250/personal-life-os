@@ -1,5 +1,9 @@
 # Progress
 
+## Disabled agent manifest protected-path hardening — 2026-11-13
+- Expanded the offline, disabled-only `scripts/agent-manifest.mjs` protected-path rules to reject Git internals, dependency configuration, executable scripts and additional authentication, finance and browser-shell modules. Added explicit accept/reject regression cases and clarified that test execution needs a sandbox.
+- These proposed edits are on draft PR #13 only. Verify its new exact-head CI before claiming tests pass. The dry-run does not write code, run AI, deploy or alter Production.
+
 ## Current verified autonomous development checkpoint — 2026-11-13
 - `main` is still `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; all proposed work below remains **draft and unmerged**.
 - [PR #20](https://github.com/Cheetos9250/personal-life-os/pull/20) exact head `0630125284d0e22b5ea0b6cbd33ae9c3377c157d` hardens Access JWT exclusive expiration, malformed/future optional `nbf` and signed JSON header/claims type validation (malformed token returns 403 rather than 503). [Test/Deploy 43380226567](https://github.com/Cheetos9250/personal-life-os/actions/runs/43380226567) passed **195/195 Node tests**, deploy **skipped**; [preflight 43380227414](https://github.com/Cheetos9250/personal-life-os/actions/runs/43380227414), [synthetic profile 43380226424](https://github.com/Cheetos9250/personal-life-os/actions/runs/43380226424), and [Chromium/WebKit 43380226416](https://github.com/Cheetos9250/personal-life-os/actions/runs/43380226416) all succeeded.
