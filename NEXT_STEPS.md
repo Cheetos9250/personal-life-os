@@ -1,5 +1,12 @@
 # Next steps
 
+## Latest exact-head follow-up — 2026-11-13
+1. Check combined PR #19 exact head `4bae1e187f1e9176bb5a2aafc9aa642a2594b104` across all four workflows, especially the corrected synthetic event-overlap test and WebKit E2E. Inspect failure logs and repair on PR #19 if needed.
+2. Check this PR #13's own new documentation head CI separately after the docs commit. The prior `26c272f84b35` docs head passed four workflows but that does not verify the next head.
+3. Review Today event overlap performance (instant-aware SQLite predicates do not use the original lexical index) with synthetic representative row counts before release. Keep owner scoping, half-open midnight boundaries and mixed-offset correctness.
+4. Do not merge/deploy without separate explicit authorization and protected D1 backup/recovery readiness. Preserve Study OS/VocaBloom separation.
+
+
 ## Current verified work queue — 2026-11-13
 1. **PR #19:** exact head `a8e9edefe6d59e8fb90b760ac1cbcef060e730f4` passed 4/4 GitHub workflows and 246/246 Node tests. Review its two Today-integrity fixes alongside #14–#17; compare migration `0010`, owner scope, CSRF, client privacy and offline behavior before any proposed release. Keep unmerged until separately approved.
 2. **PR #13:** re-fetch this documentation branch's head after this update and verify its own 4-workflow CI; prior success cannot be transferred to the new head. Read-only handoff scheduling remains inactive on the default branch and a write-capable agent is explicitly disabled.

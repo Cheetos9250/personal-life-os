@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-11-13 — Compare event instants, not mixed-offset ISO strings
+Today event overlap must compare actual instants when stored event timestamps may contain `Z` or `+07:00`; lexical SQL comparisons can exclude overlapping events or include midnight-only events. Use a half-open Bangkok local-day interval and parsed instants for the next-event calculation. This fix is proposed only on unmerged PR #19. A failing synthetic fixture was corrected in a follow-up commit; do not infer latest-head CI results from prior green runs.
+
+
 ## 2026-11-13 — Continue existing branches; preserve release authority
 Keep #13 for canonical status documentation and #14 for deployment smoke checks. Implement capture integrity independently in #15 from verified main. Do not merge or deploy any branch under the current authorization. This avoids coupling a user-facing correctness fix to deployment tooling.
 

@@ -1,5 +1,12 @@
 # Progress
 
+## Latest autonomous continuation — 2026-11-13
+- Re-fetched current PR heads and exact-head CI before modifying code. PR #13 was already advanced to `26c272f84b35` by another update; all four workflows on that head were successful. PRs #14–#17 and #19 remained unmerged.
+- On combined draft PR #19, committed `12d61c36ead5253ecd1656830d6c7d1217f61301` to correct Today event overlap using instant-aware SQLite comparisons, half-open Bangkok-day boundaries and parsed event-end instants for `next_event`. Added synthetic event fixtures for mixed `Z`/`+07:00` offsets, midnight boundaries, ordering and owner isolation.
+- First CI Test and Deploy [run 43377447821](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377447821) failed **only** on the new test fixture's SQL double-quoted `"user"` value, which SQLite interpreted as a column. Root cause was confirmed from job logs; existing 246 tests passed.
+- Corrected the fixture to use a single-quoted SQL literal in follow-up commit `4bae1e187f1e9176bb5a2aafc9aa642a2594b104` on the same PR. Its exact-head [Test and Deploy](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377541725), [Browser E2E](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377541761), [Staging preflight](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377541827), and [Synthetic CPU](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377541733) must be checked before declaring full PASS. No merge, deploy, live database write, secrets or paid action.
+
+
 ## Latest independently verified integration and safety checkpoint — 2026-11-13
 - Default `main` remains `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; [main push CI](https://github.com/Cheetos9250/personal-life-os/actions/runs/43356418233) passed and its production deployment job was **skipped**. No release is inferred.
 - Unmerged [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at exact head `a8e9edefe6d59e8fb90b760ac1cbcef060e730f4` combines #14 smoke-test safety, #15 capture integrity, #16 read-only Study Hub, and #17 manual Routines. Two further reviewed commits on #19: [`eff717f`](https://github.com/Cheetos9250/personal-life-os/commit/eff717f152860d6211e694f75c92fd6382288fff) validates Today dates and canonicalizes imported Notion links with client-side scheme/host defense; [`a8e9ede`](https://github.com/Cheetos9250/personal-life-os/commit/a8e9edefe6d59e8fb90b760ac1cbcef060e730f4) confines completed tasks to the selected Bangkok day and preserves owner isolation.

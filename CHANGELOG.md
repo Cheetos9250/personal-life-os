@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased Today event-boundary correction — 2026-11-13
+- Draft PR #19: instant-aware event overlap across timezone offsets, half-open Bangkok calendar day, parsed `next_event` cutoff and synthetic boundary/owner-isolation tests. Initial fixture SQL quoting failed CI; corrected in `4bae1e187f1e9176bb5a2aafc9aa642a2594b104`. Exact-head CI must be checked; not deployed.
+
+
 ## Unreleased — proposed on 2026-11-13
 - PR #16: replace Study placeholder with existing learning-tool links and a scoped read-only Notion task hub; show freshness/empty/error/truncation states, reject unsafe imported URLs, preserve logout privacy and verify responsive Chromium/WebKit behavior. No migrations or external learning-system changes.
 - PR #15: accept valid decimal THB captures without floating point false rejection; reject impossible calendar dates/times; preserve malformed proposals for correction; validate manual task deadlines and corrected inbox data; use date-only transaction correction inputs. Six server/core regression tests and Chromium/WebKit correction scenarios added.
