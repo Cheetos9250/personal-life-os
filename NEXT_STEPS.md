@@ -54,3 +54,8 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## New PR #19 validation checkpoint
 - Check CI on latest PR #19 head after Study future-timestamp fix and integration validation doc; confirm both Chromium and WebKit before calling it passed.
 - Inspect `docs/INTEGRATION_VALIDATION.md` on PR #19. Complete iPad Safari UAT and disposable D1 migration checks before seeking explicit merge/deploy approval.
+
+## Autonomous handoff next actions
+- Check exact-head PR #13 CI for the new read-only workflow/script/tests. Verify the workflow's GitHub token can read Actions runs and artifact output before activation.
+- Manual GitHub Actions workflow and six-hour schedule will become usable only after an explicitly approved merge into default branch. Do not merge on CI success alone.
+- For actual unattended coding, select a provider, budget and approval policy first; implement a sandboxed PR-only agent separately. Never assume ChatGPT Work quota is exposed to GitHub Actions.
