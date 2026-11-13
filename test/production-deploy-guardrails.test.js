@@ -46,3 +46,12 @@ test("production Access configuration is required before D1 migrations", () => {
   assert.match(workflow, /\[ -z "\$ACCESS_TEAM_DOMAIN" \] \|\| \[ -z "\$ACCESS_AUD" \] \|\| \[ -z "\$ALLOWED_EMAIL" \]/);
   assert.match(workflow, /Cloudflare Access domain, audience and allowed email must be configured before production changes/);
 });
+
+test("D1 lookup and smoke test fail closed on command errors", () => {
+  const d1 = workflow.slice(workflow.indexOf("Verify existing production D1 database (never create)"), workflow.indexOf("Verify D1 Time Travel restore bookmark"));
+  const smoke = workflow.slice(workflow.indexOf("      - name: Smoke test"));
+  assert.match(d1, /set -euo pipefail/);
+  assert.match(d1, /expected exactly one production D1 database/);
+  assert.match(smoke, /set -euo pipefail/);
+  assert.match(smoke, /curl --silent --show-error --max-time 15/);
+});
