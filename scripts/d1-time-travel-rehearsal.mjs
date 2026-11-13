@@ -87,6 +87,11 @@ async function listAll(api) {
     const response=await api("GET","?per_page=100&page="+page);
     if(!Array.isArray(response.result))throw Error("D1 inventory response is not an array");
     if(response.result.length>100)throw Error("D1 inventory page exceeds requested page size");
+    if(response.result_info!==undefined&&(
+      !response.result_info||typeof response.result_info!=="object"||
+      (response.result_info.page!==undefined&&response.result_info.page!==page)||
+      (response.result_info.per_page!==undefined&&response.result_info.per_page!==100)
+    ))throw Error("D1 inventory pagination page identity is untrusted");
     found.push(...response.result);
     const pages=response.result_info?.total_pages;
     if(pages!==undefined&&(!Number.isInteger(pages)||pages<page||pages>5))throw Error("D1 inventory pagination is untrusted");
