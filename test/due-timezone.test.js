@@ -38,6 +38,12 @@ test('Bangkok due day supports date-only end-of-day and UTC instant offsets',()=
  assert.equal(dueBangkokDay('2026-11-13T17:00:00Z'),'2026-11-14');
  assert.equal(dueBangkokDay('2026-11-14T00:00:00+07:00'),'2026-11-14');
  assert.equal(dueBangkokDay('2026-02-31'),null);
+ assert.equal(dueBangkokDay('2026-02-31T09:00:00Z'),null,'Date.parse would normalize impossible day');
+ assert.equal(dueBangkokDay('2026-11-13T09:00:00'),null,'No implicit server timezone');
+ assert.equal(dueBangkokDay('2026-11-13T25:00:00Z'),null);
+ assert.equal(dueBangkokDay('Nov 13 2026'),null,'No locale-dependent parsing');
+ assert.equal(dueBangkokDay('2026-11-13T19:00:00.125Z'),'2026-11-14');
+ assert.equal(dueBangkokDay('2028-02-29T23:00:00Z'),'2028-03-01');
  assert.equal(dueBangkokDay('invalid'),null);
  assert.equal(dueBangkokDay(null),null);
  assert.match(scoreTask({id:'x',due:'2026-11-12T19:00:00Z',status:'todo'},DAY).reason,/ครบกำหนดวันนี้/);

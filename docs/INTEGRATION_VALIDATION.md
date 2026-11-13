@@ -78,3 +78,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - The read-only `chatContext` event selection now tests event **end** against the selected Bangkok-day start, including events that started before midnight and continue into the day, rather than filtering solely on start.
 - This matches the half-open interval semantics of `GET /api/today`: events ending exactly at local midnight are excluded, and events ending later are included. Sorting by real start instant, owner scoping, soft-deletion and the 20-event bound are unchanged.
 - A synthetic integration test compares the exact overnight events in AI context and Today response, checking unrelated users, deleted events and the midnight boundary. No model calls, Notion writes or live D1 activity. Verify the new exact-head CI independently.
+
+## Defensive Gregorian due-date normalization — 2026-11-13
+- `dueBangkokDay` now requires a valid Gregorian day plus an explicit `Z` or numeric UTC offset for timestamp deadlines. JavaScript's permissive `Date.parse` must not silently turn impossible 31 February into another month or infer timezone from a local-looking timestamp.
+- Existing date-only and canonical offset-bearing timestamp deadlines continue to work, including leap-day dates and millisecond fractions. Malformed cached values return no due day, rather than a misleading displayed due reason.
+- Added deterministic regression cases in `test/due-timezone.test.js`; all tests are synthetic and this remains an unmerged PR #19 proposal. Check exact-head CI, no deployment or live-data migration.
