@@ -70,7 +70,7 @@ test("Today event overlap compares instants across offsets and excludes midnight
   const DB = makeD1();
   try {
     const addEvent = (id, owner, start, end) => {
-      DB.raw.prepare('INSERT INTO events (id,user_email,title,start,"end",created_by,created_at,updated_at) VALUES (?,?,?,?,?,"user",?,?)')
+      DB.raw.prepare(`INSERT INTO events (id,user_email,title,start,"end",created_by,created_at,updated_at) VALUES (?,?,?,?,?,'user',?,?)`)
         .run(id, owner, id, start, end, "2026-11-13T00:00:00Z", "2026-11-13T00:00:00Z");
     };
     addEvent("ends_at_start", ME, "2026-11-12T15:00:00Z", "2026-11-12T17:00:00Z");
