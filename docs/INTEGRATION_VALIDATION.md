@@ -103,3 +103,9 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Revalidation alone allowed AI-proposed task captures with invalid stated deadlines to be confirmed as undated, because `due` is optional on normal manually created tasks. `src/worker.js` now checks the pending item's stored `missing_json` field list against **explicit user corrections** before accepting an Inbox confirmation.
 - A valid due-date correction saves the task, while a user may explicitly choose `{due:null}` to remove the deadline; omitting the field entirely is rejected. This avoids silently changing the user's expressed deadline.
 - Synthetic API tests verify missing and corrected due, row and Inbox statuses, and explicit deadline clearing. Exact-head CI verification required. No live data, credentials, Notion write or deployment.
+
+## Inbox confirm is a single atomic D1 batch — 2026-11-13
+- Previous Inbox confirmation performed a read, unguarded record insert, status update, and two audit writes separately. Concurrent confirmations could create duplicate records, and a failed audit could leave partially recorded approvals.
+- `d1Store.confirmPending` now performs an owner-scoped compare-and-swap on the pending item, a **winner-only conditional INSERT** of the approved record and both matching audit entries in one D1 `batch` transaction. Each record and audit step is tied to that request's unique claimed `record_id`, preventing late losing confirmations from adding data. Results require an exact single-row claim and successful read-back.
+- Discard now uses a pending-status and owner-scoped compare-and-swap, so a stale discard cannot overwrite a confirmed record.
+- Synthetic regression tests exercise duplicate confirmations, confirm-vs-discard, owner scope, unsupported/blocked states, and forced D1 audit failure; GitHub CI is the verification source. This proposal remains unmerged and is **not** an authorization to migrate, merge or deploy.

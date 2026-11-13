@@ -239,8 +239,13 @@ export async function handleApi(request, env, url, deps = {}) {
     const row = await db.prepare("SELECT * FROM capture_items WHERE id=? AND user_email=?").bind(p[2], auth.email).first();
     if (!row) return err(404, "not_found", "ไม่พบรายการ");
     if (["confirmed", "discarded"].includes(row.status)) return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
+    if (!["needs_info","needs_confirmation","needs_approval","unauthorized"].includes(row.status))
+      return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
     if (body.action === "discard") {
-      await db.prepare("UPDATE capture_items SET status='discarded', updated_at=? WHERE id=?").bind(nowIso(), row.id).run();
+      const discarded=await db.prepare(`UPDATE capture_items SET status='discarded', updated_at=?
+        WHERE id=? AND user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval','unauthorized')`)
+        .bind(nowIso(),row.id,auth.email).run();
+      if (discarded.meta.changes !== 1) return err(409,"already_done","รายการนี้จัดการไปแล้ว");
       await store.logActivity("user", "discard_pending", row.type, row.id, row.capture_id, null);
       return J({ id: row.id, status: "discarded" });
     }
@@ -265,10 +270,8 @@ export async function handleApi(request, env, url, deps = {}) {
     const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];
     if (row.type === "event" && !data.end) problems.push("end");
     if (problems.length) return err(422, "invalid_data", `ข้อมูลยังไม่ครบ: ${problems.join(", ")}`);
-    const id = await store.insert(row.type, { ...it.data, source_capture_id: row.capture_id, created_by: "ai_confirmed", inferred_fields: proposed.inferred_fields || [] });
-    if (!(await store.get(id))) return err(500, "save_failed", "บันทึกไม่สำเร็จ");
-    await db.prepare("UPDATE capture_items SET status='confirmed', record_type=?, record_id=?, updated_at=? WHERE id=?").bind(row.type, id, nowIso(), row.id).run();
-    await store.logActivity("user", "confirm_pending", row.type, id, row.capture_id, { pending_id: row.id });
+    const id = await store.confirmPending(row, it.data, proposed.inferred_fields || []);
+    if (!id) return err(409,"already_done","รายการนี้จัดการไปแล้ว");
     return J({ id: row.id, status: "confirmed", record_id: id });
   }
 
