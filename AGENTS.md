@@ -42,3 +42,7 @@ These are repository-wide working instructions for AI coding assistants (ChatGPT
 - Record completed work, exact commit SHA, test commands/results, CI URL/state, outstanding risks, remaining tasks and recommended next action.
 - Clearly label any result as proposed/unmerged, CI-verified, deployed, or production-verified.
 - GitHub is the source of truth, but all AI tools and accounts must be granted access independently. `AGENTS.md` does not grant permissions or transfer chat memory.
+
+## Current branch reconciliation (2026-11-13)
+- Review open PRs #13–#17 before new work. #17 already implements the routines MVP; #18 was closed unmerged as redundant. Never recreate the routine validator or migration without inspecting #17 first.
+- Exact CI head SHAs are mutable; re-fetch before reporting green. Keep release authorization separate from passing CI.
