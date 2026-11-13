@@ -32,3 +32,16 @@ export function verifyCommittedDiff(cwd,manifest,headSha){
  const scope=validateFinalDiff(manifest,changed);
  return {...scope,headSha,baseSha:base,changedPaths:changed};
 }
+
+/**
+ * Read-only ref check: require the local ref to resolve to the exact reviewed SHA.
+ * This is not a remote GitHub verification or permission to push.
+ */
+export function verifyLocalRef(cwd,manifest,expectedSha,refName){
+ if(typeof refName!=="string"||!/^refs\/heads\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(refName)||refName.includes("..")||refName.includes("//")||refName.endsWith(".lock"))throw Error("Invalid local branch ref");
+ if(!SHA.test(expectedSha||""))throw Error("Invalid expected SHA");
+ const root=git(cwd,["rev-parse","--show-toplevel"]);
+ const resolved=git(root,["rev-parse","--verify",refName+"^{commit}"]);
+ if(resolved!==expectedSha)throw Error("Local ref SHA differs from reviewed SHA");
+ return verifyCommittedDiff(root,manifest,expectedSha);
+}
