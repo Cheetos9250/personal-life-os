@@ -55,3 +55,9 @@ test("D1 lookup and smoke test fail closed on command errors", () => {
   assert.match(smoke, /set -euo pipefail/);
   assert.match(smoke, /curl --silent --show-error --max-time 15/);
 });
+
+test("Worker deployment pipeline fails if wrangler fails through tee", () => {
+  const deploy = workflow.slice(workflow.indexOf("      - name: Deploy Worker"), workflow.indexOf("      - name: Set secrets"));
+  assert.match(deploy, /set -euo pipefail/);
+  assert.match(deploy, /npx wrangler deploy \$ARGS \| tee deploy\.log/);
+});
