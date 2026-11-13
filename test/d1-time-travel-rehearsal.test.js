@@ -490,3 +490,17 @@ test("D1 drill: oversized inventory page blocks CREATE and all other mutations",
   await assert.rejects(()=>runDisposableDrill(options(api)),/exceeds requested page size/);
   assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
 });
+
+test("D1 drill: mismatched pagination page identity prevents all writes",async()=>{
+  for(const info of [{page:2,per_page:100,total_pages:1},{page:1,per_page:50,total_pages:1}]){
+    const calls=[];
+    const api=async(method,path)=>{
+      calls.push({method,path});
+      if(method==="GET"&&path==="?per_page=100&page=1")
+        return {success:true,result:names,result_info:info};
+      throw Error("Unexpected mutation");
+    };
+    await assert.rejects(()=>runDisposableDrill(options(api)),/pagination page identity is untrusted/);
+    assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
+  }
+});
