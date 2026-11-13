@@ -128,3 +128,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 ## Concurrent financial and opposing Inbox actions — 2026-11-13
 - Expanded synthetic Inbox atomicity regressions: six simultaneous confirmations of the same THB financial proposal must produce **exactly one** 12,950-satang transaction and two matching audit records; no duplicate charge is recorded in the local database.
 - A simultaneous confirm/discard race must produce exactly one terminal outcome, consistent item status, and the appropriate number of records and audit entries. No external financial service or actual user account is involved.
+
+## Atomic creation audit for auto-captured and manual records — 2026-11-13
+- `d1Store.insert` previously inserted a record and wrote its creation audit in separate D1 transactions. Under an audit outage, an auto-captured expense could be persisted while the API reported a failed save, causing silent money divergence or duplicate retries.
+- All four supported `store.insert` types (transaction, task, event, idea) now commit their record insert and mandatory `create` activity log together through one atomic D1 `batch`. Source capture/pending semantics remain otherwise unchanged.
+- New `test/store-insert-atomic.test.js` checks manual task rollback on a simulated audit failure, expense failure leaving its raw capture intact but **no hidden transaction**, and normal successful owner-scoped creation. CI-only synthetic fixtures; no real bank, production D1, provider or deployment touched.

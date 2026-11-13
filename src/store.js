@@ -7,9 +7,10 @@ export const tableFor = (id) => TABLE[String(id).split("_")[0]];
 const toSatang = (a) => Math.round(Number(a) * 100);
 
 export function d1Store(db, email) {
-  const log = (actor, action, entity_type, entity_id, capture_id, detail) =>
+  const auditStatement = (actor, action, entity_type, entity_id, capture_id, detail) =>
     db.prepare("INSERT INTO activity_log (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json) VALUES (?,?,?,?,?,?,?,?,?)")
-      .bind(uid("log"), email, nowIso(), actor, action, entity_type ?? null, entity_id ?? null, capture_id ?? null, detail ? JSON.stringify(detail) : null).run();
+      .bind(uid("log"), email, nowIso(), actor, action, entity_type ?? null, entity_id ?? null, capture_id ?? null, detail ? JSON.stringify(detail) : null);
+  const log = (...args) => auditStatement(...args).run();
 
   const confirmable = "('needs_info','needs_confirmation')";
   // Every statement in D1.batch runs in one transaction. The unique
@@ -101,19 +102,26 @@ export function d1Store(db, email) {
     async insert(type, d) {
       const p = PREFIX[type]; if (!p) throw new Error(`unsupported type ${type}`);
       const id = uid(p); const t = nowIso(); const inf = JSON.stringify(d.inferred_fields || []);
+      let insert;
       if (type === "transaction")
-        await db.prepare("INSERT INTO transactions (id,user_email,direction,amount_satang,currency,category,description,occurred_at,reference,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(id, email, d.direction, toSatang(d.amount), "THB", d.category || "Other", d.description || null, d.occurred_at, d.reference || null, d.source_capture_id || null, d.created_by, inf, t, t).run();
+        insert = db.prepare("INSERT INTO transactions (id,user_email,direction,amount_satang,currency,category,description,occurred_at,reference,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(id, email, d.direction, toSatang(d.amount), "THB", d.category || "Other", d.description || null, d.occurred_at, d.reference || null, d.source_capture_id || null, d.created_by, inf, t, t);
       else if (type === "task")
-        await db.prepare("INSERT INTO tasks (id,user_email,title,notes,due,priority,estimated_minutes,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(id, email, d.title, d.notes || null, d.due || null, d.priority || "medium", d.estimated_minutes ?? null, d.source_capture_id || null, d.created_by, inf, t, t).run();
+        insert = db.prepare("INSERT INTO tasks (id,user_email,title,notes,due,priority,estimated_minutes,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(id, email, d.title, d.notes || null, d.due || null, d.priority || "medium", d.estimated_minutes ?? null, d.source_capture_id || null, d.created_by, inf, t, t);
       else if (type === "event")
-        await db.prepare('INSERT INTO events (id,user_email,title,start,"end",schedule_type,location,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-          .bind(id, email, d.title, d.start, d.end, d.schedule_type || "fixed", d.location || null, d.source_capture_id || null, d.created_by, inf, t, t).run();
+        insert = db.prepare('INSERT INTO events (id,user_email,title,start,"end",schedule_type,location,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .bind(id, email, d.title, d.start, d.end, d.schedule_type || "fixed", d.location || null, d.source_capture_id || null, d.created_by, inf, t, t);
       else if (type === "idea")
-        await db.prepare("INSERT INTO ideas (id,user_email,text,tags,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
-          .bind(id, email, d.text, JSON.stringify(d.tags || []), d.source_capture_id || null, d.created_by, inf, t, t).run();
-      await log(d.created_by === "user" ? "user" : "ai", "create", type, id, d.source_capture_id, null);
+        insert = db.prepare("INSERT INTO ideas (id,user_email,text,tags,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(id, email, d.text, JSON.stringify(d.tags || []), d.source_capture_id || null, d.created_by, inf, t, t);
+      // The record and its required creation audit must succeed or roll back
+      // together. A failed audit must never leave an unreported finance/task row.
+      const results = await db.batch([
+        insert,
+        auditStatement(d.created_by === "user" ? "user" : "ai", "create", type, id, d.source_capture_id, null),
+      ]);
+      if (results.some(result => result?.meta?.changes !== 1)) throw new Error("insert_audit_invariant");
       return id;
     },
     async get(id) {
