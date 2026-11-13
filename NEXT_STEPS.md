@@ -133,3 +133,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 
 ## Current CI gate
 - Recheck exact PR #13 head after nested symlink test. If Test and Deploy fails, inspect the job logs and fix the regression on the same branch. Do not infer Browser E2E passed from the unit-test workflow.
+
+## Local-ref guard next steps
+- Recheck exact-head PR #13 CI and repair any failing test logs. Verify remote GitHub ref SHA independently in any future write-capable runner; this local-only guard is not a remote attestation.
+- Keep provider, budget, sandbox and GitHub write credentials disabled until separately authorized.
