@@ -166,3 +166,18 @@ main { padding: 16px 16px 120px; max-width: 980px; margin: 0 auto; }
 #balanceAccountList li b,#balanceHistory li b { font-variant-numeric: tabular-nums; }
 #balanceMessage { min-height: 16px; }
 @media (max-width: 650px) { .balance-section .stat-row { display: grid; grid-template-columns: 1fr 1fr; } }
+
+/* Study uses existing learning tools and explicit Notion task ownership. */
+.study-links { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.study-link-card { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; gap: 10px; }
+.study-link-card h3 { margin: 0; font-size: 20px; }
+.study-link-card p { margin: 0 0 6px; color: var(--muted); font-size: 14px; line-height: 1.6; flex: 1; }
+.study-link-card .pill { margin-left: 0; }
+.study-task-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.study-task-heading h2 { margin: 8px 0; }
+.study-task-heading button { flex-shrink: 0; }
+.study-tasks .body { min-width: 0; overflow-wrap: anywhere; }
+.study-tasks li { flex-wrap: wrap; }
+.study-links .btn { min-height: 44px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 600px) { .study-links { grid-template-columns: 1fr; } }
