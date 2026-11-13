@@ -74,3 +74,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - PR #19 combined branch head `786e94e84be9c65ccde95629dbfb5bd0e0082372` adds three integration contract tests for Worker routes, Study/Routine UI and session clearing, and offline shell. New-head CI was still in progress at inspection; do not report it as passed.
 - Earlier PR #19 head `1ad2919` had Test and Deploy, Staging Preflight and Synthetic CPU green; Chromium browser job succeeded, WebKit still in progress. These are earlier-head results only.
 - PR #13 head `792d169` had three green workflows, Browser E2E still in progress. No merge or deployment.
+
+## Combined PR #19 CI and Study freshness hardening — 2026-11-13
+- PR #19 head `786e94e84be9c65ccde95629dbfb5bd0e0082372` achieved **4/4 successful GitHub workflows** (including Browser E2E). PR #13 head `42dbe8a414ebc506d6bd2182ff98e58dad09624f` also achieved 4/4; these are exact earlier-head results.
+- Continued PR #19 development: added future-dated Notion sync timestamp staleness guard and regression test, plus `docs/INTEGRATION_VALIDATION.md`. Recheck CI at its newer head before declaring it green.
+- All PRs remain unmerged. No production D1 changes, secrets edits or deploy.
