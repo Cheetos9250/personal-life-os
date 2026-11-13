@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Read-only handoff snapshot. No AI API, writes, merge, deploy, or production access.
 import { writeFileSync } from "node:fs";
+import { chooseNextTask } from "./handoff-queue.mjs";
 const repo=process.env.GITHUB_REPOSITORY;
 const token=process.env.GITHUB_TOKEN;
 if(!/^[\w.-]+\/[\w.-]+$/.test(repo||"")||!token)throw Error("Missing GitHub repository/token");
@@ -32,6 +33,7 @@ for(const pr of prs.filter(p=>p.base?.ref==="main")){
   const passing=expectedWorkflows.every(name=>checks.some(check=>check.name===name&&check.status==="completed"&&check.conclusion==="success"));
   rows.push({number:pr.number,title:pr.title,head:pr.head.ref,sha:pr.head.sha,draft:pr.draft,checks,passing});
 }
+const suggestion=chooseNextTask(rows);
 const lines=[
 "# Life OS — read-only development handoff",
 "",
@@ -52,6 +54,12 @@ const lines=[
 "- Workflows: "+(p.checks.length?p.checks.map(c=>c.name+": "+c.status+"/"+(c.conclusion||"pending")).join("; "):"not observed"),
 "",
 ]),
+"## Suggested next action (advisory only)",
+...(suggestion.kind==="triage"?[
+"Review failed CI on PR #"+suggestion.pr+" at exact SHA `"+suggestion.sha+"`.",
+"Do not edit the PR branch without confirming ownership and scope.",
+]:[suggestion.reason]),
+"",
 "## Next agent safety contract",
 "1. Re-fetch GitHub state before changing code; this snapshot can become stale.",
 "2. Inspect all open PRs, choose one non-duplicated task, work on a dedicated branch, run tests and open a draft PR.",
