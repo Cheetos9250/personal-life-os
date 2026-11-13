@@ -89,6 +89,8 @@ async function listAll(api) {
     found.push(...response.result);
     const pages=response.result_info?.total_pages;
     if(pages!==undefined&&(!Number.isInteger(pages)||pages<page||pages>5))throw Error("D1 inventory pagination is untrusted");
+    if(page>1&&pages===undefined&&expectedPages!==undefined)
+      throw Error("D1 inventory pagination metadata disappeared across pages");
     if(expectedPages!==undefined&&pages!==expectedPages)
       throw Error("D1 inventory pagination changed across pages; refuse inconsistent listing");
     if(pages!==undefined)expectedPages=pages;
