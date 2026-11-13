@@ -40,6 +40,9 @@ original.execute("""INSERT INTO balance_accounts
 original.execute("""INSERT INTO account_balance_snapshots
  (id,user_email,account_id,balance_satang,currency,observed_at,created_at,source,idempotency_key)
  VALUES ('bal-synthetic','owner','acc-synthetic',74911,'THB',?,?,'manual','synthetic-balance-key')""",(NOW,NOW))
+original.execute("""INSERT INTO routine_entries
+ (id,user_email,activity,category,status,entry_date,notes,source_capture_id,idempotency_key,request_json,last_action_id,created_at,updated_at)
+ VALUES ('rtn-synthetic','owner','Synthetic reading','study','planned','2026-11-12','','capture-001','synthetic-routine-key','{}','routine-op',?,?)""",(NOW,NOW))
 original.commit()
 
 def verify(snapshot):
@@ -53,6 +56,8 @@ def verify(snapshot):
     assert snapshot.execute("SELECT name,kind FROM balance_accounts WHERE id='acc-synthetic'").fetchone() == ("Synthetic savings","bank")
     assert snapshot.execute("SELECT balance_satang FROM account_balance_snapshots WHERE id='bal-synthetic'").fetchone() == (74911,)
 
+    assert snapshot.execute("SELECT activity,status,source_capture_id FROM routine_entries WHERE id='rtn-synthetic'").fetchone() == ("Synthetic reading","planned","capture-001")
+
 verify(original)
 
 # Snapshot BEFORE a simulated destructive mistake.
@@ -64,6 +69,7 @@ verify(snapshot)
 original.execute("DELETE FROM account_balance_snapshots WHERE id='bal-synthetic'")
 original.execute("DELETE FROM balance_accounts WHERE id='acc-synthetic'")
 original.execute("DELETE FROM activity_log WHERE id='audit-001'")
+original.execute("DELETE FROM routine_entries WHERE id='rtn-synthetic'")
 original.execute("DELETE FROM captures WHERE id='capture-001'")
 original.execute("DELETE FROM external_tasks WHERE id='ext-001'")
 original.execute("UPDATE app_sessions SET revoked_at=? WHERE sid='session-synthetic'", (NOW,))
@@ -90,3 +96,4 @@ print("PASS: synthetic SQLite backup captured consistent app, auth and Notion st
 print("PASS: restore to a separate database recovered all seeded records and audit history")
 print("PASS: SQL dump re-import verified integrity and foreign keys")
 print("NOTE: D1 Time Travel must still be rehearsed on real isolated Staging")
+

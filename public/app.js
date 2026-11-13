@@ -1,6 +1,7 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
 import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 import { initBalanceUI } from "./balances.js";
+import { initRoutineUI } from "./routines.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -48,6 +49,7 @@ function show(v) {
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "life") { $("#view-life").hidden = false; routineUI.load(); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
@@ -206,6 +208,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
     if (node) node.value = "";
   }
   balanceUI.clear();
+  routineUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -496,5 +499,6 @@ $("#logoutAll").addEventListener("click", async () => {
 });
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
+const routineUI = initRoutineUI({ api, isLocked: () => loginLocked });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");
