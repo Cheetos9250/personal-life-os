@@ -79,3 +79,8 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Safe triage queue next steps
 - Recheck latest PR #13 exact-head CI after deterministic queue tests. Fix any failures on the same docs branch.
 - Next stage: design an explicit operator-approved task manifest and a local dry-run executor before connecting any AI provider or write-capable GitHub token. Keep autonomous execution disabled by default.
+
+## Exact-workflow handoff follow-up
+- Verify PR #13 CI at the new head and the false-green regression for a spoofed GitHub Actions display name. Confirm the trusted workflow path/name pairs still match the real GitHub Actions API.
+- If a workflow is intentionally moved or renamed, review the change and update the path/name allowlist and tests deliberately, never silently accept an unknown check as passing.
+- The read-only scheduled handoff remains inactive until authorized merge; the write-capable coding-agent design remains disabled pending provider, budget, and security approvals.

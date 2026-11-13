@@ -109,3 +109,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 earlier exact head `649dceed16ceb983713db7d501fa59827d48d78a` passed all four GitHub workflows.
 - Added `scripts/handoff-queue.mjs` read-only CI failure triage and wired advisory next action into the handoff Markdown snapshot. It selects the lowest-numbered PR with a confirmed failing exact-head workflow; otherwise asks for manual review rather than inventing work. It never edits branches.
 - Added queue unit tests and expanded offline snapshot E2E assertions. New head CI must be rechecked. No agent runner, API billing, merge, deploy or production changes.
+
+## Trusted CI workflow identity regression — 2026-11-13
+- On PR #13, proposed a strict workflow identity check using the exact four workflow paths plus names at each PR head, instead of trusting display names alone. A same-name workflow from a different path must not turn a failing required check into PASS.
+- Added an offline synthetic regression fixture with a newer successful lookalike and a failed trusted Browser run, and assertions that both run paths appear in the handoff report.
+- This checkpoint describes unmerged source changes. Check CI on the resulting commit before claiming tests pass. No deploy, merge, secrets, or live data access.

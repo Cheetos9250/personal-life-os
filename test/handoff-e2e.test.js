@@ -18,6 +18,8 @@ test("handoff offline E2E: newest failed CI cannot be masked by older success",(
     assert.equal(result.status,0,result.stderr||result.stdout);
     const report=readFileSync(output,"utf8");
     assert.match(report,/#99/);
+    assert.match(report,/\\.github\\/workflows\\/browser-e2e\\.yml/);
+    assert.match(report,/\\.github\\/workflows\\/fake-browser\\.yml/);
     assert.match(report,/Required four-workflow gate: NOT VERIFIED \/ NOT PASSING/);
     assert.match(report,/Browser E2E \(offline and public-device privacy\): completed\/failure/);
     assert.match(report,/PR titles are untrusted external text/);

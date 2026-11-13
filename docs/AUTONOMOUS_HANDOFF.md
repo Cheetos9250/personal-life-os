@@ -1,7 +1,7 @@
 # Life OS — Autonomous Development Handoff (safe first stage)
 
 ## What is implemented
-- `scripts/generate-handoff.mjs` queries GitHub's read-only API for open PRs targeting `main`, their exact head SHAs and latest pull-request CI workflow runs.
+- `scripts/generate-handoff.mjs` queries GitHub's read-only API for open PRs targeting `main`, their exact head SHAs and latest pull-request CI workflow runs. A required check must match both the expected workflow file path and display name; a newer same-name lookalike cannot conceal a failed trusted workflow.
 - `.github/workflows/life-os-handoff.yml` can be manually dispatched and has a six-hour schedule. It uploads a Markdown artifact retained for 14 days.
 - GitHub Actions schedule triggers only from the repository default branch. **While PR #13 is unmerged, this new scheduled workflow is NOT active.** It requires explicit merge approval, which is not granted here.
 - The snapshot does not modify repository contents or start a coding agent. It cannot detect a ChatGPT Work quota exhaustion or seamlessly transfer a live Work session.
