@@ -5,11 +5,11 @@ import { passphraseConfigured, passphraseMatches, makeSession, readSession,
 import { d1Store, tableFor } from "./store.js";
 import { handleRoutinesApi } from "./routines.js";
 import { handleAccountsApi } from "./accounts.js";
-import { studyOverview } from "./study.js";
+import { studyOverview, notionPageUrl } from "./study.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
-import { resolveDate, isDueDate } from "./core/dateResolver.js";
+import { resolveDate, isDueDate, isIsoDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
@@ -145,6 +145,7 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Today (PLAN-01/02/03/05) ----
   if (p[1] === "today" && method === "GET") {
     const day = url.searchParams.get("date") || resolveDate("วันนี้", new Date().toISOString()).dates[0];
+    if (!isIsoDate(day)) return err(400, "invalid_date", "วันที่ไม่ถูกต้อง");
     const dayStart = `${day}T00:00:00+07:00`, dayEnd = `${day}T23:59:59+07:00`;
     const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
     const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
@@ -168,9 +169,9 @@ export async function handleApi(request, env, url, deps = {}) {
         stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
-      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
+      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,source_id FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
         .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
-        .map((x) => ({ ...x, status: "todo", source: "notion", read_only: true }));
+        .map(({ source_id, ...x }) => ({ ...x, url: notionPageUrl(source_id), status: "todo", source: "notion", read_only: true }));
     }
     const tasks = [...open, ...ext].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
     const nowStr = toBkk(new Date());

@@ -6,6 +6,14 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
+// Untrusted imported link fields must never become executable or off-site URLs.
+const safeNotionHref = (url) => typeof url === "string" && /^https:\/\/www\.notion\.so\/[a-f0-9]{32}$/i.test(url) ? url : null;
+const notionBtn = (task, prominent = false) => {
+  const href = safeNotionHref(task?.url);
+  return href
+    ? `<a class="btn${prominent ? "" : " small quiet"}" href="${href}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิดใน Notion</a>`
+    : `<span class="why">ไม่มีลิงก์ Notion ที่ตรวจสอบได้</span>`;
+};
 const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", balance_snapshot: "ยอดเงินคงเหลือ", routine_log: "กิจวัตร", study_update: "การเรียน" };
 const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
   failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว", not_recorded: "ยังไม่บันทึกเป็นธุรกรรม" };
@@ -101,7 +109,7 @@ async function loadToday() {
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
     ? `<div class="label">ทำอันนี้ก่อน</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">เปิดใน Notion</a><span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
+       <div class="actions">${n.read_only ? `${notionBtn(n, true)}<span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">ถัดไปในตาราง: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">ถัดไป</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">ไม่มีงานค้าง</div>`
     : `<div class="label">วันนี้</div><div class="title">ยังไม่มีงานหรือนัด</div><div class="why">กด + แล้วพิมพ์สิ่งที่ต้องทำได้เลย</div>`;
@@ -111,7 +119,6 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">เวลาจบตั้งอัตโนมัติ</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">ไม่มีนัดวันนี้</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">เปิดใน Notion</a>`;
   $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">ไม่มีงานค้าง</div></div></li>`;

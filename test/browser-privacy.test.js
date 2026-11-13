@@ -395,3 +395,24 @@ test("STUDY: an older request cannot overwrite a newer study refresh", async () 
   assert.match(h.get("studyTasks").innerHTML,/NEW TASK/);
   assert.doesNotMatch(h.get("studyTasks").innerHTML,/OLD TASK/);
 });
+test("Today displays no unsafe Notion link from a tampered API payload, while canonical links are usable", async () => {
+  const poisoned = { id: "ext_attack", title: "Untrusted imported task", reason: "Today",
+    status: "todo", source: "notion", read_only: true, url: "javascript:alert(1)" };
+  const first = harness(async path => {
+    if (path === "/api/today") return response(200, { ...today(), next_action: poisoned, tasks: [poisoned] });
+    throw Error("unexpected " + path);
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(first.get("nextCard").innerHTML, /ไม่มีลิงก์ Notion/);
+  assert.match(first.get("tasks").innerHTML, /ไม่มีลิงก์ Notion/);
+  assert.doesNotMatch(first.get("nextCard").innerHTML + first.get("tasks").innerHTML, /href=/i);
+
+  const canonical = { ...poisoned, url: "https://www.notion.so/0123456789abcdef0123456789abcdef" };
+  const second = harness(async path => {
+    if (path === "/api/today") return response(200, { ...today(), next_action: canonical, tasks: [canonical] });
+    throw Error("unexpected " + path);
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(second.get("nextCard").innerHTML, /href="https:\/\/www\.notion\.so\/0123456789abcdef0123456789abcdef"/);
+  assert.match(second.get("tasks").innerHTML, /rel="noopener noreferrer" referrerpolicy="no-referrer"/);
+});
