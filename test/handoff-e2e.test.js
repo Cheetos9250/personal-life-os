@@ -21,6 +21,9 @@ test("handoff offline E2E: newest failed CI cannot be masked by older success",(
     assert.match(report,/Required four-workflow gate: NOT VERIFIED \/ NOT PASSING/);
     assert.match(report,/Browser E2E \(offline and public-device privacy\): completed\/failure/);
     assert.match(report,/PR titles are untrusted external text/);
+    assert.match(report,/Suggested next action \(advisory only\)/);
+    assert.match(report,/Review failed CI on PR #99/);
+    assert.match(report,/Do not edit the PR branch without confirming ownership/);
     assert.doesNotMatch(report,/Required four-workflow gate: PASS/);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
