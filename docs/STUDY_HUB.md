@@ -26,7 +26,7 @@ Missing Notion configuration, never-imported/stale/error state, fresh empty resu
 - Seven API/SQLite cases cover ownership, explicit classification, future/undated work, bounded lists, safe links, freshness/error sanitization, authentication, no-store/read-only behavior and Bangkok day boundaries.
 - Two client regression tests exercise late responses after logout and out-of-order refreshes.
 - Existing browser E2E now includes Study cards, escaped titles, read-only controls, 390/820/1280px layouts, stale/error/empty states and logout cleanup in Chromium and WebKit.
-- Local baseline plus new tests: 204/204. Migrations remain 0001–0009; isolated migration and configuration checks passed. Final exact-head CI results are recorded in PR and canonical handoff documents.
+- Local baseline plus new tests: 204/204. Proposed code from #14/#15/#16 also passed 224/224 in an isolated integration snapshot; source changes applied cleanly without merging any Git branch. Browser scenarios use separate insertion points to avoid a conflict with #15. Migrations remain 0001–0009; isolated migration and configuration checks passed. Final exact-head CI results are recorded in PR and canonical handoff documents.
 
 ## Release and remaining scope
 

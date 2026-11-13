@@ -224,74 +224,6 @@ async function main() {
       } finally { await context.close(); }
     }
 
-    // Account balances: real local Wrangler + D1, without bank integrations or
-    // real financial information. Only explicit user confirmation writes snapshots.
-    {
-      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
-      try{
-        const page=await context.newPage();
-        await signIn(page);
-        await page.locator('button.nav-item[data-view="finance"]').click();
-        await page.locator("#balanceKnownCount").waitFor({state:"visible"});
-        await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
-        await page.locator("#balanceAccountKind").selectOption("cash");
-        await page.locator('#balanceAccountForm button[type="submit"]').click();
-        await page.waitForFunction(()=>document.querySelector("#balanceAccount").options.length===2);
-        const account=await page.locator("#balanceAccount").inputValue();
-        assert.match(account,/^acc_/);
-        await page.locator("#balanceAmount").fill("749.11");
-        const recordButton=page.locator('#balanceSnapshotForm button[type="submit"]');
-        page.once("dialog",dialog=>dialog.dismiss());
-        await recordButton.click();
-        assert.equal(await page.locator("#balanceHistory li").count(),1,"Cancel must not write a snapshot");
-        assert.match(await page.locator("#balanceHistory").textContent(),/ยังไม่มีประวัติ/);
-        page.once("dialog",dialog=>dialog.accept());
-        await recordButton.click();
-        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
-        await page.waitForFunction(()=>document.querySelector("#balanceHistory")?.textContent?.includes("749.11"));
-        assert.match(await page.locator("#balanceHistory").textContent(),/749.11/);
-        assert.equal(await page.locator("#finIncome").textContent(),"฿0",
-          "A cash balance must never become income");
-        assert.equal(await page.locator("#finExpense").textContent(),"฿0",
-          "A cash balance must never become an expense");
-        await page.reload({waitUntil:"domcontentloaded"});
-        await page.locator('button.nav-item[data-view="finance"]').click();
-        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
-        assert.equal(await page.locator("#balanceKnownCount").textContent(),"1/1");
-        await page.locator("#balanceAccount").selectOption(account);
-        await page.locator("#balanceHistory [data-balance-delete]").waitFor({state:"visible"});
-        page.once("dialog",dialog=>dialog.accept());
-        await page.locator("#balanceHistory [data-balance-delete]").click();
-        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent==="ยังไม่มีข้อมูล");
-        assert.equal(await page.locator("#finIncome").textContent(),"฿0");
-
-        // A second account with the same name is rejected. The UI must show a
-        // server-side 409 as an error and must not claim that an account exists.
-        await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
-        await page.locator('#balanceAccountForm button[type="submit"]').click();
-        await page.waitForFunction(()=>document.querySelector("#balanceMessage")?.textContent?.includes("มีบัญชีชื่อนี้อยู่แล้ว"));
-        assert.equal(await page.locator("#balanceAccount option").count(),2);
-
-        // Quick Capture provides a pre-filled shortcut, NEVER an automatic balance write.
-        await page.route("**/api/captures",route=>route.fulfill({
-          status:200,contentType:"application/json",body:JSON.stringify({
-            capture_id:"synthetic-capture",overall:"success",
-            items:[{type:"balance_snapshot",item_index:0,status:"not_recorded",data:{amount:123.45}}],
-          })
-        }));
-        await page.locator("#input").fill("เงินคงเหลือ 123.45 บาท");
-        await page.locator('#composer button[type="submit"]').click();
-        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).waitFor({state:"visible"});
-        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).click();
-        assert.equal(await page.locator("#balanceAmount").inputValue(),"123.45");
-        assert.equal(await page.locator("#balanceKnownTotal").textContent(),"ยังไม่มีข้อมูล",
-          "Prefill is not an account balance write");
-        assert.equal(await page.locator("#finIncome").textContent(),"฿0");
-        console.log("PASS [browser] duplicate account errors and capture balance shortcut require explicit account selection");
-
-        console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
-      }finally{await context.close();}
-    }
     // Study Hub uses real local authentication and read-only cached API data;
     // synthetic responses exercise freshness/error states and responsive UI.
     {
@@ -364,6 +296,75 @@ async function main() {
         assert.equal(await page.locator("#studyStatus").textContent(),"");
         console.log("PASS [browser] Study Hub read-only links, responsive tasks, stale/error states and logout privacy");
       } finally { await context.close(); }
+    }
+
+    // Account balances: real local Wrangler + D1, without bank integrations or
+    // real financial information. Only explicit user confirmation writes snapshots.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try{
+        const page=await context.newPage();
+        await signIn(page);
+        await page.locator('button.nav-item[data-view="finance"]').click();
+        await page.locator("#balanceKnownCount").waitFor({state:"visible"});
+        await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
+        await page.locator("#balanceAccountKind").selectOption("cash");
+        await page.locator('#balanceAccountForm button[type="submit"]').click();
+        await page.waitForFunction(()=>document.querySelector("#balanceAccount").options.length===2);
+        const account=await page.locator("#balanceAccount").inputValue();
+        assert.match(account,/^acc_/);
+        await page.locator("#balanceAmount").fill("749.11");
+        const recordButton=page.locator('#balanceSnapshotForm button[type="submit"]');
+        page.once("dialog",dialog=>dialog.dismiss());
+        await recordButton.click();
+        assert.equal(await page.locator("#balanceHistory li").count(),1,"Cancel must not write a snapshot");
+        assert.match(await page.locator("#balanceHistory").textContent(),/ยังไม่มีประวัติ/);
+        page.once("dialog",dialog=>dialog.accept());
+        await recordButton.click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
+        await page.waitForFunction(()=>document.querySelector("#balanceHistory")?.textContent?.includes("749.11"));
+        assert.match(await page.locator("#balanceHistory").textContent(),/749.11/);
+        assert.equal(await page.locator("#finIncome").textContent(),"฿0",
+          "A cash balance must never become income");
+        assert.equal(await page.locator("#finExpense").textContent(),"฿0",
+          "A cash balance must never become an expense");
+        await page.reload({waitUntil:"domcontentloaded"});
+        await page.locator('button.nav-item[data-view="finance"]').click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
+        assert.equal(await page.locator("#balanceKnownCount").textContent(),"1/1");
+        await page.locator("#balanceAccount").selectOption(account);
+        await page.locator("#balanceHistory [data-balance-delete]").waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.accept());
+        await page.locator("#balanceHistory [data-balance-delete]").click();
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent==="ยังไม่มีข้อมูล");
+        assert.equal(await page.locator("#finIncome").textContent(),"฿0");
+
+        // A second account with the same name is rejected. The UI must show a
+        // server-side 409 as an error and must not claim that an account exists.
+        await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
+        await page.locator('#balanceAccountForm button[type="submit"]').click();
+        await page.waitForFunction(()=>document.querySelector("#balanceMessage")?.textContent?.includes("มีบัญชีชื่อนี้อยู่แล้ว"));
+        assert.equal(await page.locator("#balanceAccount option").count(),2);
+
+        // Quick Capture provides a pre-filled shortcut, NEVER an automatic balance write.
+        await page.route("**/api/captures",route=>route.fulfill({
+          status:200,contentType:"application/json",body:JSON.stringify({
+            capture_id:"synthetic-capture",overall:"success",
+            items:[{type:"balance_snapshot",item_index:0,status:"not_recorded",data:{amount:123.45}}],
+          })
+        }));
+        await page.locator("#input").fill("เงินคงเหลือ 123.45 บาท");
+        await page.locator('#composer button[type="submit"]').click();
+        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).click();
+        assert.equal(await page.locator("#balanceAmount").inputValue(),"123.45");
+        assert.equal(await page.locator("#balanceKnownTotal").textContent(),"ยังไม่มีข้อมูล",
+          "Prefill is not an account balance write");
+        assert.equal(await page.locator("#finIncome").textContent(),"฿0");
+        console.log("PASS [browser] duplicate account errors and capture balance shortcut require explicit account selection");
+
+        console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
+      }finally{await context.close();}
     }
   } finally { await browser.close(); }
 }
