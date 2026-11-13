@@ -67,3 +67,9 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Validate a Notion date-only field against the real Gregorian calendar before converting it to 23:59 Bangkok time. Invalid strings and invalid timestamp days are not silently normalized to a different day.
 - When a Notion page **supplies** an invalid date, `mapPage` rejects the complete imported snapshot (`notion_invalid_page`), preserving previously cached due dates and statuses instead of treating invalid data as undated.
 - Undated pages remain supported. Local synthetic tests cover leap days, UTC-to-Bangkok conversion and safe cache preservation on an invalid later import; no real Notion writes or sync were triggered.
+
+## Disposable 0009 → 0010 routine schema upgrade regression — 2026-11-13
+- Added `test/routine-upgrade-compat.test.js`: boots real migrations 0001–0009 into a new SQLite `:memory:` database with synthetic task, THB transaction, cross-owner transaction, calendar, Notion cache, capture, public-device session and account-balance snapshot rows.
+- Applies the actual `0010_routine_entries.sql` only inside that disposable memory database and verifies **byte-equivalent JSON snapshots of pre-existing rows**, empty new routine table (no silent backfill), expected indexes, SQLite integrity check and foreign-key check.
+- Exercises new routine constraints, optional source-capture FK, per-owner idempotency, and planned-vs-done exclusivity without any authenticated user data or Cloudflare credentials.
+- Complements existing fresh-install and older partial-upgrade tests; **not** proof of production D1 Time Travel restoration or a backup. Exact new-head CI still required; merge/deploy/live migration remain prohibited without explicit approval.
