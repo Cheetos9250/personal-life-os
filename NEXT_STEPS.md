@@ -126,3 +126,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Exact committed-diff follow-up
 - Verify PR #13 latest exact-head CI after `agent-commit-policy.mjs` and its regression tests; inspect failures and repair.
 - Consider additional regression coverage for renamed files, changed executable mode, untracked changes and nested symlink ancestors; final runner remains disabled pending sandbox/provider/budget approval.
+
+## Commit policy regression checkpoint
+- Check exact-head CI for PR #13 after rename/mode regression test and inspect Test and Deploy logs if failed. Keep Browser E2E verification separate from unit-test results.
+- Next safety work: test nested symlink ancestors and ensure any future write-capable agent verifies final pushed SHA against its approved manifest. No provider or spending authority granted.
