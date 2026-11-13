@@ -99,3 +99,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 exact head `abb90dd148c309d1cf6f5c87c2ab5f43abb26038` with all four CI workflows successful.
 - Added synthetic GitHub fetch fixture and `test/handoff-e2e.test.js`, which spawns the real generator, reads its Markdown artifact and verifies that a newer failed Browser E2E run cannot be hidden by an older successful run. Fixture includes a malicious-looking PR title to test untrusted-data labelling.
 - These tests run offline using a synthetic token; the actual scheduled GitHub Actions handoff artifact is **not yet verified** and requires the workflow on default branch. Latest test commit requires exact-head CI verification. No merge or deploy.
+
+## PR-only agent architecture — 2026-11-13
+- Verified PR #13 earlier exact head `bfe1ec51212d43deb882a08230551be7323642b7`: all four GitHub CI workflows completed successfully, including the synthetic handoff E2E test in the Test and Deploy suite.
+- Added `docs/AGENT_RUNNER_DESIGN.md` with proposed sandbox isolation, least-privilege GitHub App, token/cost budgets, PR-only actions, hard stops and human review gates. Linked from `docs/AUTONOMOUS_HANDOFF.md`.
+- This is a design document only. No AI coding runner, billing account, credentials or Work quota detector was activated. Recheck CI for the latest docs head.
