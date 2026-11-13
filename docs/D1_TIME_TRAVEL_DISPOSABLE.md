@@ -38,7 +38,7 @@ The manually dispatched workflow on `main` intentionally checks out a pinned rev
 PR #6 is based on `feat/account-balances-wallet-mvp` (the account-balances feature branch), **not directly on `main`**. Its green checks apply to the PR head and test harness; they do not prove that the entire dependency chain has been merged or that the manually dispatched workflow on `main` runs this revision.
 
 - [x] Mocked D1 tests cover disposable ownership, quota, malformed responses, restore failures, cleanup failures, and API method/path validation.
-- [x] Browser E2E, staging preflight, synthetic CPU profile, and Test and Deploy passed on PR head `b10b14c39168628afc32b689549234e832a81e1d` (checked in GitHub Actions). Recheck if the PR head changes.
+- [x] Browser E2E, staging preflight, synthetic CPU profile, and Test and Deploy passed on PR head `1a6268a15f8b23785a1ab1566ef91b5cb415d75a` (checked in GitHub Actions). Recheck if the PR head changes.
 - [ ] Recheck all CI on the final PR head after any further commits.
 - [x] Confirmed dependency ordering from GitHub: PR #6 targets PR #5 (`feat/account-balances-wallet-mvp`), which targets PR #4 (`integration/phase1-safety-foundation`). Merge/rebase sequencing still requires separate review and approval; none have been merged by this check.
 - [x] Read-only inspection of the manually dispatched workflow on `main` confirmed its pinned checkout SHA: it currently references `69f5fa4a5ef683ce8adc00705a3e9d22757fceab`, not the latest PR head. Changing this pin requires a separate review and explicit approval; the current workflow must not be represented as running the newest PR code.
@@ -48,3 +48,18 @@ PR #6 is based on `feat/account-balances-wallet-mvp` (the account-balances featu
 - [ ] Obtain separate approval for any merge, Production deployment, or existing-database migration.
 
 **Current conclusion:** Automated mocked and browser tests passing is a code-quality milestone, **not** proof of a real Cloudflare Time Travel restore. Do not label remote recovery validated until the remote drill and cleanup are both confirmed.
+
+
+## Preflight decision and remaining external gates (2026-11-13)
+
+**Code-only verdict:** The latest PR #6 head `1a6268a15f8b23785a1ab1566ef91b5cb415d75a` passed all four GitHub Actions workflows. These are mocked/isolated checks, not proof of a real remote D1 restore.
+
+**Dependency order:** PR #4 (Phase 1 integration) → PR #5 (account balances) → PR #6 (this disposable drill). All require their own review and explicit merge approval. Do not merge PR #6 directly into `main` while its base is still PR #5.
+
+**Manual workflow discrepancy:** The workflow on `main` checks out pinned SHA `69f5fa4a5ef683ce8adc00705a3e9d22757fceab`. It will **not** run this PR's tested SHA unless the workflow is separately updated and reviewed. Never treat this PR's CI result as validation of that older pinned workflow code.
+
+**External prerequisites still unverified:** read-only Cloudflare account D1 inventory/quota, staging token permissions, environment approvals, and actual Time Travel availability. No credentials should be pasted into issues or logs.
+
+**Required separate approvals:** (1) updating the immutable checkout pin on `main`, if proposed; (2) creating/restoring/deleting a new synthetic disposable D1; (3) any PR merge, production deployment, or migration on existing databases. A generic request to continue development is not approval for these operations.
+
+**Remote outcome criterion:** A real drill is only complete after a valid preflight, verified synthetic restore, and independently confirmed deletion of the newly created disposable D1. If cleanup is uncertain, quarantine and investigate; do not auto-delete by name.
