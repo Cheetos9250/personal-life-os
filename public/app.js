@@ -369,7 +369,7 @@ function addPendingControls(card, p) {
     const row = document.createElement("label"); row.className = "field";
     row.innerHTML = `<span>${esc(FIELD[f] || f)}</span>`;
     const inp = document.createElement("input"); inp.dataset.f = f;
-    inp.type = f === "amount" ? "number" : f === "title" ? "text" : "datetime-local";
+    inp.type = f === "amount" ? "number" : f === "title" ? "text" : f === "occurred_at" ? "date" : "datetime-local";
     const cur = p.data?.[f];
     if (cur != null) inp.value = inp.type === "datetime-local" ? String(cur).slice(0, 16) : cur;
     row.append(inp);
