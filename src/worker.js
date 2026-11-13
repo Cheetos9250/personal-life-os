@@ -8,7 +8,7 @@ import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
-import { resolveDate } from "./core/dateResolver.js";
+import { resolveDate, isDueDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
@@ -176,7 +176,9 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "tasks" && method === "POST" && !p[2]) {
     const title = String(body.title || "").trim().slice(0, 200);
     if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
-    const id = await store.insert("task", { title, due: body.due || null, priority: ["high", "medium", "low"].includes(body.priority) ? body.priority : "medium", created_by: "user" });
+    const due = body.due === "" || body.due == null ? null : body.due;
+    if (due !== null && !isDueDate(due)) return err(400, "invalid_due", "กำหนดส่งต้องเป็นวันที่และเวลาที่มีอยู่จริง");
+    const id = await store.insert("task", { title, due, priority: ["high", "medium", "low"].includes(body.priority) ? body.priority : "medium", created_by: "user" });
     return J(await store.get(id), 201);
   }
   if (p[1] === "tasks" && p[2] && method === "POST" && p[3] === "action") {
@@ -195,7 +197,8 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
     const title = body.title !== undefined ? String(body.title).trim().slice(0, 200) : t.title;
     if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
-    const due = body.due !== undefined ? body.due : t.due;
+    const due = body.due !== undefined ? (body.due === "" ? null : body.due) : t.due;
+    if (due !== null && !isDueDate(due)) return err(400, "invalid_due", "กำหนดส่งต้องเป็นวันที่และเวลาที่มีอยู่จริง");
     const prio = ["high", "medium", "low"].includes(body.priority) ? body.priority : t.priority;
     await db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=?").bind(title, due, prio, nowIso(), p[2], auth.email).run();
     await store.logActivity("user", "task_edit", "task", p[2], null, { before: { title: t.title, due: t.due, priority: t.priority }, after: { title, due, priority: prio } });
