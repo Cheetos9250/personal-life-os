@@ -15,9 +15,15 @@ export function normalize(raw, req) {
 }
 
 function pickTime(phrase, hint) {
-  const t = phrase ? resolveTime(phrase) : null;
-  if (t) return { time: t, inferred: false };
-  if (hint && /^\d{2}:\d{2}$/.test(hint)) return { time: hint, inferred: true };
+  // A supplied but unparseable time is a clarification request, NOT permission
+  // to replace the user's words with a model-inferred hour.
+  if (phrase != null && String(phrase).trim()) {
+    return { time: typeof phrase === "string" ? resolveTime(phrase) : null, inferred: false };
+  }
+  // Only a missing time phrase may use a model-proposed hint. Bounds must
+  // be verified before building a timestamp; invalid hints stay unconfirmed.
+  if (typeof hint === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hint))
+    return { time: hint, inferred: true };
   return { time: null, inferred: false };
 }
 

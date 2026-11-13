@@ -88,3 +88,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - `src/core/dateResolver.js` now rejects Thai colloquial time phrases that previously generated impossible 24-hour times (such as `บ่าย12โมง` and `9ทุ่ม`) instead of returning `24:00` or `27:00`. Midnight with `ครึ่ง` now resolves explicitly to 00:30.
 - New deterministic `test/thai-time-resolver.test.js` validates normal colloquial forms and checks all parsed times against the shared Bangkok timestamp validator.
 - Invalid or ambiguous words remain unconfirmed, never silently saved with an impossible clock time. Synthetic only; check the exact integration head CI before claiming success.
+
+## Time-hint proposal cannot override an explicit invalid phrase — 2026-11-13
+- `normalize.js` now treats a present but unparseable time phrase as missing information. A model-supplied `time_hint` is considered **only** when no time phrase was provided, and only if the hint is a valid bounded HH:MM clock value.
+- New `test/invalid-time-hint-capture.test.js` covers user words vs model hints, unsafe/integer hints and end-to-end capture/inbox confirmation. Raw user input remains saved for review, while no event is created without explicit correction.
+- This is synthetic CI-only work on draft PR #19. No AI provider, production data, Notion or deployment touched.
