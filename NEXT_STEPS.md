@@ -87,3 +87,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 
 ## Handoff untrusted-content verification
 - At the latest PR #13 head, inspect CI Test and Deploy results for both workflow-path spoof resistance and sanitized untrusted PR title regressions. Keep the generator read-only; do not invoke workflows on main or merge without approval.
+
+## Offline manifest verification
+- Recheck PR #13 exact-head CI after manifest validator/CLI/tests/docs changes. Inspect and fix any failed test jobs.
+- Before a future coding runner is authorized, add final-diff path enforcement, ephemeral sandbox isolation, per-run budgets and human-reviewed draft PR creation. The manifest remains disabled-only.
