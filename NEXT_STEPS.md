@@ -102,3 +102,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Final-diff gate next actions
 - Check exact-head CI for PR #13 after offline diff policy and CLI regression additions; inspect failed jobs and repair if needed.
 - Build trusted Git diff collection with rename/untracked/symlink handling before considering the gate enforceable for a real runner. Continue keeping AI credentials and write access disabled pending user-selected provider, budget and approval policy.
+
+## Git-backed dry-run verification
+- Verify PR #13 exact-head CI after `agent-git-diff.mjs`, CLI integration and temporary-repository regression test. Fix failing tests using job logs.
+- Improve symlink ancestor and Git mode handling, ensure final committed diff is checked in a sandbox before any future write-capable agent is enabled. Keep deployment and merge explicitly approval-gated.
