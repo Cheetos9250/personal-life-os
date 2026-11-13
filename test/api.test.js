@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
-import { verifyAccessJwt, _resetJwksCache } from "../src/auth.js";
+import { authenticate, verifyAccessJwt, _resetJwksCache } from "../src/auth.js";
 import { normalize } from "../src/core/normalize.js";
 
 const ME = "me@example.com";
