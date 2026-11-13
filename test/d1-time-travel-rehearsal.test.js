@@ -516,3 +516,16 @@ test("D1 drill: mismatched pagination record count prevents CREATE",async()=>{
   await assert.rejects(()=>runDisposableDrill(options(api)),/pagination count differs/);
   assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
 });
+
+test("D1 drill: no premature PASS log when cleanup fails after successful restore",async()=>{
+  const f=fakeRemote({failCleanup:true});
+  const logs=[];
+  await assert.rejects(
+    ()=>runDisposableDrill({...options(f.api),logger:message=>logs.push(message)}),
+    /cleanup failed/i
+  );
+  assert.equal(f.state.restoreCalls,1);
+  assert.ok(logs.some(x=>x.startsWith("VERIFIED: disposable D1 synthetic wallet")));
+  assert.ok(logs.some(x=>x.startsWith("ERROR: disposable D1 cleanup not confirmed")));
+  assert.ok(!logs.some(x=>x.startsWith("PASS:")));
+});
