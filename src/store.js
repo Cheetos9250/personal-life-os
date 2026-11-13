@@ -75,7 +75,9 @@ export function d1Store(db, email) {
       return r ? { id: r.id, certain: false } : null;
     },
     async findConflicts(start, end) {
-      const r = await db.prepare('SELECT id,title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND schedule_type=\'fixed\' AND start < ? AND "end" > ?')
+      // Mixed ISO timezone offsets must be compared as instants, not strings.
+      // Half-open intervals: an event ending exactly at the new start is not a conflict.
+      const r = await db.prepare('SELECT id,title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND schedule_type=\'fixed\' AND julianday(start) < julianday(?) AND julianday("end") > julianday(?)')
         .bind(email, end, start).all();
       return r.results || [];
     },

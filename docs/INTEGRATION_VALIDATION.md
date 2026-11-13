@@ -51,3 +51,9 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Today local and read-only Notion deadline windows now use an **exclusive** start of day +3 boundary, rather than lexicographic ISO strings. The two-upcoming-day planning window is unchanged; no-user deadlines and owner scoping are preserved.
 - Study Hub sorts due dates chronologically using real instants and gives local-day due reasons. Tests in `test/due-timezone.test.js` cover UTC crossing local midnight, date-only deadlines, owner isolation, closed/deleted rows, and the exclusive boundary.
 - Proposed on unmerged draft PR #19 only. Exact-head CI must be inspected before PASS; no live Notion/D1 modifications, migrations, staging or production deployment.
+
+## Mixed-timezone fixed-event conflict guard — 2026-11-13
+- Updated `src/store.js` fixed-event conflict lookup to compare UTC/offset event instants using SQLite `julianday`, not lexicographic ISO strings.
+- Retained owner scoping, active/not-deleted and fixed-only filtering. Overlap intervals remain half-open so adjacent meetings do not generate false conflicts.
+- `test/event-conflict-timezone.test.js` covers cross-midnight UTC/Bangkok conflicts, other-owner isolation, flexible/deleted events, and exact-edge non-overlap.
+- Synthetic, unmerged proposal only. Inspect new exact-head CI; no live calendar, Notion or D1 writes.
