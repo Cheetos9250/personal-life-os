@@ -51,3 +51,12 @@ No merge, production/staging deployment, live migration, production export/resto
 
 ## Duplicate-work reconciliation — 2026-11-13
 - Found existing PR #17 (`648955a`) implementing manual routine planning, confirmed completion, API, D1 migration and UI; all four workflows succeeded. Closed redundant draft PR #18 without merge to avoid competing routine contracts. No code from #18 is in main.
+
+## Verified multi-PR checkpoint — 2026-11-13
+- PR #13 head `569338c5f7409f3dbfdb9d4f5f40666213142b64`: 4/4 workflows succeeded before this documentation update.
+- PR #14 head `58ab29cf2ec601d79781019acea6471d3293b374`: 4/4 succeeded.
+- PR #15 head `d18100b7a857fabc075202a7b50841a955ad1f60`: 4/4 succeeded.
+- PR #16 head `16d90ff2892b5d8940011fe556264970839917ca`: 4/4 succeeded.
+- PR #17 head `648955a3ed7f2f5606466d32873c2765dbde8da2`: 4/4 succeeded; contains actual routines MVP, UI, API and migration.
+- PR #18 closed, unmerged, as duplicate of #17. No changes from #18 were merged.
+- This checkpoint does not establish integration test success across all five proposals or production readiness. No merge, deploy, live D1 migration, backup, restore or secret changes performed in this session.
