@@ -90,6 +90,8 @@ async function listAll(api) {
     if(pages!==undefined&&(!Number.isInteger(pages)||pages<page||pages>5))throw Error("D1 inventory pagination is untrusted");
     if(pages!==undefined&&page<pages&&response.result.length===0)
       throw Error("D1 inventory has an empty non-final page; refuse incomplete listing");
+    if(pages!==undefined&&page<pages&&response.result.length!==100)
+      throw Error("D1 inventory has a short non-final page; refuse incomplete listing");
     if(pages!==undefined) {
       if(page>=pages)return found;
     } else if(response.result.length<100)return found;
