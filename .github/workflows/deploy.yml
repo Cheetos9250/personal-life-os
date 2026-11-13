@@ -76,18 +76,25 @@ jobs:
           ID=$(id)
           if [ -z "$ID" ]; then echo "::error::Production D1 plos-db not found; refusing to create or migrate a database."; exit 1; fi
           test -n "$ID"
+          echo "ID=$ID" >> "$GITHUB_ENV"
           sed -i "s/__D1_DATABASE_ID__/$ID/" wrangler.toml
 
-      - name: Record restore point (D1 Time Travel) before migrating
+      - name: Verify D1 Time Travel restore bookmark before migrating
         if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          npx wrangler d1 time-travel info plos-db --json > "$RUNNER_TEMP/d1-restore-point.json"
-          jq -e 'if type == "object" then (has("bookmark") or has("bookmarks")) else false end' "$RUNNER_TEMP/d1-restore-point.json" > /dev/null || {
-            echo "::error::D1 restore-point response missing bookmark metadata; refusing migrations."
+          # Cloudflare's documented API response is { success: true, result: { bookmark: string } }.
+          # Keep the bookmark only on the ephemeral runner; never print the token or bookmark.
+          curl --fail-with-body --silent --show-error --retry 2 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$ID/time_travel/bookmark" \
+            -o "$RUNNER_TEMP/d1-restore-point.json"
+          jq -e '.success == true and (.result.bookmark | type == "string" and length > 0)' \
+            "$RUNNER_TEMP/d1-restore-point.json" > /dev/null || {
+            echo "::error::D1 Time Travel bookmark unavailable; refusing migrations."
             exit 1
           }
-          echo "D1 Time Travel restore-point metadata verified (not printed to logs)."
+          echo "D1 Time Travel restore bookmark verified (not printed to logs)."
 
       - name: Apply migrations
         if: steps.creds.outputs.ready == 'true'
