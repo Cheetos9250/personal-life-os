@@ -89,3 +89,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Updated `scripts/generate-handoff.mjs` to paginate open PRs (fail closed if >500), reject truncated CI run history and select newest run per workflow by timestamp. Expanded safety tests.
 - Prior documentation-branch head `7e176fd` had 3/4 green workflows with Browser E2E still running when checked; this is not evidence for current head `d103def` (CI queued/not yet reported at inspection).
 - PR #19 integration head `eb4e163` previously passed all four workflows. No merge, deploy, production database or secret changes.
+
+## Handoff explicit CI gate — 2026-11-13
+- Verified PR #13 head `50deae0769babd36a78dfe4329cc19ae6ac3f6f1`: all four GitHub workflows completed successfully, including Browser E2E.
+- Updated handoff generator to label the expected four-workflow CI gate as PASS only when all four are completed/success at exact PR head; otherwise it reports NOT VERIFIED / NOT PASSING. PR titles are explicitly marked untrusted data. Added regression contract assertions.
+- These changes are on a newer head and require new-head CI confirmation. No merge, production deployment or live database changes.
