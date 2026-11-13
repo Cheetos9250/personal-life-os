@@ -53,14 +53,14 @@ export async function processExtraction(req, extraction, { store, settings = DEF
       continue;
     }
     if (it.type === "question") { results.push({ item_index: it.item_index, status: "answer_only", type: "question" }); continue; }
-    if (it.type === "event" && it.data.start && !it.data.end) {
+    if (it.type === "event" && !it.issues.length && it.data.start && !it.data.end) {
       const end = new Date(new Date(it.data.start).getTime() + settings.defaultEventMinutes * 60000);
       it.data.end = toBkk(end);
       it.missing_fields = it.missing_fields.filter((f) => f !== "end");
       it.inferred_fields = [...new Set([...(it.inferred_fields || []), "end"])];
       it.defaultApplied = true;
     }
-    if (it.type === "event" && it.data.start && store.findConflicts) {
+    if (it.type === "event" && !it.issues.length && it.data.start && store.findConflicts) {
       const c = await store.findConflicts(it.data.start, it.data.end);
       if (c.length) { it.conflictsFixed = true; it.conflicts = c; }
     }
@@ -130,3 +130,4 @@ export function memoryStore({ failInsert = false } = {}) {
     },
   };
 }
+

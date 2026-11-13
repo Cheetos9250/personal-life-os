@@ -1,9 +1,12 @@
+import { isIsoDate, isBkkDateTime, isDueDate } from "./dateResolver.js";
 // cap.v1 ExtractionResult validation (CAP-T01, data contract §5).
 export const TYPES = ["transaction", "task", "event", "routine_log", "study_update", "idea", "question", "command"];
 // Category set adopted from the existing Notion "My Finance Bot — Transactions" database.
 export const CATEGORIES = ["Food", "Drink", "Transport", "Shopping", "Bills", "Health", "Education", "Salary", "Other"];
-const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/;
-const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
+// Validate the decimal representation, avoiding binary multiplication artifacts
+// such as 10.12 * 100 === 1011.9999999999999. Never round sub-satang inputs.
+const validAmount = (amount) => typeof amount === "number" && amount > 0 && amount < 1e6 &&
+  /^\d+(?:\.\d{1,2})?$/.test(String(amount));
 
 /** Returns {ok, errors[], items[] (with per-item `issues`)} — never throws. */
 export function validateExtraction(x, rawText = "") {
@@ -23,22 +26,22 @@ export function validateExtraction(x, rawText = "") {
     if (it.type === "transaction") {
       if (!["expense", "income"].includes(d.direction)) issues.push("direction");
       if (d.amount == null) missing.push("amount");
-      else if (typeof d.amount !== "number" || !(d.amount > 0) || d.amount >= 1e6 || Math.round(d.amount * 100) !== d.amount * 100) issues.push("amount invalid");
+      else if (!validAmount(d.amount)) issues.push("amount invalid");
       else if (!amountInEvidence(d.amount, it.evidence_span, rawText)) issues.push("amount_not_in_source");
       if (d.currency && d.currency !== "THB") issues.push("currency must be THB");
       if (d.category && !CATEGORIES.includes(d.category)) d.category = "Other";
-      if (d.occurred_at && !ISO_D.test(d.occurred_at)) issues.push("occurred_at format");
+      if (d.occurred_at && !isIsoDate(d.occurred_at)) issues.push("occurred_at format");
     }
     if (it.type === "event") {
       if (!d.title) missing.push("title");
       if (!d.start) missing.push("start");
-      else if (!ISO_DT.test(d.start)) issues.push("start format");
-      if (d.end && (!ISO_DT.test(d.end) || d.end <= d.start)) issues.push("end must be after start");
+      else if (!isBkkDateTime(d.start)) issues.push("start format");
+      if (d.end && (!isBkkDateTime(d.end) || d.end <= d.start)) issues.push("end must be after start");
       if (!["fixed", "flexible"].includes(d.schedule_type || "fixed")) issues.push("schedule_type");
     }
     if (it.type === "task") {
       if (!d.title) missing.push("title");
-      if (d.due && !ISO_DT.test(d.due) && !ISO_D.test(d.due)) issues.push("due format");
+      if (d.due && !isDueDate(d.due)) issues.push("due format");
     }
     if (["task", "event", "idea"].includes(it.type) && d.title && d.title.length > 200) d.title = d.title.slice(0, 200);
     return { ...it, item_index: i, data: d, missing_fields: [...new Set(missing)], issues };
@@ -52,3 +55,4 @@ function amountInEvidence(amount, span = "", raw = "") {
   const forms = [String(amount), amount.toFixed(2)];
   return forms.some((f) => new RegExp(`(^|[^\\d])${f.replace(".", "\\.")}([^\\d]|$)`).test(hay));
 }
+

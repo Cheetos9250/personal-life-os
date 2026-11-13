@@ -18,6 +18,22 @@ function addDays({ y, m, d }, n) {
 const pad = (n) => String(n).padStart(2, "0");
 export const isoDate = (p) => `${p.y}-${pad(p.m)}-${pad(p.d)}`;
 
+// Validate calendar values as well as their shape; Date parsing alone normalizes
+// impossible days (for example February 31) into the following month.
+export function isIsoDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function isBkkDateTime(value) {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\+07:00$/.test(value) &&
+    isIsoDate(value.slice(0, 10));
+}
+
+export const isDueDate = (value) => isIsoDate(value) || isBkkDateTime(value);
+
 /** Resolve a Thai date phrase. Returns {dates:[iso...], ambiguous:boolean} or null. */
 export function resolveDate(text, now) {
   const today = bkkParts(now);
@@ -31,7 +47,8 @@ export function resolveDate(text, now) {
   if (iso) {
     let y = +iso[3];
     if (y > 2400) y -= 543; // Buddhist Era → CE
-    return one({ y, m: +iso[2], d: +iso[1] });
+    const date = { y, m: +iso[2], d: +iso[1] };
+    return isIsoDate(isoDate(date)) ? one(date) : null;
   }
 
   for (const [name, dow] of DAYS) {
@@ -71,3 +88,4 @@ export function resolveTime(text) {
 }
 
 export const toBkkIso = (date, time) => `${date}T${time}:00+07:00`;
+
