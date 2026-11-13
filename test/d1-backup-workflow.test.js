@@ -35,11 +35,15 @@ test("D1 backup workflow: read-only against Cloudflare", () => {
 
 test("D1 backup workflow: fails closed before the first Cloudflare call", () => {
   const firstWrangler = code.indexOf("npx wrangler");
-  for (const guard of ['test -n "$TOKEN"', 'test -n "$ACCOUNT"', 'test "${#BACKUP_PASSPHRASE}" -ge 20', 'echo "::error::Unknown backup target'])
+  for (const guard of ['test -n "$CLOUDFLARE_API_TOKEN"', 'test -n "$CLOUDFLARE_ACCOUNT_ID"', 'test "${#BACKUP_PASSPHRASE}" -ge 20', 'echo "::error::Unknown backup target'])
     assert.ok(code.indexOf(guard) > -1 && code.indexOf(guard) < firstWrangler, guard);
-  // Staging and production credentials are never mixed.
-  assert.match(code, /staging\)\s+DB_NAME="plos-db-staging"[^\n]*\n\s+TOKEN="\$STAGING_CLOUDFLARE_API_TOKEN"/);
-  assert.match(code, /production\)\s+DB_NAME="plos-db"[^\n]*\n\s+TOKEN="\$PROD_CLOUDFLARE_API_TOKEN"/);
+  // GitHub injects ONLY the selected target's token/account ID into the job.
+  // Explicit target predicates prevent a missing staging secret from falling back to production.
+  assert.match(code, /CLOUDFLARE_API_TOKEN: \\$\\{\\{ \\(inputs\\.target == 'staging' && secrets\\.STAGING_CLOUDFLARE_API_TOKEN\\) \\|\\| \\(inputs\\.target == 'production' && secrets\\.CLOUDFLARE_API_TOKEN\\) \\}\\}/);
+  assert.match(code, /CLOUDFLARE_ACCOUNT_ID: \\$\\{\\{ \\(inputs\\.target == 'staging' && secrets\\.STAGING_CLOUDFLARE_ACCOUNT_ID\\) \\|\\| \\(inputs\\.target == 'production' && secrets\\.CLOUDFLARE_ACCOUNT_ID\\) \\}\\}/);
+  assert.doesNotMatch(code, /^\\s+(PROD_CLOUDFLARE_|STAGING_CLOUDFLARE_)/m);
+  assert.doesNotMatch(code, /CLOUDFLARE_API_TOKEN=\\\"\\$STAGING_CLOUDFLARE/);
+
 });
 
 test("D1 backup workflow: no secret or data leakage paths", () => {
