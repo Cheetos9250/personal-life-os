@@ -216,7 +216,9 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "tasks" && p[2] && method === "POST" && p[3] === "action") {
     const t = await store.get(p[2]);
     if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
-    const next = { start: "in_progress", pause: "paused", complete: "done", reopen: "todo" }[body.action];
+    // Only explicit actions are valid; inherited Object properties are not.
+    const transitions = { start: "in_progress", pause: "paused", complete: "done", reopen: "todo" };
+    const next = Object.hasOwn(transitions, body.action) ? transitions[body.action] : null;
     if (!next) return err(400, "invalid_action", "action ไม่ถูกต้อง");
     if (t.status === next) return J(t); // Idempotent action: no fake audit entry.
     const at = nextTaskRevision(t.updated_at);
