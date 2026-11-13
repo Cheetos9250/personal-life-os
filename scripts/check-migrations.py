@@ -21,7 +21,7 @@ def validate(c, seeded=False):
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     names = {"captures","capture_items","tasks","events","transactions",
              "sync_state","external_tasks","app_sessions","activity_log","login_attempts",
-             "balance_accounts","account_balance_snapshots"}
+             "balance_accounts","account_balance_snapshots","routine_entries"}
     assert names <= tables, f"Missing tables: {names - tables}"
     def cols(table):
         return {r[1] for r in c.execute("PRAGMA table_info(" + table + ")")}
@@ -31,6 +31,7 @@ def validate(c, seeded=False):
     assert {"ai_status","retry_count"} <= cols("captures")
     assert {"user_email","kind","archived_at"} <= cols("balance_accounts")
     assert {"account_id","balance_satang","idempotency_key","deleted_at"} <= cols("account_balance_snapshots")
+    assert {"status","entry_date","occurred_at","version","last_action_id","source_capture_id"} <= cols("routine_entries")
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert list(c.execute("PRAGMA foreign_key_check")) == []
     if seeded:
@@ -60,3 +61,4 @@ for migration in migrations[4:]: run(upgrade, migration)
 validate(upgrade, seeded=True)
 print(f"PASS: upgrade existing Notion rows from 0004 through {len(migrations):04d}")
 print("PASS: all checks offline; no production credentials or data")
+

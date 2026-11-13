@@ -60,12 +60,15 @@ function harness(fetchImpl) {
   const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8")
     .replace('import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";',
       'const { createEphemeralQueue, purgeLegacyPersistentQueue } = globalThis.__queue;')
+    .replace('import { initRoutineUI } from "./routines.js";',
+      'const { initRoutineUI } = globalThis.__routineUI;')
     .replace('import { initBalanceUI } from "./balances.js";',
       'const { initBalanceUI } = globalThis.__balanceUI;') +
     '\nglobalThis.__testing = { flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
   const context = {
     document: doc, window: win, navigator: nav, fetch: fetchImpl,
     crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
+    __routineUI: { initRoutineUI: () => ({ load:async()=>{}, clear(){} }) },
     __balanceUI: { initBalanceUI: () => ({ load:async()=>{}, clear(){}, prefill(){} }) },
     setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, Date,
   };

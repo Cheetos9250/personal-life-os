@@ -100,6 +100,31 @@
       <ul class="plain list" id="finList"></ul>
     </section>
 
+    <section id="view-life" class="view" hidden aria-labelledby="routineHeading">
+      <h2 id="routineHeading">กิจวัตรของคุณ</h2>
+      <p class="why">วางแผนไว้ก่อน แล้วบอกเมื่อทำจริง การวางแผนยังไม่นับว่าทำแล้ว</p>
+      <div class="routine-toolbar">
+        <label>วันที่ดูรายการ <input type="date" id="routineDate" aria-label="วันที่ดูกิจวัตร"></label>
+        <button type="button" id="routineRefresh" class="btn ghost">โหลดรายการอีกครั้ง</button>
+      </div>
+      <p id="routineSummary" role="status" aria-live="polite" class="why"></p>
+      <ul id="routineList" class="tasks routine-list"></ul>
+      <p id="routineEmpty" class="card empty" hidden>ยังไม่มีแผนหรือกิจวัตรที่บันทึกสำหรับวันนี้ เพิ่มรายการด้านล่างได้</p>
+      <p id="routineLimit" class="why" hidden></p>
+      <form id="routineForm" class="card routine-form">
+        <h3>เพิ่มแผนหรือบันทึกสิ่งที่ทำ</h3>
+        <label>กิจกรรม <input id="routineActivity" type="text" maxlength="120" autocomplete="off" required placeholder="เช่น อ่านบัญชี หรือแปรงฟัน"></label>
+        <label>หมวด <select id="routineCategory"><option value="personal">ชีวิตประจำวัน</option><option value="study">การเรียน</option><option value="self_care">ดูแลตัวเอง</option><option value="exercise">ออกกำลังกาย</option><option value="other">อื่น ๆ</option></select></label>
+        <label>สถานะ <select id="routineStatus"><option value="planned">วางแผนไว้</option><option value="done">ทำแล้ว (ต้องยืนยัน)</option></select></label>
+        <label>วันที่ของรายการ <input id="routineEntryDate" type="date" required></label>
+        <label id="routineOccurrenceField" hidden>เวลาที่ทำจริง (เวลาไทย) <input id="routineOccurred" type="datetime-local" step="60"></label>
+        <label>หมายเหตุ <textarea id="routineNotes" maxlength="1000" rows="2" autocomplete="off"></textarea></label>
+        <button id="routineSubmit" class="btn" type="submit">บันทึกแผน</button>
+      </form>
+      <p id="routineMessage" class="why" role="status" aria-live="polite"></p>
+      <p class="why">ข้อมูลนี้เป็นบันทึกกิจวัตรใน Life OS ข้อความกิจวัตรที่ส่งทาง Quick Capture ยังเก็บเป็นโน้ต และยังไม่ได้ซิงก์กับ Routine Tracker ใน Notion</p>
+    </section>
+
     <section id="view-placeholder" class="view" hidden>
       <div class="card empty"><p id="phText"></p></div>
     </section>

@@ -57,6 +57,85 @@ async function main() {
       }finally{await context.close();}
     }
 
+    // Manual routines run against real local Worker/D1, never a model or Notion.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const navigate=async()=>{
+          await page.locator(page.viewportSize().width<900?'button.tab[data-view="life"]':'button.nav-item[data-view="life"]').click();
+          await page.locator("#view-life").waitFor({state:"visible"});
+          await page.waitForFunction(()=>!document.querySelector("#routineRefresh").disabled);
+        };
+        await navigate();
+        assert.equal(await page.locator("#routineStatus").inputValue(),"planned");
+        assert.equal(await page.locator("#routineOccurrenceField").isVisible(),false);
+        await page.locator("#routineActivity").fill("Synthetic routine <img src=x>");
+        await page.locator("#routineCategory").selectOption("study");
+        await page.locator("#routineNotes").fill("Synthetic private note");
+        const saved=page.waitForResponse(r=>r.url().endsWith("/api/routines")&&r.request().method()==="POST");
+        await page.locator("#routineSubmit").click();
+        const response=await saved;assert.equal(response.status(),201);
+        const original=response.request().postDataJSON();
+        const record=(await response.json()).entry;
+        const row=page.locator(`#routineList li[data-routine-id="${record.id}"]`);
+        await row.waitFor({state:"visible"});
+        assert.equal(await row.locator("img").count(),0);
+        assert.match(await row.textContent(),/Synthetic routine <img src=x>/);
+        assert.equal(record.status,"planned");assert.equal(record.occurred_at,null);
+        const replay=await page.request.post(BASE+"/api/routines",{headers:{"x-requested-with":"plos"},data:original});
+        assert.equal(replay.status(),200);assert.equal((await replay.json()).result,"already_recorded");
+        assert.equal(await page.locator("#routineList li").count(),1);
+        page.once("dialog",dialog=>dialog.dismiss());
+        await row.locator('[data-routine-action="complete"]').click();
+        assert.match(await row.textContent(),/วางแผน/);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="complete"]').click();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        await page.reload({waitUntil:"domcontentloaded"});
+        await navigate();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        // A second device changes the version. Stale UI must show a conflict,
+        // refresh, and never falsely report that its own mutation succeeded.
+        const changed=await page.request.post(BASE+`/api/routines/${record.id}/reopen`,{headers:{"x-requested-with":"plos"},data:{confirm:true,expected_version:2}});
+        assert.equal(changed.status(),200);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="reopen"]').click();
+        await page.waitForFunction(()=>document.querySelector("#routineMessage")?.textContent?.includes("รายการเปลี่ยนจากอีกเครื่อง"));
+        await row.locator('[data-routine-action="complete"]').waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="complete"]').click();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.dismiss());
+        await row.locator('[data-routine-action="delete"]').click();
+        assert.equal(await row.count(),1);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="delete"]').click();
+        await row.waitFor({state:"detached"});
+        const exported=await (await page.request.get(BASE+"/api/export")).json();
+        const tombstone=exported.routine_entries.find(r=>r.id===record.id);
+        assert.ok(tombstone.deleted_at,"Routine deletion must remain auditable in export");
+        assert.ok(exported.activity_log.some(r=>r.entity_id===record.id&&r.action==="routine_delete"));
+        for(const width of [390,820,1280]){
+          await page.setViewportSize({width,height:900});await navigate();
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`Routine UI overflows at ${width}px`);
+        }
+        await page.locator("#routineActivity").fill("PRIVATE ROUTINE DRAFT");
+        await page.locator("#routineNotes").fill("PRIVATE ROUTINE NOTE");
+        await page.route("**/api/logout",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic logout unavailable"})}));
+        await page.locator('button.nav-item[data-view="more"]').click();
+        await page.locator("#logout").click();
+        await page.locator("#login").waitFor({state:"visible"});
+        assert.equal(await page.locator("#routineActivity").inputValue(),"");
+        assert.equal(await page.locator("#routineNotes").inputValue(),"");
+        assert.equal(await page.locator("#routineDate").inputValue(),"");
+        assert.equal(await page.locator("#routineList").textContent(),"");
+        assert.equal(await page.locator("#routineMessage").textContent(),"");
+        console.log("PASS [browser] manual routines: plan, confirm, persist, conflict, reopen, soft delete, export and logout privacy");
+      } finally { await context.close(); }
+    }
+
     // Actual browser offline events and fetch, with mock classification to
     // verify client queue logic deterministically and without a Workers AI bill.
     {
@@ -155,8 +234,8 @@ async function main() {
           return out;
         });
         const approved=new Set(["/","/index.html","/styles.css","/app.js",
-          "/balances.js","/offline-queue.js","/manifest.json","/icon.svg"]);
-        assert.ok(paths.length>=8,"The public application shell should be cached");
+          "/balances.js","/routines.js","/offline-queue.js","/manifest.json","/icon.svg"]);
+        assert.ok(paths.length>=9,"The public application shell should be cached");
         assert.ok(paths.every(x=>approved.has(new URL(x.url).pathname)),
           "The Service Worker must only cache approved public shell assets");
         assert.ok(paths.every(x=>!new URL(x.url).search),

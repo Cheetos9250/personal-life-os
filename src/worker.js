@@ -3,6 +3,7 @@ import { authenticate } from "./auth.js";
 import { passphraseConfigured, passphraseMatches, makeSession, readSession,
   registerSession, revokeSession, revokeAllSessions, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
 import { d1Store, tableFor } from "./store.js";
+import { handleRoutinesApi } from "./routines.js";
 import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
@@ -273,13 +274,16 @@ export async function handleApi(request, env, url, deps = {}) {
     return J(await syncNotionTasks(env, auth.email, deps.fetch));
   }
 
+  // ---- Manual routines: plans and explicit completed entries ----
+  if (p[1] === "routines") return handleRoutinesApi(db, auth.email, method, p, body, url);
+
   // ---- Activity log, export, settings ----
   if (p[1] === "activity" && method === "GET") {
     return J({ items: (await db.prepare("SELECT at,actor,action,entity_type,entity_id,detail_json FROM activity_log WHERE user_email=? ORDER BY at DESC LIMIT 100").bind(auth.email).all()).results });
   }
   if (p[1] === "export" && method === "GET") {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
-    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots"])
+    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "routine_entries"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
