@@ -93,3 +93,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - `normalize.js` now treats a present but unparseable time phrase as missing information. A model-supplied `time_hint` is considered **only** when no time phrase was provided, and only if the hint is a valid bounded HH:MM clock value.
 - New `test/invalid-time-hint-capture.test.js` covers user words vs model hints, unsafe/integer hints and end-to-end capture/inbox confirmation. Raw user input remains saved for review, while no event is created without explicit correction.
 - This is synthetic CI-only work on draft PR #19. No AI provider, production data, Notion or deployment touched.
+
+## Explicit malformed task-deadline times require review — 2026-11-13
+- `normalize.js` distinguishes a **date-only** deadline (defaults to 23:59 Bangkok) from a deadline with an explicit but unparsable clock phrase. The latter is flagged as missing `due` and left in Inbox for user correction.
+- This avoids silently turning a request such as `พรุ่งนี้บ่าย12โมง` into a 23:59 deadline when the intended hour is invalid.
+- Added `test/task-due-time-integrity.test.js` with valid end-of-day and explicit-time cases, invalid hours and end-to-end capture/inbox no-write verification. Isolated synthetic tests only, not permission to merge/deploy.
