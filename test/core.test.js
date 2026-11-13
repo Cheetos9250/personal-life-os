@@ -164,3 +164,31 @@ test("questions are answered, never saved as records", async () => {
   assert.equal(r.items[0].status, "answer_only");
   assert.equal(store.rows.size, 0);
 });
+
+test("BALANCE: deterministic financial interpretation recognises stock not flow",async()=>{
+  const {isStandaloneBalanceSnapshot,balanceAmount,isBalanceEvidence}=await import("../src/core/financeIntent.js");
+  for(const s of ["ยอดคงเหลือ 321.45 บาท","เงินคงเหลือ 452.10","เงินในบัญชีมี 1,235.50 บาท","account balance 250.00","เงินเหลือ 200 บาท"]){
+    assert.equal(isStandaloneBalanceSnapshot(s),true,s);
+    assert.ok(balanceAmount(s)>0,s);
+  }
+  for(const s of ["ได้รับเงิน 321.45 บาท","ซื้อข้าว 50 บาท","เงินคงเหลือ 200 แล้วซื้อข้าว 50 บาท"]){
+    assert.equal(isStandaloneBalanceSnapshot(s),false,s);
+  }
+  assert.equal(isBalanceEvidence("เงินคงเหลือ"),true);
+});
+
+test("BALANCE: mixed evidence excludes same-price balance but preserves distinct income",async()=>{
+  const {isStandaloneBalanceSnapshot,isBalanceTransaction}=await import("../src/core/financeIntent.js");
+  const raw="เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท";
+  assert.equal(isStandaloneBalanceSnapshot(raw),false);
+  assert.equal(isBalanceTransaction({data:{amount:749.11},evidence_span:"749.11"},raw),true);
+  assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:raw},raw),false);
+  assert.equal(isBalanceTransaction({data:{amount:200},evidence_span:"ได้ทุน 200 บาท"},raw),false);
+});
+
+test("BALANCE: adjacent expense-like words prevent swallowing multi-intent captures",async()=>{
+  const {isStandaloneBalanceSnapshot}=await import("../src/core/financeIntent.js");
+  assert.equal(isStandaloneBalanceSnapshot("เงินคงเหลือ 749.11 บาท และค่ากาแฟ 50 บาท"),false);
+  assert.equal(isStandaloneBalanceSnapshot("ซื้อข้าว 65 บาท แล้วเงินเหลือ 500 บาท"),false);
+  assert.equal(isStandaloneBalanceSnapshot("เงินคงเหลือ 749.11 บาท"),true);
+});

@@ -35,11 +35,16 @@
         <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า">⋯</button>
       </div>
     </header>
+    <div id="pendingCapture" class="inbox-banner" role="status" hidden>
+      <span id="pendingCaptureText"></span>
+      <button type="button" class="btn small" id="retryPending">ลองส่งอีกครั้ง</button>
+    </div>
 
     <section id="view-today" class="view">
       <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
         <span id="inboxText"></span><span aria-hidden="true">›</span>
       </a>
+      <div id="notionWarning" class="inbox-banner" role="status" hidden></div>
       <div class="card next" id="nextCard"></div>
       <div class="grid">
         <div>
@@ -88,6 +93,7 @@
         <h2>ข้อมูลของฉัน</h2>
         <a class="btn ghost" href="/api/export" download>ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a>
         <button class="btn quiet" id="logout">ออกจากระบบเครื่องนี้</button>
+        <button class="btn quiet" id="logoutAll">ออกจากระบบทุกเครื่อง</button>
       </div>
       <div class="card">
         <h2>Activity Log</h2>
@@ -106,7 +112,7 @@
       <p class="hint">พิมพ์ได้เลย เช่น <em>กินข้าว 65 วันนี้มีประชุมตอน 13:00</em><br>หรือถาม <em>เดือนนี้ใช้เงินไปเท่าไหร่</em></p>
     </div>
     <form class="composer" id="composer">
-      <textarea id="input" rows="2" maxlength="2000" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
+      <textarea id="input" rows="2" maxlength="2000" autocomplete="off" autocorrect="off" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
       <button class="send" type="submit" aria-label="ส่ง">ส่ง</button>
     </form>
     <div class="kbd-hint desktop-only">Ctrl/⌘ + K เพื่อเปิดจากทุกหน้า</div>
@@ -126,8 +132,10 @@
     <div class="brand-big">Life OS</div>
     <p>ใส่รหัสผ่านของแอป</p>
     <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
+    <label class="row"><span>ใช้คอมสาธารณะ (แนะนำ)<small>เซสชันหมดอายุใน 2 ชั่วโมง และไม่สร้างคุกกี้ถาวร</small></span><input type="checkbox" id="publicDevice" checked></label>
     <button class="btn" type="submit">เข้าสู่ระบบ</button>
     <div class="login-err" id="loginErr" role="alert"></div>
+    <p id="loginPending" role="status" hidden></p>
   </form>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

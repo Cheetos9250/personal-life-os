@@ -1,0 +1,56 @@
+name: Staging preflight (no deploy)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Verify isolated Staging config and manual Production gate
+        run: node scripts/staging-preflight.mjs --fixture
+      - name: Test all SQL migrations against local SQLite
+        run: |
+          python3 -B scripts/check-migrations.py
+          python3 -B scripts/check-staging-recovery.py
+      - name: Compile isolated Staging Worker without deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+        run: |
+          trap 'rm -f wrangler.preflight.toml wrangler.staging.preflight.toml' EXIT
+          node scripts/staging-resource-guard.mjs --fixture
+          npx wrangler deploy --config wrangler.staging.preflight.toml --env staging --dry-run --outdir .wrangler/staging-preflight
+      - name: Boot real local Worker and ephemeral local D1, then exercise auth over HTTP
+        env:
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+        run: |
+          set -euo pipefail
+          node scripts/staging-resource-guard.mjs --fixture
+          trap 'kill "${WRANGLER_PID:-}" 2>/dev/null || true; rm -f wrangler.staging.preflight.toml' EXIT
+          npx wrangler d1 migrations apply plos-db-staging --config wrangler.staging.preflight.toml --env staging --local --persist-to .wrangler/staging-local
+          npx wrangler dev --config wrangler.staging.preflight.toml --env staging --local --port 8787 --persist-to .wrangler/staging-local --var APP_PASSPHRASE:synthetic-ci-not-a-real-credential-1234 --log-level error > "$RUNNER_TEMP/staging-local-worker.log" 2>&1 &
+          WRANGLER_PID=$!
+          READY=false
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8787/api/health > /dev/null 2>&1; then READY=true; break; fi
+            if ! kill -0 "$WRANGLER_PID" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$READY" != true ]; then
+            echo "::error::Local Wrangler Worker failed to start"
+            tail -n 80 "$RUNNER_TEMP/staging-local-worker.log"
+            exit 1
+          fi
+          node scripts/staging-local-smoke.mjs

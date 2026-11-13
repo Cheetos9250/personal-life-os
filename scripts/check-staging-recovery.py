@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Offline SQLite backup and restore rehearsal with SYNTHETIC data only.
+
+This is not a claim to have exercised Cloudflare D1 Time Travel.
+"""
+import sqlite3
+from pathlib import Path
+
+MIGRATIONS = sorted(Path("migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
+assert len(MIGRATIONS) == 8
+NOW = "2026-11-12T09:00:00Z"
+
+def db():
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+original = db()
+for file in MIGRATIONS:
+    original.executescript(file.read_text(encoding="utf-8"))
+
+original.execute("""INSERT INTO external_tasks
+  (id,user_email,source,source_id,title,status,synced_at)
+  VALUES ('ext-001','owner','notion','synthetic-001','Synthetic exercise','open',?)""", (NOW,))
+original.execute("""INSERT INTO sync_state
+  (user_email,source,last_ok_at,open_count)
+  VALUES ('owner','notion',?,1)""", (NOW,))
+original.execute("""INSERT INTO captures
+  (id,idempotency_key,user_email,source,text,created_at)
+  VALUES ('capture-001','idem-synthetic-001','owner','quick_capture','Synthetic note only',?)""", (NOW,))
+original.execute("""INSERT INTO app_sessions
+  (sid,user_email,mode,issued_at,expires_at)
+  VALUES ('session-synthetic','owner','public',?,'2026-11-12T11:00:00Z')""", (NOW,))
+original.execute("""INSERT INTO activity_log
+  (id,user_email,at,actor,action)
+  VALUES ('audit-001','owner',?,'system','synthetic_backup')""", (NOW,))
+original.commit()
+
+def verify(snapshot):
+    assert snapshot.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert list(snapshot.execute("PRAGMA foreign_key_check")) == []
+    assert snapshot.execute("SELECT title FROM external_tasks WHERE id='ext-001'").fetchone() == ("Synthetic exercise",)
+    assert snapshot.execute("SELECT open_count FROM sync_state WHERE user_email='owner'").fetchone() == (1,)
+    assert snapshot.execute("SELECT text FROM captures WHERE id='capture-001'").fetchone() == ("Synthetic note only",)
+    assert snapshot.execute("SELECT mode FROM app_sessions WHERE sid='session-synthetic'").fetchone() == ("public",)
+    assert snapshot.execute("SELECT action FROM activity_log WHERE id='audit-001'").fetchone() == ("synthetic_backup",)
+
+verify(original)
+
+# Snapshot BEFORE a simulated destructive mistake.
+snapshot = db()
+original.backup(snapshot)
+verify(snapshot)
+
+# Simulate unintended deletions/corruption in a running instance.
+original.execute("DELETE FROM activity_log WHERE id='audit-001'")
+original.execute("DELETE FROM captures WHERE id='capture-001'")
+original.execute("DELETE FROM external_tasks WHERE id='ext-001'")
+original.execute("UPDATE app_sessions SET revoked_at=? WHERE sid='session-synthetic'", (NOW,))
+original.commit()
+assert original.execute("SELECT COUNT(*) FROM external_tasks WHERE id='ext-001'").fetchone()[0] == 0
+
+# Restore to a NEW, independent database rather than modifying production.
+recovered = db()
+snapshot.backup(recovered)
+verify(recovered)
+assert original.execute("SELECT COUNT(*) FROM external_tasks WHERE id='ext-001'").fetchone()[0] == 0
+
+# Also confirm a portable SQL export is internally consistent.
+exported = "\n".join(snapshot.iterdump())
+from_export = db()
+from_export.executescript(exported)
+verify(from_export)
+
+print("PASS: synthetic SQLite backup captured consistent app, auth and Notion state")
+print("PASS: restore to a separate database recovered all seeded records and audit history")
+print("PASS: SQL dump re-import verified integrity and foreign keys")
+print("NOTE: D1 Time Travel must still be rehearsed on real isolated Staging")

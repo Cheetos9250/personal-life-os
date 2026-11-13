@@ -1,6 +1,7 @@
 // Personal Life OS — Phase 1 Worker (API + static PWA).
 import { authenticate } from "./auth.js";
-import { passphraseConfigured, passphraseMatches, makeSession, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
+import { passphraseConfigured, passphraseMatches, makeSession, readSession,
+  registerSession, revokeSession, revokeAllSessions, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
 import { d1Store, tableFor } from "./store.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
@@ -19,7 +20,7 @@ const nowIso = () => new Date().toISOString();
 
 export default {
   async scheduled(event, env, ctx) {
-    if (notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
+    if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
     if (event.cron === "15 0 * * *")
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
   },
@@ -47,11 +48,35 @@ export async function handleApi(request, env, url, deps = {}) {
     const ok = await passphraseMatches(env, body.passphrase);
     await recordAttempt(env.DB, ip, ok);
     if (!ok) return err(401, "wrong_passphrase", "รหัสผ่านไม่ถูกต้อง");
-    const s = await makeSession(env);
-    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge) } });
+    // Fail safe: public computer mode unless explicitly opting into personal.
+    const publicDevice = body.public_device !== false;
+    const s = await makeSession(env, undefined, 30, { publicDevice });
+    try { await registerSession(env.DB, s); }
+    catch { return err(503, "auth_store_unavailable", "ยังไม่สามารถเปิดเซสชันได้"); }
+    return new Response(JSON.stringify({ ok: true, mode: s.mode }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge),
+    } });
   }
   if (url.pathname === "/api/logout" && request.method === "POST") {
-    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie() } });
+    if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "ระบบล็อกอินยังไม่พร้อม");
+    const token = await readSession(request, env);
+    try { if (token) await revokeSession(env.DB, token.sid); }
+    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากระบบไม่ได้"); }
+    return new Response(JSON.stringify({ ok: true }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
+    } });
+  }
+  if (url.pathname === "/api/logout-all" && request.method === "POST") {
+    if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
+    const auth = await authenticate(request, env, deps.fetch);
+    if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
+    if (!auth.sessionId) return err(400, "auth_mode_not_supported", "ออกจากทุกเครื่องใช้ได้ในโหมดรหัสผ่าน");
+    try { await revokeAllSessions(env.DB); }
+    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากทุกเครื่องไม่ได้"); }
+    return new Response(JSON.stringify({ ok: true }), { headers: {
+      "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
+    } });
   }
   const auth = await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
@@ -118,8 +143,20 @@ export async function handleApi(request, env, url, deps = {}) {
     const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
     let ext = [];
+    let notionSync = null;
     if (notionConfigured(env)) {
       const st = await notionStatus(db, auth.email);
+      const importedAt = st?.last_import_at || st?.last_ok_at || null;
+      const okAt = importedAt ? Date.parse(importedAt) : NaN;
+      const recent = await db.prepare("SELECT at,detail_json FROM activity_log WHERE user_email=? AND action='notion_tasks_hidden' AND at>=? ORDER BY at DESC LIMIT 1")
+        .bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
+      let hiddenCount = 0;
+      try { hiddenCount = Math.max(0, Number(JSON.parse(recent?.detail_json || "{}").count || 0)); }
+      catch { /* Ignore old malformed logs. */ }
+      notionSync = { last_ok_at: st?.last_ok_at || null, last_import_at: importedAt,
+        last_error: st?.last_error || null, recent_hidden_count: hiddenCount,
+        recent_hidden_at: recent?.at || null,
+        stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
       ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
@@ -130,7 +167,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const nowStr = toBkk(new Date());
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
-      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop });
+      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync });
   }
 
   // ---- Tasks (PLAN-06) ----

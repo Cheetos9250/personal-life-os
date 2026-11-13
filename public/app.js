@@ -1,20 +1,30 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
+import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
-const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", routine_log: "กิจวัตร", study_update: "การเรียน" };
+const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", balance_snapshot: "ยอดเงินคงเหลือ", routine_log: "กิจวัตร", study_update: "การเรียน" };
 const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
-  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว" };
+  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว", not_recorded: "ยังไม่บันทึกเป็นธุรกรรม" };
 const REASON = { default_applied: "ใช้เวลาจบเริ่มต้น", conflict: "ชนกับนัดหมายที่ล็อกไว้", possible_duplicate: "อาจซ้ำกับรายการก่อนหน้า", amount_over_limit: "ยอดเกินเพดานบันทึกอัตโนมัติ",
   income: "รายรับต้องยืนยัน", medium_confidence: "AI ไม่แน่ใจนัก", low_confidence: "AI ไม่แน่ใจ", missing_fields: "ข้อมูลไม่ครบ", validation_issue: "ข้อมูลไม่ผ่านการตรวจ",
   emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์", ai_fallback: "โหมดสำรอง: ตรวจก่อนบันทึก" };
 const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
 
+// Ignore responses from prior authenticated views after a logout or expiry.
+let authEpoch = 0, loginLocked = false, logoutPending = false, logoutAllPending = false, manualRetryRequired = false;
+const staleSession = () => Object.assign(new Error("stale_session"), { code: "stale_session" });
 async function api(path, opts = {}) {
+  if (loginLocked) throw staleSession();
+  const epoch = authEpoch;
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = null; try { data = await res.json(); } catch {}
-  if (res.status === 401 && data?.error === "login_required") { showLogin(); throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data }); }
+  if (epoch !== authEpoch || loginLocked) throw staleSession();
+  if (res.status === 401 && data?.error === "login_required") {
+    showLogin("expired");
+    throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data });
+  }
   if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
   return data;
 }
@@ -30,24 +40,59 @@ const PH = { study: "Study จะเชื่อมกับ Study OS และ 
   life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
 let view = "today";
 function show(v) {
+  if (loginLocked) return;
   view = v;
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance(); }
-  else if (v === "more") { $("#view-more").hidden = false; loadMore(); }
+  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
 // ---------- Today ----------
+function notionWarningText(s) {
+  if (!s) return "";
+  const parts = [];
+  if (s.last_error === "notion_suspicious_drop") {
+    parts.push("งานใน Notion ลดลงมาก ระบบนำเข้างานใหม่แล้ว แต่กำลังตรวจซ้ำก่อนซ่อนงานเก่า");
+  } else if (s.stale) {
+    const error = s.last_error;
+    const why = error === "notion_http_429" ? "Notion จำกัดการเรียกข้อมูลชั่วคราว"
+      : error === "notion_http_401" || error === "notion_http_403" ? "สิทธิ์เชื่อมต่อ Notion มีปัญหา"
+      : error === "notion_incomplete_page_limit" ? "มีงานมากกว่าขีดจำกัดการซิงก์"
+      : error ? "การเชื่อมต่อ Notion ขัดข้อง" : "ยังไม่เคยซิงก์สำเร็จหรือข้อมูลเกิน 30 นาที";
+    parts.push("ข้อมูล Notion อาจไม่ครบ: " + why);
+  }
+  if (s.recent_hidden_count > 0) {
+    parts.push("ระบบซ่อนงานที่ไม่พบใน Notion " + s.recent_hidden_count + " รายการใน 24 ชม.ที่ผ่านมา โปรดตรวจสอบใน Notion");
+  }
+  return parts.join(" · ");
+}
+function notionLastImport(s) {
+  if (!s?.last_import_at && !s?.last_ok_at) return "ยังไม่เคยนำเข้าข้อมูลสำเร็จ";
+  const date = new Date(s.last_import_at || s.last_ok_at);
+  return Number.isNaN(date.getTime()) ? "ไม่ทราบเวลานำเข้าล่าสุด"
+    : "นำเข้าล่าสุด " + date.toLocaleString("th-TH", { dateStyle:"short", timeStyle:"short" });
+}
+
 async function loadToday() {
   let d;
-  try { d = await api("/api/today"); } catch (e) { $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`; return; }
+  try { d = await api("/api/today"); } catch (e) {
+    if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`;
+    return;
+  }
   const dt = new Date(`${d.date}T12:00:00+07:00`);
   $("#dateLabel").textContent = dt.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
+  const notionWarn = $("#notionWarning");
+  if (notionWarn) {
+    const message = notionWarningText(d.notion_sync);
+    notionWarn.hidden = !message;
+    notionWarn.textContent = message ? message + " · " + notionLastImport(d.notion_sync) : "";
+  }
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} รายการรอคุณตรวจ`;
   const n = d.next_action, ev = d.next_event;
@@ -86,15 +131,36 @@ async function loadFinance() {
   const max = Math.max(1, ...Object.values(d.by_category_thb));
   $("#finCats").innerHTML = Object.entries(d.by_category_thb).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<li><span>${esc(k)}</span><span class="bar" style="width:${(v / max) * 100}%"></span><span class="v">${thb(v)}</span></li>`).join("") || "<li><span>ยังไม่มีรายจ่าย</span></li>";
-  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b></li>`).join("");
+  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b><button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="ลบรายการ ${esc(t.description || t.category)} ${thb(t.amount_thb)}">ลบ</button></li>`).join("");
 }
+$("#finList").addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-delete-txn]");
+  if (!button || button.disabled) return;
+  const record = button.closest("li");
+  const description = record?.querySelector("span")?.textContent || "รายการนี้";
+  if (!confirm(`ยืนยันลบ${description} ออกจากประวัติการเงิน?\nระบบจะเก็บประวัติการลบไว้ และการลบนี้ไม่เกี่ยวกับยอดเงินจริงในธนาคาร`)) return;
+  button.disabled = true;
+  try {
+    await api(`/api/records/${encodeURIComponent(button.dataset.deleteTxn)}`, { method: "DELETE", body: { confirm: true } });
+    await loadFinance();
+    if (view === "today") loadToday();
+    toast("ลบรายการจากบันทึกการเงินแล้ว");
+  } catch (e) {
+    button.disabled = false;
+    toast(e?.message || "ลบไม่สำเร็จ");
+  }
+});
 
 // ---------- More ----------
 async function loadMore() {
   const s = await api("/api/settings");
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
   const ns = await api("/api/notion/status").catch(() => null);
-  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" : ns.last_error ? `ซิงก์ล่าสุดมีปัญหา: ${ns.last_error}` : ns.last_ok_at ? `ซิงก์ล่าสุด ${new Date(ns.last_ok_at).toLocaleString("th-TH")} · งานค้าง ${ns.open_count} งาน` : "รอซิงก์ครั้งแรก";
+  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" :
+    notionLastImport(ns) + (ns.last_error === "notion_suspicious_drop" ?
+      " · งานลดลงมาก ระบบกำลังตรวจซ้ำก่อนซ่อนงานเก่า" :
+      ns.last_error ? " · การซิงก์มีปัญหา กรุณาตรวจสอบสิทธิ์หรือการเชื่อมต่อ" : "") +
+      (ns.open_count != null ? " · จำนวนงานอ้างอิงล่าสุด " + ns.open_count : "");
   $("#notionSync").hidden = !ns?.configured;
   const a = await api("/api/activity");
   $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("th-TH"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
@@ -114,12 +180,55 @@ $("#scrim").addEventListener("click", closeCapture);
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } });
 
-const QKEY = "plos-queue";
-const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch { return []; } };
-const writeQ = (q) => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch {} };
+// Pending captures are deliberately TAB-ONLY. Never persist raw personal text.
+const pendingQueue = createEphemeralQueue();
+let removedLegacyQueue = false;
+try { removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage); }
+catch { /* Storage may be disabled by privacy or public-computer browser policies. */ }
+function clearCaptureSession({ discardPending = true } = {}) {
+  if (discardPending) pendingQueue.clear();
+  input.value = "";
+  feed.replaceChildren();
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "พิมพ์บันทึกใหม่ได้ที่นี่";
+  feed.append(hint);
+  for (const id of ["nextCard","timeline","tasks","doneList","finCats","finList",
+    "activity","inboxText","spendToday","finExpense","finIncome","notionStatus","notionWarning",
+    "dateLabel","taskCount","doneSummary","phText"]) {
+    const node = document.getElementById(id);
+    if (node) node.replaceChildren();
+  }
+  for (const id of ["setLimit","setUndo","setEvMin"]) {
+    const node = document.getElementById(id);
+    if (node) node.value = "";
+  }
+  const stop = document.getElementById("setStop");
+  if (stop) stop.checked = false;
+  for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
+    const node = document.getElementById(id);
+    if (node) node.hidden = true;
+  }
+  closeCapture();
+  updatePendingUI();
+}
+function updatePendingUI() {
+  const count = pendingQueue.size;
+  const banner = document.getElementById("pendingCapture");
+  if (banner) banner.hidden = loginLocked || !count;
+  const label = document.getElementById("pendingCaptureText");
+  if (label) label.textContent = `มีข้อความยังไม่ได้ส่ง ${count} รายการ (ค้างเฉพาะในแท็บนี้)`;
+  const loginNotice = document.getElementById("loginPending");
+  if (loginNotice) {
+    loginNotice.hidden = !loginLocked || !count;
+    loginNotice.textContent = count ? `มีข้อความยังไม่ได้ส่ง ${count} รายการ ค้างเฉพาะในแท็บนี้ กรุณาเข้าสู่ระบบแล้วกดส่งอีกครั้ง ปิดแท็บแล้วข้อความจะหาย` : "";
+  }
+}
+let flushingQueue = false;
 
 $("#composer").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (loginLocked) return;
   const text = input.value.trim(); if (!text) return;
   input.value = "";
   const job = { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString() };
@@ -130,30 +239,80 @@ $("#composer").addEventListener("submit", async (e) => {
 });
 
 async function send(job, box) {
-  if (!navigator.onLine) { writeQ([...readQ(), job]); box.innerHTML = resultCard({ type: "", status: "queued" }, "ยังไม่ได้ส่ง — จะส่งอัตโนมัติเมื่อกลับมาออนไลน์"); return; }
+  if (!navigator.onLine) {
+    const queued = pendingQueue.add(job);
+    box.innerHTML = resultCard({ type: "", status: queued ? "queued" : "failed" },
+      queued ? "ยังไม่ได้ส่ง — ค้างเฉพาะในแท็บนี้ จะลองส่งเมื่อออนไลน์ (ปิดแท็บแล้วข้อความจะหาย)" :
+        "คิวเต็ม — โปรดคัดลอกข้อความไว้และส่งใหม่เมื่อออนไลน์");
+    updatePendingUI();
+    return false;
+  }
   box.innerHTML = `<div class="msg-ai">กำลังอ่านข้อความ…</div>`;
   try {
     const r = await api("/api/captures", { method: "POST", body: job });
     renderResult(r, box);
-    writeQ(readQ().filter((q) => q.idempotency_key !== job.idempotency_key));
-    if (view === "today") loadToday();
+    pendingQueue.remove(job.idempotency_key);
+    updatePendingUI();
+    if (!loginLocked && view === "today") loadToday();
   } catch (err) {
-    if (err.status === undefined || err.status >= 500) { writeQ([...readQ().filter((q) => q.idempotency_key !== job.idempotency_key), job]); }
-    box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${err.status >= 500 || err.status === undefined ? " — เก็บไว้ในเครื่องและจะลองส่งใหม่" : ""}</div></div>`;
+    // A response arriving after an explicit logout must NEVER resurrect a discarded
+    // private draft. The auth epoch guard in api() marks this as stale_session.
+    if (err.code === "stale_session") return false;
+    const expired = err.status === 401 && err.data?.error === "login_required";
+    const retryable = expired || err.status === undefined || err.status >= 500;
+    const queued = retryable && pendingQueue.add(job);
+    if (!retryable && err.code !== "stale_session") pendingQueue.remove(job.idempotency_key);
+    if (expired) showLogin("expired");
+    updatePendingUI();
+    if (!loginLocked) box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${queued ? " — เก็บในแท็บนี้ กดส่งอีกครั้งเมื่อพร้อม" : ""}</div></div>`;
+    return false;
   }
   feed.scrollTop = feed.scrollHeight;
+  return true;
 }
-window.addEventListener("online", async () => {
+async function flushPendingQueue() {
+  if (!navigator.onLine || loginLocked || flushingQueue || !pendingQueue.size) return;
+  flushingQueue = true;
+  try {
+    const jobs = pendingQueue.list();
+    toast(`กำลังลองส่งข้อความที่ค้างในแท็บนี้ ${jobs.length} รายการ`);
+    for (const job of jobs) {
+      if (!navigator.onLine) break;
+      if (!pendingQueue.has(job.idempotency_key)) continue;
+      const box = document.createElement("div");
+      feed.append(box);
+      if (!(await send(job, box))) break; // Keep remaining jobs for the next reconnect.
+    }
+  } finally { flushingQueue = false; updatePendingUI(); }
+}
+$("#retryPending").addEventListener("click", () => { manualRetryRequired = false; openCapture(); return flushPendingQueue(); });
+async function finishPendingLogout() {
+  if (!logoutPending || !navigator.onLine) return;
+  try {
+    const response = await fetch(logoutAllPending ? "/api/logout-all" : "/api/logout", {
+      method: "POST", headers: { "x-requested-with": "plos" },
+    });
+    if (response.ok) {
+      logoutPending = false;
+      logoutAllPending = false;
+      window.location.reload();
+      return;
+    }
+  } catch { /* Keep warning visible until the server confirms. */ }
+  $("#loginErr").textContent = "ยังออกจากระบบฝั่งเซิร์ฟเวอร์ไม่ได้ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+}
+window.addEventListener("online", () => {
   $("#netBadge").hidden = true;
-  const q = readQ(); if (!q.length) return;
-  toast(`ส่งข้อความที่ค้างไว้ ${q.length} รายการ`);
-  for (const job of q) { const box = document.createElement("div"); feed.append(box); await send(job, box); }
+  if (logoutPending) finishPendingLogout();
+  else if (!loginLocked && !manualRetryRequired) flushPendingQueue();
 });
 window.addEventListener("offline", () => ($("#netBadge").hidden = false));
 $("#netBadge").hidden = navigator.onLine;
+if (removedLegacyQueue) toast("เพื่อความปลอดภัย ลบข้อความออฟไลน์แบบเก่าที่เคยค้างในเบราว์เซอร์แล้ว หากยังไม่ได้ส่ง โปรดพิมพ์ใหม่");
 
 function describe(it) {
   const d = it.proposed || it.data || {};
+  if (it.type === "balance_snapshot") return `${d.amount != null ? thb(d.amount) : "?"} · ยอดคงเหลือ ไม่ใช่รายรับหรือรายจ่าย`;
   if (it.type === "transaction") return `${d.direction === "income" ? "รายรับ" : "รายจ่าย"} ${d.amount != null ? thb(d.amount) : "?"} · ${d.category || ""}${d.description ? ` · ${d.description}` : ""}`;
   if (it.type === "event") return `${d.title || "?"} · ${d.start ? `${d.start.slice(0, 10)} ${hhmm(d.start)}–${hhmm(d.end)}` : "ยังไม่รู้วันเวลา"}`;
   if (it.type === "task") return `${d.title || "?"}${d.due ? ` · ส่ง ${d.due.slice(0, 10)}` : ""}`;
@@ -165,7 +324,8 @@ function resultCard(it, extra = "") {
     <div class="detail">${esc(extra || describe(it))}</div>${(it.reasons || []).filter((r) => REASON[r]).length ? `<div class="detail">เหตุผล: ${esc(it.reasons.filter((r) => REASON[r]).map((r) => REASON[r]).join(", "))}</div>` : ""}</div>`;
 }
 function renderResult(r, box) {
-  const head = { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
+  const balanceOnly = r.items?.length && r.items.every((it) => it.type === "balance_snapshot");
+  const head = balanceOnly ? "ตรวจพบยอดคงเหลือ ไม่ได้นับเป็นรายรับหรือรายจ่าย (ระบบติดตามยอดคงเหลือยังไม่เปิดใช้)" : { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
   const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
   const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย ตรวจแล้วกดยืนยันได้เลย หรือรอให้ AI อ่านใหม่อัตโนมัติ 07:15 น. (รายการที่คุณกดยืนยัน/ทิ้งแล้วจะไม่ถูกอ่านซ้ำ)</div>` : "";
   box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
@@ -257,21 +417,74 @@ async function loadInbox() {
 
 $("#notionSync").addEventListener("click", async () => {
   $("#notionSync").disabled = true;
-  try { const r = await api("/api/notion/sync", { method: "POST", body: {} }); toast(r.ok ? `ซิงก์ Notion แล้ว: งานค้าง ${r.open} งาน` : `ซิงก์ไม่สำเร็จ: ${r.error}`); loadMore(); }
+  try {
+    const r = await api("/api/notion/sync", { method: "POST", body: {} });
+    toast(r.ok ? (r.warning ? "นำเข้างานใหม่แล้ว ระบบกำลังตรวจงานที่หายไปก่อนซ่อน" :
+      "ซิงก์ Notion แล้ว: พบงาน " + r.open + " รายการ") :
+      r.error === "notion_in_progress" ? "กำลังซิงก์ Notion อยู่" : "ซิงก์ Notion ไม่สำเร็จ โปรดลองใหม่");
+    loadMore();
+  }
   catch (e) { toast(e.message); } finally { $("#notionSync").disabled = false; }
 });
 
 // ---------- Login ----------
-function showLogin() { $("#login").hidden = false; setTimeout(() => $("#pass").focus(), 50); }
+function showLogin(reason = "expired") {
+  authEpoch++;
+  loginLocked = true;
+  // Require explicit consent only when expiry interrupts unsent private drafts.
+  manualRetryRequired = reason === "expired" && pendingQueue.size > 0;
+  clearCaptureSession({ discardPending: reason === "logout" });
+  $("#login").hidden = false;
+  $("#loginErr").textContent = reason === "expired" && pendingQueue.size ?
+    `เซสชันหมดอายุ มีข้อความยังไม่ได้ส่ง ${pendingQueue.size} รายการ กรุณาเข้าสู่ระบบอีกครั้ง` : "";
+  updatePendingUI();
+  setTimeout(() => $("#pass").focus(), 50);
+}
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#loginErr").textContent = "";
-  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value }) });
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value, public_device: $("#publicDevice").checked }) });
   const d = await res.json().catch(() => ({}));
-  if (res.ok) { $("#pass").value = ""; $("#login").hidden = true; show(view); return; }
+  if (res.ok) {
+    $("#pass").value = "";
+    loginLocked = false;
+    logoutPending = false;
+    logoutAllPending = false;
+    authEpoch++;
+    $("#login").hidden = true;
+    show(view);
+    updatePendingUI();
+    if (pendingQueue.size) toast(`มีข้อความยังไม่ส่ง ${pendingQueue.size} รายการ กด 'ลองส่งอีกครั้ง' เพื่อส่งหลังเข้าสู่ระบบ`);
+    return;
+  }
   $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
+  updatePendingUI();
 });
-$("#logout").addEventListener("click", async () => { await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } }); showLogin(); });
+$("#logout").addEventListener("click", async () => {
+  showLogin("logout"); // Lock/clear UI before any network round-trip.
+  logoutPending = true;
+  logoutAllPending = false;
+  try {
+    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (response.ok) {
+      logoutPending = false;
+      window.location.reload(); // Cancels any stale page work.
+      return;
+    }
+  } catch { /* Offline logout cannot clear an HttpOnly cookie. */ }
+  $("#loginErr").textContent =
+    "ยังยืนยันการออกจากระบบไม่ได้ ระบบจะลองอีกครั้งเมื่อออนไลน์ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+});
+
+$("#logoutAll").addEventListener("click", async () => {
+  if (!confirm("ออกจากระบบทุกเครื่องหรือไม่?")) return;
+  showLogin("logout"); logoutPending = true; logoutAllPending = true;
+  try {
+    const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
+    if (response.ok) { logoutPending = false; window.location.reload(); return; }
+  } catch { /* Keep UI locked while logout is pending. */ }
+  $("#loginErr").textContent = "ยังออกจากระบบทุกเครื่องไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่";
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

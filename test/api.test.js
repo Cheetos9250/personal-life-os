@@ -342,7 +342,7 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
   };
   const e = env(db, { NOTION_READ_TOKEN: "secret_x", NOTION_TASK_DATA_SOURCE: "ds-123" });
   const r1 = await syncNotionTasks(e, ME, fetchMock);
-  assert.deepEqual(r1, { ok: true, open: 3, closed: 0 });
+  assert.equal(r1.ok,true); assert.equal(r1.open,3); assert.equal(r1.updated,3);
   assert.ok(calls.every((c) => c.method === "POST" && /\/v1\/data_sources\/ds-123\/query$/.test(c.url)), "only the query endpoint is called");
   assert.deepEqual(calls[0].body.filter, { property: "Done", checkbox: { equals: false } });
   assert.equal(calls[1].body.start_cursor, "c2");
@@ -360,13 +360,166 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
 
   round = 2;
   const r2 = await syncNotionTasks(e, ME, fetchMock);
-  assert.deepEqual(r2, { ok: true, open: 1, closed: 2 });
+  assert.equal(r2.ok,true); assert.equal(r2.open,1); assert.equal(r2.missing,2); assert.equal(r2.closed,0);
   assert.equal(db.raw.prepare("SELECT title FROM external_tasks WHERE source_id='p2'").get().title, "อ่าน Eco บท 4", "title updated");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 3, "first missing round cannot close tasks");
+  const r3 = await syncNotionTasks(e, ME, fetchMock);
+  assert.equal(r3.ok,true);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1);
 
   const bad = await syncNotionTasks(e, ME, async () => new Response("unauthorized", { status: 401 }));
   assert.equal(bad.ok, false);
   assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM external_tasks WHERE status='open'").get().n, 1, "failed sync closes nothing");
   assert.match((await call(e, "GET", "/api/notion/status")).body.last_error, /401/);
+  const staleToday = await call(e, "GET", "/api/today");
+  assert.match(staleToday.body.notion_sync.last_error, /401/);
   assert.equal(mapPage(page("p9", "", null)).title, "(ไม่มีชื่อ)");
+});
+
+test("R3/R5: Today exposes fresh import and 24-hour local-hidden audit, without raw error leaks",async()=>{
+  const db=makeD1(), e=env(db,{NOTION_READ_TOKEN:"fixture",NOTION_TASK_DATA_SOURCE:"fixture"});
+  const ts=new Date().toISOString();
+  db.raw.prepare("INSERT INTO sync_state (user_email,source,last_ok_at,last_import_at,last_error,open_count) VALUES (?,'notion',?,?,?,?)")
+    .run(ME,ts,ts,"notion_suspicious_drop",6);
+  db.raw.prepare("INSERT INTO activity_log (id,user_email,at,actor,action,entity_type,detail_json) VALUES (?,?,?,?,?,?,?)")
+    .run("audit-1",ME,ts,"system","notion_tasks_hidden","external_tasks",JSON.stringify({count:4,titles:["Old A"]}));
+  const result=await call(e,"GET","/api/today");
+  assert.equal(result.status,200);
+  assert.equal(result.body.notion_sync.last_import_at,ts);
+  assert.equal(result.body.notion_sync.stale,false);
+  assert.equal(result.body.notion_sync.recent_hidden_count,4);
+  const other=await call(env(db,{DEV_EMAIL:"another@example.com",NOTION_READ_TOKEN:"fixture",NOTION_TASK_DATA_SOURCE:"fixture"}),"GET","/api/today");
+  assert.equal(other.body.notion_sync.recent_hidden_count,0);
+});
+
+test("BALANCE: standalone Thai balance is NOT a cash-flow transaction and is not recorded",async()=>{
+  const db=makeD1(); const e=env(db);
+  const r=await capture(e,"เงินคงเหลือ 321.45 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items[0].type,"balance_snapshot");
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[0].data.amount,321.45);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM captures").get().n,1,"raw text is retained for audit");
+  const finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.status,200);
+  assert.equal(finance.body.income_thb,0);
+  assert.equal(finance.body.transactions.length,0);
+});
+
+test("BALANCE: model mislabels balance as income but deterministic guard prevents save",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[{
+    type:"transaction",confidence:0.99,evidence_span:"ยอดเงินคงเหลือ 452.10 บาท",
+    data:{direction:"income",amount:452.10,category:"Other",description:"ยอดเงินคงเหลือ",occurred_at:"2026-11-12"},missing_fields:[],
+  }]});
+  const r=await capture(e,"ยอดเงินคงเหลือ 452.10 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: income/expense messages still work and mixed balance stays excluded",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.98,evidence_span:"ได้รับเงิน 120 บาท",data:{direction:"income",amount:120,category:"Other",description:"ได้รับเงิน",occurred_at:"2026-11-12"},missing_fields:[]},
+    {type:"transaction",confidence:0.98,evidence_span:"เงินคงเหลือ 452.10 บาท",data:{direction:"income",amount:452.10,category:"Other",description:"เงินคงเหลือ",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"ได้รับเงิน 120 บาท เงินคงเหลือ 452.10 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].type,"transaction");
+  assert.equal(r.body.items[0].status,"needs_confirmation","actual income still requires user confirmation");
+  assert.equal(r.body.items[1].type,"balance_snapshot");
+  assert.equal(r.body.items[1].status,"not_recorded");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM capture_items").get().n,1);
+  const expense=await capture(e,"ซื้อข้าว 50 บาท");
+  assert.equal(expense.body.items[0].status,"saved");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,1);
+});
+
+test("FINANCE CORRECTION: wrong historical income requires explicit confirmation to delete",async()=>{
+  const db=makeD1();const e=env(db);
+  const wrong=await capture(e,"ได้รับเงิน 399 บาท");
+  assert.equal(wrong.body.items[0].status,"needs_confirmation");
+  const id=wrong.body.items[0].pending_id;
+  const confirmed=await call(e,"POST",`/api/inbox/${id}`,{action:"confirm"});
+  assert.equal(confirmed.status,200);
+  const transactionId=confirmed.body.record_id;
+  let finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,399);
+  assert.equal(finance.body.transactions.length,1);
+  const without=await call(e,"DELETE",`/api/records/${transactionId}`,{confirm:false});
+  assert.equal(without.status,428,"no deletion without explicit boolean confirmation");
+  finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,399);
+  const removed=await call(e,"DELETE",`/api/records/${transactionId}`,{confirm:true});
+  assert.equal(removed.status,200);
+  finance=await call(e,"GET","/api/transactions");
+  assert.equal(finance.body.income_thb,0);
+  assert.equal(finance.body.transactions.length,0);
+  assert.ok(db.raw.prepare("SELECT deleted_at FROM transactions WHERE id=?").get(transactionId).deleted_at);
+  assert.ok(db.raw.prepare("SELECT COUNT(*) n FROM activity_log WHERE action='delete' AND entity_id=?").get(transactionId).n>=1);
+});
+
+test("BALANCE: rule extractor separates a real scholarship from a cash balance in one message",async()=>{
+  const db=makeD1();const e=env(db);
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].type,"balance_snapshot");
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].type,"transaction");
+  assert.equal(r.body.items[1].status,"needs_confirmation");
+  assert.equal(r.body.items[1].proposed.amount,200);
+  assert.equal(r.body.items[1].proposed.direction,"income");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: AI model with a truncated quote cannot book the exact balance as income",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.99,evidence_span:"749.11",
+      data:{direction:"income",amount:749.11,category:"Other",description:"รายรับ",occurred_at:"2026-11-12"},missing_fields:[]},
+    {type:"transaction",confidence:0.99,evidence_span:"ได้รับเงิน 200 บาท",
+      data:{direction:"income",amount:200,category:"Other",description:"ได้รับเงิน",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้รับเงิน 200 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].status,"needs_confirmation");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n,0);
+});
+
+test("BALANCE: full mixed AI quote with a separate real income does not lose the income",async()=>{
+  const db=makeD1();const e=env(db);
+  const fake=async()=>({schema_version:"cap.v1",items:[
+    {type:"transaction",confidence:0.99,evidence_span:"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท",
+      data:{direction:"income",amount:200,category:"Other",description:"ได้ทุน",occurred_at:"2026-11-12"},missing_fields:[]},
+  ]});
+  const r=await capture(e,"เงินคงเหลือ 749.11 บาท และ ได้ทุน 200 บาท",undefined,{extract:fake});
+  assert.equal(r.body.items[0].type,"transaction");
+  assert.equal(r.body.items[0].status,"needs_confirmation");
+  assert.equal(r.body.items[0].proposed.amount,200);
+});
+
+test("BALANCE: mixed cash balance and coffee cost do not suppress the real expense",async()=>{
+  const db=makeD1();const envObj=env(db);
+  const r=await capture(envObj,"เงินคงเหลือ 749.11 บาท และค่ากาแฟ 50 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].status,"not_recorded");
+  assert.equal(r.body.items[1].status,"saved");
+  assert.equal(r.body.items[1].type,"transaction");
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all().map(row=>({...row}));
+  assert.deepEqual(rows,[{direction:"expense",amount_satang:5000}]);
+});
+
+test("BALANCE: expense before remaining cash amount saves expense only",async()=>{
+  const db=makeD1();const e=env(db);
+  const r=await capture(e,"ซื้อข้าว 65 บาท แล้วเงินเหลือ 500 บาท");
+  assert.equal(r.status,200);
+  assert.equal(r.body.items.length,2);
+  assert.equal(r.body.items[0].status,"saved");
+  assert.equal(r.body.items[1].status,"not_recorded");
+  const rows=db.raw.prepare("SELECT direction,amount_satang FROM transactions").all().map(row=>({...row}));
+  assert.deepEqual(rows,[{direction:"expense",amount_satang:6500}]);
 });
