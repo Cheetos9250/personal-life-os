@@ -25,3 +25,8 @@ The production deployment changes in PR #14 are not yet on main. The feature cha
 ## Proposed Study Hub boundary
 
 The Study page opens Study OS and VocaBloom in separate tabs without sending task/user/session data or a referrer. It does not own their flashcards, quizzes or progress. Imported task completion remains in Notion. Missing connection, stale/error imports, fresh empty results and request failures are distinct states. Task data stays in authenticated tab DOM only; session lock clears it immediately and fences late requests. Shell cache moves to v8 with the same eight public assets, and `/api/study` stays outside the cache allowlist.
+
+## Proposed routines module (PR #17; not on main)
+- Adds `src/routines.js` with authenticated, owner-scoped routine APIs; `public/routines.js` for My Life routine plans and user-confirmed completion; `migrations/0010_routine_entries.sql` for persistent entries; and `docs/ROUTINES_MVP.md` for the contract.
+- Distinguish planned routines from user-confirmed completion. Review migrations and audit/correction behavior on #17 before release. Do not reuse the superseded validator branch #18.
+- PRs #14–#17 are separate proposals from main, so integration compatibility must be tested before any authorized merge.
