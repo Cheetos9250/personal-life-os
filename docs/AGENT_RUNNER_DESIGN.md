@@ -47,3 +47,8 @@ The only implemented automation is the read-only snapshot workflow in PR #13. No
 - `scripts/agent-git-diff.mjs` inspects a local Git checkout using an exact 40-character base commit SHA, parses NUL-delimited name/status entries, includes both sides of renames/copies and untracked files, and refuses changed symlink paths.
 - Run `node scripts/agent-dry-run.mjs manifest.json --git` from the intended checkout. The manifest base SHA must resolve to a local commit. No checkout, push, AI calls, or production commands are performed.
 - **Boundary:** this is still a local preflight, not a sandbox or final committed-diff enforcement. It does not authorize running arbitrary agent-generated code. Future execution requires an isolated trusted checkout, validation of symlink ancestors and Git modes, race-free final commit inspection, and human approval.
+
+## Exact committed diff verification (read-only)
+- `scripts/agent-commit-policy.mjs` provides `verifyCommittedDiff(cwd, manifest, headSha)` using exact base/head commit hashes, ancestor validation, NUL-delimited Git raw diff metadata, rename/copy path accounting, Git mode checks for symlinks/gitlinks and the manifest's exact path allowlist.
+- `test/agent-commit-policy.test.js` exercises allowed commits, out-of-scope commits and symlink commits in a disposable repository.
+- This API does not commit, push, deploy or authorize execution. A future write-capable runner must re-check the exact SHA it pushes, enforce sandbox boundaries and request human approval.
