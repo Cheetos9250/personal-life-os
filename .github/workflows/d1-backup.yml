@@ -35,10 +35,10 @@ jobs:
     environment: ${{ inputs.target }}
     env:
       TARGET: ${{ inputs.target }}
-      PROD_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      STAGING_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
-      STAGING_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+      # Only the chosen target's credentials enter the runner environment.
+      # Missing staging credentials cannot fall through to production secrets.
+      CLOUDFLARE_API_TOKEN: ${{ (inputs.target == 'staging' && secrets.STAGING_CLOUDFLARE_API_TOKEN) || (inputs.target == 'production' && secrets.CLOUDFLARE_API_TOKEN) }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ (inputs.target == 'staging' && secrets.STAGING_CLOUDFLARE_ACCOUNT_ID) || (inputs.target == 'production' && secrets.CLOUDFLARE_ACCOUNT_ID) }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v4
@@ -53,16 +53,16 @@ jobs:
           case "$TARGET" in
             staging)
               DB_NAME="plos-db-staging"; PLACEHOLDER="__STAGING_D1_DATABASE_ID__"; WRANGLER_ENV="staging"
-              TOKEN="$STAGING_CLOUDFLARE_API_TOKEN"; ACCOUNT="$STAGING_CLOUDFLARE_ACCOUNT_ID" ;;
+              ;;
             production)
               DB_NAME="plos-db"; PLACEHOLDER="__D1_DATABASE_ID__"; WRANGLER_ENV=""
-              TOKEN="$PROD_CLOUDFLARE_API_TOKEN"; ACCOUNT="$PROD_CLOUDFLARE_ACCOUNT_ID" ;;
+              ;;
             *)
               echo "::error::Unknown backup target; refusing to continue."; exit 1 ;;
           esac
           test "$GITHUB_REF" = "refs/heads/main" || { echo "::error::Default branch only."; exit 1; }
-          test -n "$TOKEN" || { echo "::error::Cloudflare API token for $TARGET is missing; refusing to continue."; exit 1; }
-          test -n "$ACCOUNT" || { echo "::error::Cloudflare account ID for $TARGET is missing; refusing to continue."; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Cloudflare API token for $TARGET is missing; refusing to continue."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Cloudflare account ID for $TARGET is missing; refusing to continue."; exit 1; }
           test "${#BACKUP_PASSPHRASE}" -ge 20 || { echo "::error::BACKUP_PASSPHRASE must be set (20+ characters) before any export."; exit 1; }
           {
             echo "DB_NAME=$DB_NAME"
@@ -73,7 +73,6 @@ jobs:
       - name: Verify the existing database by name (never create)
         run: |
           set -euo pipefail
-          if [ "$TARGET" = "staging" ]; then export CLOUDFLARE_API_TOKEN="$STAGING_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$STAGING_CLOUDFLARE_ACCOUNT_ID"; else export CLOUDFLARE_API_TOKEN="$PROD_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PROD_CLOUDFLARE_ACCOUNT_ID"; fi
           npx wrangler d1 list --json > "$RUNNER_TEMP/d1-list.json"
           ID=$(jq -r --arg n "$DB_NAME" '[.[] | select(.name==$n) | .uuid] | if length==1 then .[0] else "" end' "$RUNNER_TEMP/d1-list.json")
           rm -f "$RUNNER_TEMP/d1-list.json"
@@ -88,7 +87,6 @@ jobs:
       - name: Export (read-only)
         run: |
           set -euo pipefail
-          if [ "$TARGET" = "staging" ]; then export CLOUDFLARE_API_TOKEN="$STAGING_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$STAGING_CLOUDFLARE_ACCOUNT_ID"; else export CLOUDFLARE_API_TOKEN="$PROD_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PROD_CLOUDFLARE_ACCOUNT_ID"; fi
           ENV_ARGS=()
           if [ -n "$WRANGLER_ENV" ]; then ENV_ARGS=(--env "$WRANGLER_ENV"); fi
           npx wrangler d1 export "$DB_NAME" --remote --config wrangler.backup.runtime.toml "${ENV_ARGS[@]}" --output "$RUNNER_TEMP/dump.sql" > /dev/null
