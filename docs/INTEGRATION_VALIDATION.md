@@ -41,3 +41,7 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Added `scripts/today-event-query-benchmark.mjs` and `test/today-event-query-benchmark.test.js` for synthetic, in-memory SQLite only. The fixture exercises thousands of events across two owners, both `Z` and `+07:00` timestamp formats, soft-deleted records and a real `events_start` index.
 - The benchmark checks the **exact** Today events SQL contract, query-plan owner-index selection, chronological sorting and a separate JavaScript instant-overlap oracle. It reports timing without asserting machine-specific latency thresholds; timing is not Cloudflare D1 production performance.
 - The local synthetic trial was completed independently before this change: 8,000 rows with four query rounds passed both contract tests. Recheck CI for this newer combined PR head; no live API, database, migration, merge or deploy.
+
+## Malformed signed JWT rejection hardening — 2026-11-13
+- Refreshed `src/auth.js` and `test/api.test.js` from latest separate PR #20 (`0630125284d0e22b5ea0b6cbd33ae9c3377c157d`), preserving exclusive `exp` validation and optional `nbf` checks, and rejecting signed arrays, null and scalar JSON claims/headers with `malformed` instead of throwing a 503.
+- This is proposed code only; recheck full integration CI at the exact new head. No Cloudflare settings, credentials or production authentication were changed.

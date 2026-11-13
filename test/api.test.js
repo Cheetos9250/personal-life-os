@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
-import { verifyAccessJwt, _resetJwksCache } from "../src/auth.js";
+import { authenticate, verifyAccessJwt, _resetJwksCache } from "../src/auth.js";
 import { normalize } from "../src/core/normalize.js";
 
 const ME = "me@example.com";
@@ -157,8 +157,8 @@ test("Access JWT verification: valid, wrong email, wrong audience, expired, tamp
   const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };
   const fetchMock = async () => new Response(JSON.stringify({ keys: [jwk] }));
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const sign = async (payload) => {
-    const h = b64({ alg: "RS256", kid: "k1" }), p = b64(payload);
+  const sign = async (payload, header = { alg: "RS256", kid: "k1" }) => {
+    const h = b64(header), p = b64(payload);
     const s = Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, new TextEncoder().encode(`${h}.${p}`))).toString("base64url");
     return `${h}.${p}.${s}`;
   };
@@ -178,6 +178,21 @@ test("Access JWT verification: valid, wrong email, wrong audience, expired, tamp
   assert.equal((await verifyAccessJwt(await sign(claims({ nbf: at + 1 })), e, fetchMock, at)).why, "not_yet_valid");
   assert.equal((await verifyAccessJwt(await sign(claims({ nbf: at })), e, fetchMock, at)).ok, true);
   assert.equal((await verifyAccessJwt(await sign(claims({ nbf: "1800000000" })), e, fetchMock, at)).why, "not_yet_valid");
+  for (const malformed of [null, [], "not-a-claims-object", 17]) {
+    assert.equal((await verifyAccessJwt(await sign(malformed), e, fetchMock, at)).why, "malformed");
+  }
+  for (const malformed of [null, [], "not-a-header", 17]) {
+    assert.equal((await verifyAccessJwt(await sign(claims(), malformed), e, fetchMock, at)).why, "malformed");
+  }
+  assert.equal((await verifyAccessJwt(await sign(claims({ email: 123 })), e, fetchMock, at)).why, "email");
+  // A malformed but correctly signed assertion is a client rejection (403),
+  // never a server outage (503) or authenticated session.
+  const malformedAssertion = await sign(null);
+  const denied = await authenticate(new Request("https://app.example/api/today", {
+    headers: { "Cf-Access-Jwt-Assertion": malformedAssertion }
+  }),e,fetchMock);
+  assert.equal(denied.status,403);
+  assert.equal(denied.why,"malformed");
   const good = await sign({ aud: ["aud1"], email: ME, exp });
   const [h, , s] = good.split(".");
   const forged = `${h}.${b64({ aud: ["aud1"], email: ME, exp: exp + 99999 })}.${s}`;
