@@ -125,6 +125,9 @@ jobs:
           echo "App URL: $URL"
           for i in $(seq 1 12); do curl -fsS "$URL/api/health" && break; echo "waiting for workers.dev to propagate ($i)"; sleep 10; done
           curl -fsS "$URL/api/health"
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/today")
+          CODE=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$URL/api/today")
           echo "Unauthenticated /api/today → $CODE"
-          case "$CODE" in 200) echo "::error::API answered without authentication"; exit 1;; esac
+          case "$CODE" in
+            401|403) echo "Authentication boundary verified." ;;
+            *) echo "::error::Expected 401 or 403 from unauthenticated /api/today, got $CODE"; exit 1 ;;
+          esac
