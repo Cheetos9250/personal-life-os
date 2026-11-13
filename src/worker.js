@@ -5,6 +5,7 @@ import { passphraseConfigured, passphraseMatches, makeSession, readSession,
 import { d1Store, tableFor } from "./store.js";
 import { handleRoutinesApi } from "./routines.js";
 import { handleAccountsApi } from "./accounts.js";
+import { studyOverview } from "./study.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
@@ -91,6 +92,12 @@ export async function handleApi(request, env, url, deps = {}) {
   const settings = await loadSettings(db, auth.email);
   const p = url.pathname.split("/").filter(Boolean); // ["api", ...]
   const body = method === "GET" ? null : await request.json().catch(() => ({}));
+
+  // Study Hub is read-only; authenticated request context was established above.
+  if (p[1] === "study" && p.length === 2) {
+    if (method !== "GET") return err(405, "method_not_allowed", "หน้านี้อ่านข้อมูลเท่านั้น");
+    return J(await studyOverview(env, auth.email));
+  }
 
   // ---- Capture (CAP-01..05) ----
   if (p[1] === "captures" && !p[2] && method === "POST") {
