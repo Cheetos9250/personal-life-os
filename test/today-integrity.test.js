@@ -82,7 +82,11 @@ test("Today event overlap compares instants across offsets and excludes midnight
     const result = await request(DB);
     assert.equal(result.status, 200);
     assert.deepEqual(result.body.events.map(x => x.id), ["crosses_start", "inside_bkk", "ends_at_end"]);
-    // A historical date must never label an already ended event as the next event.
-    assert.equal(result.body.next_event, null);
+    // The selected day can still be in progress. Verify historical next-event behavior
+    // with a separate date guaranteed to be in the past.
+    addEvent("past_event", ME, "2020-05-01T10:00:00Z", "2020-05-01T11:00:00Z");
+    const past = await request(DB, "2020-05-01");
+    assert.deepEqual(past.body.events.map(x => x.id), ["past_event"]);
+    assert.equal(past.body.next_event, null);
   } finally { DB.raw.close(); }
 });
