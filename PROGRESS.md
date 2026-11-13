@@ -133,3 +133,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Reconciled PR #13 and #19 and related #14–#17: all six PRs open/draft with four exact-head GitHub workflows successful when inspected. PR #19 already integrates Today/Capture, Study Hub, Routines and smoke-auth safety; no duplicate feature branch was started.
 - Added `scripts/agent-diff-policy.mjs` to validate caller-provided changed paths against the disabled task manifest, wired optional `changed-paths.json` into `agent-dry-run.mjs`, and added policy plus spawned CLI regression tests.
 - This is an offline policy prototype, not trusted Git diff extraction or a write-capable agent. Latest head CI must be checked. No merge/deploy/production changes.
+
+## Local Git-backed dry-run — 2026-11-13
+- Verified PR #13 previous exact head `a932944cf03b4c2fd3bd2f0fcb72595aba0325b4` passed all four workflows, including Browser E2E. PR #19 `a8e9edefe6d59e8fb90b760ac1cbcef060e730f4` also passed four workflows.
+- Added local Git change collector (`scripts/agent-git-diff.mjs`) and `--git` CLI option, including NUL-delimited name-status parsing, rename/copy both-path accounting, untracked file collection and changed symlink rejection. Added disposable temporary-Git-repo regression test.
+- No merge/deploy, production mutation, AI credentials or write-capable coding agent. New head CI requires verification.
