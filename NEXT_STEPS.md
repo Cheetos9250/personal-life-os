@@ -28,3 +28,6 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Routine foundation handoff — 2026-11-13
 - Inspect draft PR #18 (`feat/routine-contract-validation`), its CI, and `docs/ROUTINES_CONTRACT.md`. Repair any validation edge cases on that branch. It is only a pure validator, not a functioning routine tracker.
 - Next feature increment: implement owner-scoped disposable D1 persistence, explicit user-confirmed transitions, idempotency, audit corrections and authenticated endpoints, then browser UX. Avoid live migrations, merge and deploy without approval.
+
+## Correction: existing routine MVP
+- PR #17 already contains the routine MVP and passed four workflows at `648955a`. PR #18 was closed unmerged as redundant. Review #17 and its `docs/ROUTINES_MVP.md` before adding any routine validation work; do not implement a second routine model. No merge/deploy authorized.
