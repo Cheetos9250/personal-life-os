@@ -9,3 +9,15 @@
 7. After deployment, validate authenticated and unauthenticated smoke tests, log sanitized evidence, and update `PROGRESS.md`/`CHANGELOG.md`.
 
 Reference: `docs/PRODUCTION_DEPLOY_RUNBOOK.md`.
+
+## Autonomous continuation checkpoint (2026-11-13)
+
+1. Check CI for PR #14; fix failures, inspect the final diff, and leave PR unmerged until explicit merge permission.
+2. PR #13 CI is green but remains draft; do not merge without explicit permission. Update these docs with PR #14's final outcome.
+3. Validate `main` push workflow visibility; connector's SHA-specific workflow query returned no runs after recent merges. Do not infer success from missing data.
+4. Review production Cloudflare Access settings and independent D1 backup/restore readiness with an authorized operator. Do not inspect or print secrets.
+5. Do not dispatch production workflow or modify D1 until explicit authorization and the runbook gates are met.
+
+### Restart instruction for a new chat
+
+Open repository `Cheetos9250/personal-life-os`. First inspect PR #13 (`docs/life-os-project-status`) and PR #14 (`fix/production-smoke-auth-status`) with their exact head SHA and GitHub Actions runs. If CI fails, fix it on the existing branch; if green, keep both PRs unmerged until permission. Continue with safe read-only security/QA checks, and update `PROGRESS.md` and `NEXT_STEPS.md` on PR #13's branch. Production deployment remains unauthorized.
