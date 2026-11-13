@@ -118,6 +118,47 @@ test('Failed audit statement rolls back record insertion and pending claim atomi
  }finally{db.raw.close();}
 });
 
+test('Discard audit outage rolls back pending status; retry is still possible',async()=>{
+ const db=makeD1({failOn:{test:sql=>/INSERT INTO activity_log/.test(sql)}});
+ try{
+  const id=seedPending(db,{type:'transaction',data:{
+    direction:'expense',amount:17.50,category:'Food',occurred_at:'2026-11-13'
+  }});
+  await assert.rejects(call(db,ME,'POST','/api/inbox/'+id,{action:'discard'}),/simulated outage/);
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',id).status,'needs_confirmation');
+  assert.equal(query(db,'SELECT COUNT(*) n FROM activity_log').n,0);
+  assert.equal(query(db,'SELECT COUNT(*) n FROM transactions').n,0);
+ }finally{db.raw.close();}
+});
+
+test('Concurrent Discard claims produce one terminal state and only one audit log',async()=>{
+ const db=makeD1();
+ try{
+  const id=seedPending(db,{type:'transaction',data:{
+    direction:'expense',amount:47.50,category:'Food',occurred_at:'2026-11-13'
+  }});
+  const results=await Promise.all(Array.from({length:7},()=>
+    call(db,ME,'POST','/api/inbox/'+id,{action:'discard'})));
+  assert.deepEqual(results.map(x=>x.status).sort(),[200,409,409,409,409,409,409]);
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',id).status,'discarded');
+  assert.equal(query(db,'SELECT COUNT(*) n FROM transactions').n,0);
+  assert.equal(query(db,'SELECT COUNT(*) n FROM activity_log').n,1);
+  const record=query(db,'SELECT action,user_email,entity_id FROM activity_log');
+  assert.deepEqual({...record},{action:'discard_pending',user_email:ME,entity_id:id});
+ }finally{db.raw.close();}
+});
+
+test('Unauthorized owner cannot discard or audit another owner pending item',async()=>{
+ const db=makeD1();
+ try{
+  const id=seedPending(db,{owner:ME});
+  const forbidden=await call(db,OTHER,'POST','/api/inbox/'+id,{action:'discard'});
+  assert.equal(forbidden.status,404);
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',id).status,'needs_confirmation');
+  assert.equal(query(db,'SELECT COUNT(*) n FROM activity_log').n,0);
+ }finally{db.raw.close();}
+});
+
 test('Inbox confirmed financial record, event and idea retain correct owner, values and audit',async()=>{
  const db=makeD1();
  try{
