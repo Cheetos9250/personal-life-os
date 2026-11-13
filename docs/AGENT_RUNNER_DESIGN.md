@@ -30,3 +30,10 @@ GitHub Actions and AI APIs have separate billing and quotas. Use a per-run budge
 
 ## Current implementation status
 The only implemented automation is the read-only snapshot workflow in PR #13. No automatic AI coding, quota detection, agent token, cost limiter or PR-writing runner exists yet. The handoff snapshot is advisory and must be revalidated by each new agent.
+
+## Implemented offline task manifest (disabled)
+- `scripts/agent-manifest.mjs` validates schema version 1, an exact 40-character base SHA, an explicit task ID and a narrow list of permitted paths. It rejects production-sensitive paths and unknown fields.
+- `scripts/agent-dry-run.mjs` reads a local JSON manifest (maximum 16 KiB) and reports validation only. It never invokes a model, executes task commands, writes to GitHub or starts an autonomous job.
+- Example manifest: `{"schema_version":1,"enabled":false,"task_id":"docs-task-001","base_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mode":"dry-run","allowed_paths":["docs/README.md"]}`.
+- Run locally with `node scripts/agent-dry-run.mjs path/to/manifest.json`. The example SHA is synthetic; real agents must verify the actual GitHub SHA before any future execution.
+- This is a safety prototype, **not** a production-grade authorization system. A future write-capable runner must separately enforce the allowed-path policy against the final diff and use human approval.
