@@ -63,3 +63,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Handoff hardening verification
 - Verify exact-head CI for PR #13 after `d103def`, including Browser E2E. The scheduled snapshot workflow remains inactive until separately authorized merge to `main`.
 - After approval, manually dispatch the read-only workflow and inspect its artifact. Do not claim an end-to-end artifact was produced before that test.
+
+## Latest handoff CI gate verification
+- Re-fetch PR #13 exact-head SHA and verify all four workflows after CI-gate and safety-test commits. Passing CI does not activate scheduled workflow or authorize release.
+- Once merge is separately approved, run manual handoff workflow and inspect generated artifact for complete PR listing and no false-green statuses.
