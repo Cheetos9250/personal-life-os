@@ -438,3 +438,21 @@ test("D1 drill: short non-final inventory page blocks all writes",async()=>{
   await assert.rejects(()=>runDisposableDrill(options(api)),/short non-final page/);
   assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
 });
+
+test("D1 drill: changing pagination totals across pages blocks CREATE",async()=>{
+  const calls=[];
+  const firstPage=Array.from({length:100},(_,i)=>({
+    name:"inventory-"+i,
+    uuid:"00000000-0000-4000-8000-"+String(i+100).padStart(12,"0")
+  }));
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(path==="?per_page=100&page=1")
+      return {success:true,result:firstPage,result_info:{total_pages:2}};
+    if(path==="?per_page=100&page=2")
+      return {success:true,result:names,result_info:{total_pages:3}};
+    throw Error("Unexpected D1 operation");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/pagination changed across pages/);
+  assert.deepEqual(calls.map(x=>x.method),["GET","GET"]);
+});
