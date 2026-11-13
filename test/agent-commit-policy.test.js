@@ -25,3 +25,23 @@ test("committed diff verifies exact allowlisted commit and rejects forbidden pat
   assert.throws(()=>verifyCommittedDiff(dir,{...manifest,allowed_paths:["docs/safe.md","docs/extra.md","docs/link.md"]},link),/symlink or gitlink/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("committed diff accounts for both rename paths and executable mode changes",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"life-os-rename-"));
+ const git=(...args)=>execFileSync("git",args,{cwd:dir,encoding:"utf8"}).trim();
+ try{
+  git("init");git("config","user.email","test@example.invalid");git("config","user.name","CI");
+  mkdirSync(join(dir,"docs"));writeFileSync(join(dir,"docs","before.md"),"same content");
+  git("add",".");git("commit","-m","base");const base=git("rev-parse","HEAD");
+  const manifest={schema_version:1,enabled:false,task_id:"docs-task-001",base_sha:base,mode:"dry-run",allowed_paths:["docs/before.md","docs/after.md"]};
+  git("mv","docs/before.md","docs/after.md");git("commit","-m","rename");const renamed=git("rev-parse","HEAD");
+  const result=verifyCommittedDiff(dir,manifest,renamed);
+  assert.equal(result.ok,true,JSON.stringify(result.errors));
+  assert.deepEqual(result.changedPaths,["docs/before.md","docs/after.md"]);
+  assert.equal(verifyCommittedDiff(dir,{...manifest,allowed_paths:["docs/after.md"]},renamed).ok,false);
+  git("update-index","--chmod=+x","docs/after.md");git("commit","-m","mode");const mode=git("rev-parse","HEAD");
+  const modeResult=verifyCommittedDiff(dir,manifest,mode);
+  assert.equal(modeResult.ok,true,JSON.stringify(modeResult.errors));
+  assert.ok(modeResult.changedPaths.includes("docs/after.md"));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
