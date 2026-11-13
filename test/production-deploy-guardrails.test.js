@@ -39,12 +39,17 @@ test("production smoke test rejects missing auth, 5xx, and transport failures", 
   assert.doesNotMatch(workflow, /case "\$CODE" in 200\)/);
 });
 
-test("production Access configuration is required before D1 migrations", () => {
-  const guard = workflow.indexOf("Require production access configuration before any D1 changes");
+test("production auth gate preserves passphrase mode but rejects partial Access config", () => {
+  const passphrase = workflow.indexOf("Require production login secret before any D1 changes");
+  const guard = workflow.indexOf("Validate authentication configuration before any D1 changes");
   const migration = workflow.indexOf("Apply migrations");
-  assert.ok(guard > -1 && guard < migration);
-  assert.match(workflow, /\[ -z "\$ACCESS_TEAM_DOMAIN" \] \|\| \[ -z "\$ACCESS_AUD" \] \|\| \[ -z "\$ALLOWED_EMAIL" \]/);
-  assert.match(workflow, /Cloudflare Access domain, audience and allowed email must be configured before production changes/);
+  assert.ok(passphrase > -1 && guard > passphrase && migration > guard);
+  const gate = workflow.slice(guard, workflow.indexOf("Verify existing production D1 database", guard));
+  assert.match(gate, /ACCESS_FIELDS=0/);
+  assert.match(gate, /Passphrase login configured; Cloudflare Access not enabled/);
+  assert.match(gate, /Complete Cloudflare Access configuration found/);
+  assert.match(gate, /Partial Cloudflare Access configuration; refusing production changes/);
+  assert.doesNotMatch(gate, /Cloudflare Access domain, audience and allowed email must be configured before production changes/);
 });
 
 test("D1 lookup and smoke test fail closed on command errors", () => {
