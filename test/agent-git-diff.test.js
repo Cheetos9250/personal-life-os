@@ -41,3 +41,17 @@ test("Git collector rejects deleted symlinks based on base commit mode",()=>{
   assert.throws(()=>collectGitChanges(dir,sha),/Symlink or gitlink mode forbidden/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Git collector rejects a symlink in an ancestor directory",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"life-os-ancestor-"));
+ const git=(...args)=>execFileSync("git",args,{cwd:dir,encoding:"utf8"}).trim();
+ try{
+  git("init");git("config","user.email","test@example.invalid");git("config","user.name","CI");
+  mkdirSync(join(dir,"docs"));writeFileSync(join(dir,"docs","base.md"),"base");
+  git("add",".");git("commit","-m","base");const sha=git("rev-parse","HEAD");
+  mkdirSync(join(dir,"external"));writeFileSync(join(dir,"external","hidden.md"),"new");
+  symlinkSync("external",join(dir,"linked"));
+  // A tracked path beneath a replaced directory symlink must never be trusted.
+  assert.throws(()=>collectGitChanges(dir,sha),/Symlink path component forbidden/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
