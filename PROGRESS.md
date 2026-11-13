@@ -155,3 +155,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified previous PR #13 head `2c95a2959686685787fd74bdb1cb50375a2049db`: Test and Deploy, staging preflight and synthetic Notion CI passed; Browser E2E was still running at inspection.
 - Hardened local Git dry-run collector to inspect each path component for symlinks and reject staged/base Git mode `120000` (symlink) and `160000` (gitlink), including deleted symlink paths. Added disposable Git repository regression for deleted symlink.
 - New exact-head CI must be verified; this is still offline dry-run only, not an enabled coding agent. No merge, deploy, secrets or production changes.
+
+## Exact committed-diff preflight — 2026-11-13
+- Verified PR #13 exact head `a0e8d9a567a821d43a96b343cfea548cacfb0f02`: all four GitHub workflows completed successfully, including Browser E2E.
+- Added read-only exact committed-diff verifier and disposable Git repository tests, checking ancestor relationship, changed paths, rename paths and Git symlink/gitlink modes against the disabled manifest. New head CI requires verification.
+- No merge/deploy, API billing, production changes or enabled agent execution.
