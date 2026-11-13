@@ -1,7 +1,7 @@
 // Local Git working-tree inspection for offline dry-run; never runs checkout or writes.
 import { execFileSync } from "node:child_process";
 import { lstatSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { resolve, sep, dirname } from "node:path";
 function git(cwd,args){return execFileSync("git",args,{cwd,encoding:"utf8",timeout:10000,maxBuffer:1024*1024});}
 export function collectGitChanges(cwd,baseSha){
  if(!/^[a-f0-9]{40}$/.test(baseSha||""))throw Error("Invalid base SHA");
@@ -25,11 +25,23 @@ export function collectGitChanges(cwd,baseSha){
  const untracked=git(root,["ls-files","--others","--exclude-standard","-z"]).split("\0").filter(Boolean);
  for(const file of untracked)changed.add(file);
  if(changed.size===0)throw Error("No local Git changes");
+ // A symlink can hide in a parent directory even when the final file is regular.
  for(const file of changed){
   const absolute=resolve(root,file);
   if(!absolute.startsWith(root+sep))throw Error("Path outside repository");
-  try{if(lstatSync(absolute).isSymbolicLink())throw Error("Symlink changed path forbidden");}
-  catch(e){if(e.code!=="ENOENT")throw e;}
+  for(let current=absolute;current!==root;current=dirname(current)){
+   try{if(lstatSync(current).isSymbolicLink())throw Error("Symlink path component forbidden");}
+   catch(e){if(e.code!=="ENOENT")throw e;}
+  }
+ }
+ // Refuse symlink and gitlink modes, including staged entries and deleted base entries.
+ const modes=[git(root,["ls-files","--stage","-z"]),git(root,["ls-tree","-r","-z",baseSha])];
+ for(const output of modes){
+  for(const entry of output.split("\\0").filter(Boolean)){
+   const match=/^(\\d{6}) [^\\t]+\\t(.+)$/.exec(entry);
+   if(!match)throw Error("Malformed Git mode entry");
+   if(changed.has(match[2])&&["120000","160000"].includes(match[1]))throw Error("Symlink or gitlink mode forbidden");
+  }
  }
  return [...changed].sort();
 }
