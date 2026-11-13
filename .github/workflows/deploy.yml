@@ -69,6 +69,14 @@ jobs:
             exit 1
           fi
 
+      - name: Require production access configuration before any D1 changes
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          if [ -z "$ACCESS_TEAM_DOMAIN" ] || [ -z "$ACCESS_AUD" ] || [ -z "$ALLOWED_EMAIL" ]; then
+            echo "::error::Cloudflare Access domain, audience and allowed email must be configured before production changes."
+            exit 1
+          fi
+
       - name: Verify existing production D1 database (never create)
         if: steps.creds.outputs.ready == 'true'
         run: |
