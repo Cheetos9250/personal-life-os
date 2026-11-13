@@ -65,3 +65,7 @@ No merge, production/staging deployment, live migration, production export/resto
 - Inspected exact PR #14–#17 heads and GitHub changed-file patches. All four independent workflows were green on each PR. Added `docs/PR_INTEGRATION_REVIEW.md` with overlapping files and combined-release acceptance gates.
 - #15/#16/#17 overlap in `public/app.js`, `scripts/browser-offline-e2e.mjs`, and `src/worker.js`; #16/#17 additionally overlap in HTML, CSS, service worker and privacy tests. This was a static review, **not** a combined test run or merge.
 - PR #13 documentation CI must be rechecked at its new head. No production or staging changes.
+
+## Combined integration candidate — 2026-11-13
+- Created draft PR #19 (`test/integration-capture-study-routines`) based on #17 head `648955a`, incorporating #15 capture integrity and #16 Study Hub into shared API/UI/browser files. Branch is a disposable integration candidate, **not merged**.
+- Added Study API routing alongside Routines, Study UI alongside My Life, logout cleanup and Study browser/privacy scenarios. PR #19 CI must be checked at its current head before claiming combined tests pass. This is not production-verified.
