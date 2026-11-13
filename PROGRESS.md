@@ -25,3 +25,8 @@ No production deploy, live D1 migration, independent D1 export, or live restore 
 - PR #13 commit `ac3e80d`: all four CI workflows completed successfully.
 - PR #14 commit `d662452`: all four CI workflows completed successfully, including Chromium/WebKit E2E and regression tests.
 - Both PRs remain open and unmerged pending explicit merge authorization; production remains untouched.
+
+## Security review checkpoint (2026-11-13)
+- PR #13 head `6c481c0`: four workflows succeeded before this checkpoint.
+- PR #14 earlier head `c8b19af`: four workflows succeeded. Additional unmerged hardening now enforces fail-closed D1 lookup (`set -euo pipefail`, exactly one database match) and smoke-test pipeline errors; latest CI must be checked separately.
+- No merge, deployment, production database or secrets changes were performed.
