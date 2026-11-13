@@ -104,7 +104,15 @@ test('Unauthorized owners and unauthorized pending cannot confirm or discard ano
   assert.equal((await call(db,OTHER,'POST','/api/inbox/'+id,{action:'discard'})).status,404);
   const denied=seedPending(db,{status:'unauthorized'});
   assert.equal((await call(db,ME,'POST','/api/inbox/'+denied,{action:'confirm'})).status,403);
+  const approval=seedPending(db,{status:'needs_approval'});
+  const forbidden=await call(db,ME,'POST','/api/inbox/'+approval,{action:'confirm'});
+  assert.equal(forbidden.status,403);
+  assert.equal(forbidden.body.error,'approval_not_supported');
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',approval).status,'needs_approval');
   assert.equal(query(db,'SELECT COUNT(*) n FROM tasks').n,0);
   assert.equal(query(db,'SELECT COUNT(*) n FROM activity_log').n,0);
+  assert.equal((await call(db,ME,'POST','/api/inbox/'+approval,{action:'discard'})).status,200);
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',approval).status,'discarded');
+  assert.equal(query(db,'SELECT COUNT(*) n FROM tasks').n,0);
  }finally{db.raw.close();}
 });

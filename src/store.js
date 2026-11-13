@@ -11,7 +11,7 @@ export function d1Store(db, email) {
     db.prepare("INSERT INTO activity_log (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json) VALUES (?,?,?,?,?,?,?,?,?)")
       .bind(uid("log"), email, nowIso(), actor, action, entity_type ?? null, entity_id ?? null, capture_id ?? null, detail ? JSON.stringify(detail) : null).run();
 
-  const confirmable = "('needs_info','needs_confirmation','needs_approval')";
+  const confirmable = "('needs_info','needs_confirmation')";
   // Every statement in D1.batch runs in one transaction. The unique
   // record_id claim couples the inserted row and audit events to the winner
   // of the pending-row compare-and-swap, including concurrent devices.

@@ -251,6 +251,9 @@ export async function handleApi(request, env, url, deps = {}) {
     }
     if (body.action !== "confirm") return err(400, "invalid_action", "action ไม่ถูกต้อง");
     if (row.status === "unauthorized") return err(403, "blocked", "รายการนี้ถูกบล็อกตามสิทธิ์ เปิดสิทธิ์ใน Settings ก่อน");
+    // L3 needs_approval has no dedicated approval flow in Phase 1.
+    // Never allow a direct HTTP confirm to bypass the disabled UI control.
+    if (row.status === "needs_approval") return err(403, "approval_not_supported", "รายการนี้ยังอนุมัติผ่าน Inbox ไม่ได้");
     if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "คำสั่งประเภทนี้ยังไม่รองรับใน Phase 1");
     const proposed = JSON.parse(row.proposed_json);
     // Pending fields from the original capture must be explicitly resolved.

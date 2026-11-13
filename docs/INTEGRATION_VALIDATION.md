@@ -119,3 +119,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Increased `public/sw.js` shell cache from `plos-shell-v9` to `plos-shell-v10` after modifying `public/app.js`. Installed PWA users receive the new shell assets upon Service Worker lifecycle update, rather than retaining a stale offline UI.
 - Updated Service Worker activation and integration-contract tests to expect v10; the allowlist continues to cache **public shell assets only**, never private API responses, authenticated routes or query-dependent assets.
 - Runtime offline install/update behavior remains subject to browser and physical iPad Safari UAT. No production deployment or live data changes.
+
+## Phase-1 L3 Inbox approval guard — 2026-11-13
+- Requests originally classified as `needs_approval` were blocked by the browser button, but the direct Inbox API `POST confirm` still accepted them as normal records. The API now returns `approval_not_supported` (403) on L3, consistent with the Phase-1 UI; `d1Store.confirmPending` additionally restricts its claim predicate to L1/L2 only.
+- Users may still explicitly **discard** unsupported pending requests; owner authorization and the atomic confirm transaction remain intact. New synthetic tests cover direct API calls, zero unintended records and safe discard.
+- This proposal does not implement or authorize privileged automatic actions, transfers, external writes or deployment.
