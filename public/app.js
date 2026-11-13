@@ -1,10 +1,19 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
 import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 import { initBalanceUI } from "./balances.js";
+import { initRoutineUI } from "./routines.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
+// Untrusted imported link fields must never become executable or off-site URLs.
+const safeNotionHref = (url) => typeof url === "string" && /^https:\/\/www\.notion\.so\/[a-f0-9]{32}$/i.test(url) ? url : null;
+const notionBtn = (task, prominent = false) => {
+  const href = safeNotionHref(task?.url);
+  return href
+    ? `<a class="btn${prominent ? "" : " small quiet"}" href="${href}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิดใน Notion</a>`
+    : `<span class="why">ไม่มีลิงก์ Notion ที่ตรวจสอบได้</span>`;
+};
 const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", balance_snapshot: "ยอดเงินคงเหลือ", routine_log: "กิจวัตร", study_update: "การเรียน" };
 const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
   failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว", not_recorded: "ยังไม่บันทึกเป็นธุรกรรม" };
@@ -37,8 +46,7 @@ function toast(text, action) {
 
 // ---------- Navigation ----------
 const TITLES = { today: "Today", study: "Study", finance: "Finance", life: "My Life", progress: "Progress", more: "ตั้งค่า & ข้อมูล" };
-const PH = { study: "Study จะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
-  life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
+const PH = { life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
 let view = "today";
 function show(v) {
   if (loginLocked) return;
@@ -47,7 +55,9 @@ function show(v) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
+  else if (v === "study") { $("#view-study").hidden = false; loadStudy(); }
   else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "life") { $("#view-life").hidden = false; routineUI.load(); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
@@ -99,7 +109,7 @@ async function loadToday() {
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
     ? `<div class="label">ทำอันนี้ก่อน</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">เปิดใน Notion</a><span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
+       <div class="actions">${n.read_only ? `${notionBtn(n, true)}<span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">ถัดไปในตาราง: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">ถัดไป</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">ไม่มีงานค้าง</div>`
     : `<div class="label">วันนี้</div><div class="title">ยังไม่มีงานหรือนัด</div><div class="why">กด + แล้วพิมพ์สิ่งที่ต้องทำได้เลย</div>`;
@@ -109,7 +119,6 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">เวลาจบตั้งอัตโนมัติ</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">ไม่มีนัดวันนี้</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">เปิดใน Notion</a>`;
   $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">ไม่มีงานค้าง</div></div></li>`;
@@ -124,6 +133,46 @@ document.addEventListener("click", async (e) => {
   catch (err) { toast(`ทำไม่สำเร็จ: ${err.message}`); b.disabled = false; }
 });
 $("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
+
+// ---------- Study Hub (read-only) ----------
+let studyRequest = 0;
+async function loadStudy() {
+  const request = ++studyRequest;
+  $("#studyRefresh").disabled = true;
+  $("#studyTasks").replaceChildren();
+  $("#studyTaskCount").textContent = "";
+  $("#studyEmpty").hidden = true;
+  $("#studyWarning").hidden = true;
+  $("#studyLimit").hidden = true;
+  $("#studyStatus").textContent = "กำลังโหลดงานเรียน…";
+  try {
+    const data = await api("/api/study");
+    if (request !== studyRequest || loginLocked) return;
+    const sync = data.notion_sync;
+    $("#studyStatus").textContent = !sync.configured ? "ยังไม่ได้เชื่อมต่อ Notion" : notionLastImport(sync);
+    const warning = notionWarningText(sync) || (sync.last_error ? "การเชื่อมต่อ Notion มีปัญหา ข้อมูลอาจไม่ล่าสุด" : "");
+    $("#studyWarning").textContent = warning;
+    $("#studyWarning").hidden = !warning;
+    $("#studyTaskCount").textContent = data.tasks.length ? `(${data.tasks.length}${data.has_more ? "+" : ""})` : "";
+    $("#studyTasks").innerHTML = data.tasks.map(t => `<li><div class="body"><div class="name">${esc(t.title)}</div>
+      <div class="why">${esc(t.reason)}${t.study_type ? ` · ${esc(t.study_type)}` : ""}</div></div>
+      ${t.url ? `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิดใน Notion</a>` : '<span class="why">เปิดรายการนี้ใน Notion</span>'}</li>`).join("");
+    $("#studyEmpty").textContent = !sync.configured ? "เปิด Study OS หรือ VocaBloom ด้านบนเพื่อเรียนต่อได้ งานจะปรากฏที่นี่เมื่อเชื่อมต่อ Notion"
+      : sync.stale || sync.last_error ? "ยังยืนยันรายการงานเรียนไม่ได้ ตรวจสอบการเชื่อมต่อ Notion แล้วโหลดข้อมูลอีกครั้ง"
+      : "ไม่พบงานเรียนที่ยังเปิดอยู่ในข้อมูลนำเข้าล่าสุด เพิ่ม Study Type หรือ Life Area ด้านการเรียนใน Notion เพื่อแสดงงานที่นี่";
+    $("#studyEmpty").hidden = data.tasks.length > 0;
+    $("#studyLimit").textContent = data.has_more ? `แสดง ${data.limit} รายการแรกตามกำหนดส่ง ดูงานทั้งหมดใน Notion` : "";
+    $("#studyLimit").hidden = !data.has_more;
+  } catch (error) {
+    if (request !== studyRequest || loginLocked || error.code === "stale_session") return;
+    $("#studyStatus").textContent = "โหลดงานเรียนไม่สำเร็จ ลองอีกครั้งเมื่อออนไลน์";
+    $("#studyWarning").textContent = "ยังแสดงงานเรียนไม่ได้ ข้อมูลใน Notion ไม่ได้ถูกเปลี่ยนแปลง";
+    $("#studyWarning").hidden = false;
+  } finally {
+    if (request === studyRequest) $("#studyRefresh").disabled = false;
+  }
+}
+$("#studyRefresh").addEventListener("click", () => loadStudy());
 
 // ---------- Finance ----------
 async function loadFinance() {
@@ -205,7 +254,17 @@ function clearCaptureSession({ discardPending = true } = {}) {
     const node = document.getElementById(id);
     if (node) node.value = "";
   }
+  studyRequest++;
+  for (const id of ["studyStatus","studyWarning","studyTasks","studyTaskCount","studyEmpty","studyLimit"]) {
+    const node = document.getElementById(id);
+    if (node) node.replaceChildren();
+  }
+  $("#studyRefresh").disabled = false;
+  $("#studyWarning").hidden = true;
+  $("#studyEmpty").hidden = true;
+  $("#studyLimit").hidden = true;
   balanceUI.clear();
+  routineUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -369,12 +428,28 @@ function addPendingControls(card, p) {
     const row = document.createElement("label"); row.className = "field";
     row.innerHTML = `<span>${esc(FIELD[f] || f)}</span>`;
     const inp = document.createElement("input"); inp.dataset.f = f;
-    inp.type = f === "amount" ? "number" : f === "title" ? "text" : "datetime-local";
+    inp.type = f === "amount" ? "number" : f === "title" ? "text" : f === "occurred_at" ? "date" : "datetime-local";
     const cur = p.data?.[f];
     if (cur != null) inp.value = inp.type === "datetime-local" ? String(cur).slice(0, 16) : cur;
     row.append(inp);
     if (opt) for (const o of opt) { const c = document.createElement("button"); c.type = "button"; c.className = "btn small ghost"; c.textContent = o; c.onclick = () => (inp.value = `${o}T${hhmm(p.data?.start) || "09:00"}`); row.append(c); }
     card.append(row);
+    if (p.type === "task" && f === "due") {
+      const choice = document.createElement("label");
+      choice.className = "field";
+      const noDeadline = document.createElement("input");
+      noDeadline.type = "checkbox";
+      noDeadline.dataset.clearDue = "true";
+      noDeadline.setAttribute("aria-label", "ยืนยันว่าไม่กำหนดวันส่ง");
+      const caption = document.createElement("span");
+      caption.textContent = "ยืนยันว่าไม่กำหนดวันส่ง";
+      choice.append(noDeadline, caption);
+      noDeadline.addEventListener("change", () => {
+        inp.disabled = noDeadline.checked;
+        if (noDeadline.checked) inp.value = "";
+      });
+      card.append(choice);
+    }
   }
   acts.className = "acts";
   const ok = document.createElement("button"); ok.className = "btn small"; ok.textContent = p.status === "needs_approval" ? "ยังทำไม่ได้ใน Phase 1" : "ยืนยัน";
@@ -385,9 +460,13 @@ function addPendingControls(card, p) {
   ok.onclick = async () => {
     const data = {};
     card.querySelectorAll("input[data-f]").forEach((i) => {
-      if (!i.value) return;
+      if (i.disabled || !i.value) return;
       data[i.dataset.f] = i.type === "number" ? Number(i.value) : i.type === "datetime-local" ? `${i.value.slice(0, 16)}:00+07:00` : i.value;
     });
+    // Explicit user choice; an empty datetime input alone is never a request
+    // to erase the originally stated deadline.
+    if (p.type === "task" && card.querySelector("input[data-clear-due]")?.checked)
+      data.due = null;
     if (p.type === "event" && data.start && !data.end && p.data?.end) {
       const dur = new Date(p.data.end) - new Date(p.data.start || p.data.end);
       if (dur > 0) data.end = new Date(new Date(data.start).getTime() + dur + 7 * 3600e3).toISOString().slice(0, 19) + "+07:00";
@@ -496,5 +575,6 @@ $("#logoutAll").addEventListener("click", async () => {
 });
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
+const routineUI = initRoutineUI({ api, isLocked: () => loginLocked });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

@@ -23,6 +23,11 @@ export async function verifyAccessJwt(token, env, fetchImpl = fetch, nowSec = Ma
   if (parts.length !== 3) return { ok: false, why: "malformed" };
   let header, payload;
   try { header = b64urlJson(parts[0]); payload = b64urlJson(parts[1]); } catch { return { ok: false, why: "malformed" }; }
+  // Signed JSON must still have an object-shaped header and payload. Reject
+  // arrays/null/scalars as an invalid assertion, not a transient auth outage.
+  if (!header || typeof header !== "object" || Array.isArray(header) ||
+      !payload || typeof payload !== "object" || Array.isArray(payload))
+    return { ok: false, why: "malformed" };
   if (header.alg !== "RS256") return { ok: false, why: "alg" };
   const keys = await getKeys(env.ACCESS_TEAM_DOMAIN, fetchImpl);
   const jwk = keys.find((k) => k.kid === header.kid);
@@ -32,8 +37,14 @@ export async function verifyAccessJwt(token, env, fetchImpl = fetch, nowSec = Ma
   if (!valid) return { ok: false, why: "signature" };
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!aud.includes(env.ACCESS_AUD)) return { ok: false, why: "audience" };
-  if (!payload.exp || payload.exp < nowSec) return { ok: false, why: "expired" };
-  if (String(payload.email || "").toLowerCase() !== String(env.ALLOWED_EMAIL || "").toLowerCase()) return { ok: false, why: "email" };
+  // JWT NumericDate values are seconds; expiration is exclusive (RFC 7519).
+  // Reject malformed timestamps rather than relying on JavaScript coercion.
+  if (!Number.isSafeInteger(payload.exp) || payload.exp <= nowSec) return { ok: false, why: "expired" };
+  if (payload.nbf !== undefined && (!Number.isSafeInteger(payload.nbf) || payload.nbf > nowSec))
+    return { ok: false, why: "not_yet_valid" };
+  if (typeof payload.email !== "string" || !payload.email ||
+      payload.email.toLowerCase() !== String(env.ALLOWED_EMAIL || "").toLowerCase())
+    return { ok: false, why: "email" };
   return { ok: true, email: payload.email.toLowerCase() };
 }
 

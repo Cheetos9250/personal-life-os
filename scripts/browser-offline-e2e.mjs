@@ -57,6 +57,130 @@ async function main() {
       }finally{await context.close();}
     }
 
+    // Manual routines run against real local Worker/D1, never a model or Notion.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const navigate=async()=>{
+          await page.locator(page.viewportSize().width<900?'button.tab[data-view="life"]':'button.nav-item[data-view="life"]').click();
+          await page.locator("#view-life").waitFor({state:"visible"});
+          await page.waitForFunction(()=>!document.querySelector("#routineRefresh").disabled);
+        };
+        await navigate();
+        assert.equal(await page.locator("#routineStatus").inputValue(),"planned");
+        assert.equal(await page.locator("#routineOccurrenceField").isVisible(),false);
+        await page.locator("#routineActivity").fill("Synthetic routine <img src=x>");
+        await page.locator("#routineCategory").selectOption("study");
+        await page.locator("#routineNotes").fill("Synthetic private note");
+        const saved=page.waitForResponse(r=>r.url().endsWith("/api/routines")&&r.request().method()==="POST");
+        await page.locator("#routineSubmit").click();
+        const response=await saved;assert.equal(response.status(),201);
+        const original=response.request().postDataJSON();
+        const record=(await response.json()).entry;
+        const row=page.locator(`#routineList li[data-routine-id="${record.id}"]`);
+        await row.waitFor({state:"visible"});
+        assert.equal(await row.locator("img").count(),0);
+        assert.match(await row.textContent(),/Synthetic routine <img src=x>/);
+        assert.equal(record.status,"planned");assert.equal(record.occurred_at,null);
+        const replay=await page.request.post(BASE+"/api/routines",{headers:{"x-requested-with":"plos"},data:original});
+        assert.equal(replay.status(),200);assert.equal((await replay.json()).result,"already_recorded");
+        assert.equal(await page.locator("#routineList li").count(),1);
+        page.once("dialog",dialog=>dialog.dismiss());
+        await row.locator('[data-routine-action="complete"]').click();
+        assert.match(await row.textContent(),/วางแผน/);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="complete"]').click();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        await page.reload({waitUntil:"domcontentloaded"});
+        await navigate();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        // A second device changes the version. Stale UI must show a conflict,
+        // refresh, and never falsely report that its own mutation succeeded.
+        const changed=await page.request.post(BASE+`/api/routines/${record.id}/reopen`,{headers:{"x-requested-with":"plos"},data:{confirm:true,expected_version:2}});
+        assert.equal(changed.status(),200);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="reopen"]').click();
+        await page.waitForFunction(()=>document.querySelector("#routineMessage")?.textContent?.includes("รายการเปลี่ยนจากอีกเครื่อง"));
+        await row.locator('[data-routine-action="complete"]').waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="complete"]').click();
+        await row.locator('[data-routine-action="reopen"]').waitFor({state:"visible"});
+        page.once("dialog",dialog=>dialog.dismiss());
+        await row.locator('[data-routine-action="delete"]').click();
+        assert.equal(await row.count(),1);
+        page.once("dialog",dialog=>dialog.accept());
+        await row.locator('[data-routine-action="delete"]').click();
+        await row.waitFor({state:"detached"});
+        const exported=await (await page.request.get(BASE+"/api/export")).json();
+        const tombstone=exported.routine_entries.find(r=>r.id===record.id);
+        assert.ok(tombstone.deleted_at,"Routine deletion must remain auditable in export");
+        assert.ok(exported.activity_log.some(r=>r.entity_id===record.id&&r.action==="routine_delete"));
+        for(const width of [390,820,1280]){
+          await page.setViewportSize({width,height:900});await navigate();
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`Routine UI overflows at ${width}px`);
+        }
+        await page.locator("#routineActivity").fill("PRIVATE ROUTINE DRAFT");
+        await page.locator("#routineNotes").fill("PRIVATE ROUTINE NOTE");
+        await page.route("**/api/logout",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic logout unavailable"})}));
+        await page.locator('button.nav-item[data-view="more"]').click();
+        await page.locator("#logout").click();
+        await page.locator("#login").waitFor({state:"visible"});
+        assert.equal(await page.locator("#routineActivity").inputValue(),"");
+        assert.equal(await page.locator("#routineNotes").inputValue(),"");
+        assert.equal(await page.locator("#routineDate").inputValue(),"");
+        assert.equal(await page.locator("#routineList").textContent(),"");
+        assert.equal(await page.locator("#routineMessage").textContent(),"");
+        console.log("PASS [browser] manual routines: plan, confirm, persist, conflict, reopen, soft delete, export and logout privacy");
+      } finally { await context.close(); }
+    }
+
+    // Inbox task due correction must require an explicit no-deadline choice.
+    // Keep API replies synthetic while exercising actual DOM controls in both engines.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        const submissions=[];
+        await page.route("**/api/captures",route=>route.fulfill({
+          status:200,contentType:"application/json",body:JSON.stringify({
+            overall:"needs_action",items:[{type:"task",status:"needs_info",
+              pending_id:"pend_synthetic_no_due",reasons:["missing_fields"],
+              proposed:{title:"Synthetic deadline task"},missing_fields:["due"]}]
+          })
+        }));
+        await page.route("**/api/inbox/pend_synthetic_no_due",route=>{
+          const submitted=route.request().postDataJSON();
+          submissions.push(submitted);
+          const resolved=Object.prototype.hasOwnProperty.call(submitted.data||{},"due");
+          return route.fulfill({status:resolved?200:422,contentType:"application/json",
+            body:JSON.stringify(resolved?{id:"pend_synthetic_no_due",status:"confirmed",record_id:"tsk_synthetic"}:
+              {error:"invalid_data",message:"ต้องระบุกำหนดส่งก่อนยืนยัน"})});
+        });
+        await signIn(page);
+        await page.locator("#input").fill("SYNTHETIC INVALID DEADLINE TEXT");
+        await page.locator("#composer button[type=submit]").click();
+        const noDeadline=page.locator("#feed input[data-clear-due]");
+        await noDeadline.waitFor({state:"visible"});
+        assert.equal(await noDeadline.isChecked(),false);
+        const datetime=page.locator('#feed input[data-f="due"]');
+        const first=page.waitForResponse(r=>r.url().endsWith("/api/inbox/pend_synthetic_no_due"));
+        await page.locator("#feed .acts button").first().click();
+        assert.equal((await first).status(),422,"Unresolved blank deadline must not auto-confirm");
+        assert.equal(Object.prototype.hasOwnProperty.call(submissions[0].data,"due"),false);
+        assert.equal(await noDeadline.isVisible(),true,"Error must preserve user correction controls");
+        await noDeadline.check();
+        assert.equal(await datetime.isDisabled(),true);
+        const second=page.waitForResponse(r=>r.url().endsWith("/api/inbox/pend_synthetic_no_due"));
+        await page.locator("#feed .acts button").first().click();
+        assert.equal((await second).status(),200);
+        assert.equal(submissions[1].data.due,null,"Only an explicit no-deadline choice may clear due");
+        assert.equal(submissions[1].data.title,"Synthetic deadline task");
+        console.log("PASS [browser] Inbox deadline correction requires explicit no-due choice");
+      }finally{await context.close();}
+    }
+
     // Actual browser offline events and fetch, with mock classification to
     // verify client queue logic deterministically and without a Workers AI bill.
     {
@@ -155,8 +279,8 @@ async function main() {
           return out;
         });
         const approved=new Set(["/","/index.html","/styles.css","/app.js",
-          "/balances.js","/offline-queue.js","/manifest.json","/icon.svg"]);
-        assert.ok(paths.length>=8,"The public application shell should be cached");
+          "/balances.js","/routines.js","/offline-queue.js","/manifest.json","/icon.svg"]);
+        assert.ok(paths.length>=9,"The public application shell should be cached");
         assert.ok(paths.every(x=>approved.has(new URL(x.url).pathname)),
           "The Service Worker must only cache approved public shell assets");
         assert.ok(paths.every(x=>!new URL(x.url).search),
@@ -224,6 +348,80 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    // Study Hub uses real local authentication and read-only cached API data;
+    // synthetic responses exercise freshness/error states and responsive UI.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const navigate=async()=>{
+          const width=page.viewportSize().width;
+          await page.locator(width<900?'button.tab[data-view="study"]':'button.nav-item[data-view="study"]').click();
+          await page.locator("#view-study").waitFor({state:"visible"});
+        };
+        await navigate();
+        await page.waitForFunction(()=>document.querySelector("#studyStatus")?.textContent?.includes("ยังไม่ได้เชื่อมต่อ Notion"));
+        assert.equal(await page.locator("#studyTasks li").count(),0);
+        for(const [label,url] of [
+          ["Study OS","https://cheetos9250.github.io/study-os/"],
+          ["VocaBloom","https://cheetos9250.github.io/study-os/vocabloom/"],
+        ]) {
+          const link=page.locator("#view-study a").filter({hasText:label});
+          assert.equal(await link.getAttribute("href"),url);
+          assert.equal(await link.getAttribute("rel"),"noopener noreferrer");
+          assert.equal(await link.getAttribute("referrerpolicy"),"no-referrer");
+        }
+        let mode="tasks";
+        const task={id:"ext_synthetic_study",title:'Private synthetic lesson <img src=x onerror=alert(1)>',reason:"ครบกำหนดวันนี้",study_type:"Reading",source:"notion",read_only:true,url:"https://www.notion.so/0123456789abcdef0123456789abcdef"};
+        await page.route("**/api/study",async route=>{
+          assert.equal(route.request().method(),"GET","Study must never mutate its source");
+          if(mode==="error")return route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic failure"})});
+          return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            tasks:mode==="empty"?[]:[task],has_more:mode==="tasks",limit:100,
+            notion_sync:{configured:true,stale:mode==="stale",last_error:null,last_import_at:"2026-11-13T02:00:00Z"}
+          })});
+        });
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyTasks li").waitFor({state:"visible"});
+        assert.match(await page.locator("#studyTasks").textContent(),/Private synthetic lesson <img/);
+        assert.equal(await page.locator("#studyTasks img").count(),0,"Task title must remain escaped text");
+        assert.equal(await page.locator("#studyTasks [data-act], #studyTasks input[type=checkbox]").count(),0);
+        assert.equal(await page.locator("#studyLimit").isVisible(),true);
+        for(const width of [390,820,1280]) {
+          await page.setViewportSize({width,height:900});
+          await navigate();
+          await page.locator("#studyTasks li").waitFor({state:"visible"});
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`Study overflows viewport at ${width}px`);
+        }
+        mode="stale";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyWarning").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyTasks li").count(),1,"Stale cached tasks remain explicitly labelled");
+        mode="error";
+        await page.locator("#studyRefresh").click();
+        await page.waitForFunction(()=>document.querySelector("#studyStatus")?.textContent?.includes("โหลดงานเรียนไม่สำเร็จ"));
+        assert.equal(await page.locator("#studyTasks li").count(),0,"Failed refresh must clear prior task data");
+        mode="empty";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyEmpty").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyWarning").isVisible(),false);
+        assert.match(await page.locator("#studyEmpty").textContent(),/ไม่พบงานเรียน/);
+        mode="tasks";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyTasks li").waitFor({state:"visible"});
+        // Prevent the normal reload so the test can inspect cleared DOM after
+        // a failed server logout (the public-device UI must still lock at once).
+        await page.route("**/api/logout",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic logout unavailable"})}));
+        await page.locator('button.nav-item[data-view="more"]').click();
+        await page.locator("#logout").click();
+        await page.locator("#login").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyTasks").textContent(),"");
+        assert.equal(await page.locator("#studyStatus").textContent(),"");
+        console.log("PASS [browser] Study Hub read-only links, responsive tasks, stale/error states and logout privacy");
+      } finally { await context.close(); }
+    }
+
     // Account balances: real local Wrangler + D1, without bank integrations or
     // real financial information. Only explicit user confirmation writes snapshots.
     {
@@ -239,6 +437,11 @@ async function main() {
         await page.waitForFunction(()=>document.querySelector("#balanceAccount").options.length===2);
         const account=await page.locator("#balanceAccount").inputValue();
         assert.match(account,/^acc_/);
+        // Account creation populates the selector before the async history
+        // request finishes. Wait for its empty-state row before asserting
+        // that dismissing confirmation leaves the history unchanged.
+        await page.waitForFunction(() =>
+          document.querySelector("#balanceHistory li")?.textContent?.includes("ยังไม่มีประวัติ"));
         await page.locator("#balanceAmount").fill("749.11");
         const recordButton=page.locator('#balanceSnapshotForm button[type="submit"]');
         page.once("dialog",dialog=>dialog.dismiss());
@@ -292,9 +495,53 @@ async function main() {
         console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
       }finally{await context.close();}
     }
+    // Deterministic malformed proposals verify the actual correction controls and
+    // submitted date formats. Server-side revalidation is covered with SQLite.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const submitted=[];
+        await page.route("**/api/inbox/synthetic-integrity-*",async route=>{
+          submitted.push(route.request().postDataJSON());
+          await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({status:"confirmed"})});
+        });
+        for (const proposal of [
+          {type:"transaction",pending_id:"synthetic-integrity-date",proposed:{amount:10.12,direction:"expense",occurred_at:"2026-02-31"},missing_fields:["occurred_at"]},
+          {type:"event",pending_id:"synthetic-integrity-event",proposed:{title:"Synthetic lesson",start:"2026-13-31T25:00:00+07:00"},missing_fields:["start","end"]},
+        ]) {
+          await page.route("**/api/captures",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            overall:"needs_action",items:[{...proposal,item_index:0,status:"needs_confirmation"}]
+          })}));
+          await page.locator("#input").fill("Synthetic calendar correction");
+          await page.locator('#composer button[type="submit"]').click();
+          const card=page.locator("#feed [data-item]").last();
+          if(proposal.type==="transaction") {
+            const date=card.locator('input[data-f="occurred_at"]');
+            await date.waitFor({state:"visible"});
+            assert.equal(await date.getAttribute("type"),"date");
+            await date.fill("2026-11-30");
+          } else {
+            await card.locator('input[data-f="start"]').fill("2026-11-30T10:00");
+            await card.locator('input[data-f="end"]').fill("2026-11-30T11:00");
+          }
+          const confirmed=page.waitForResponse(r=>r.url().endsWith("/api/inbox/"+proposal.pending_id));
+          await card.getByRole("button",{name:"ยืนยัน",exact:true}).click();
+          await confirmed;
+          await card.locator(".s-saved").waitFor({state:"visible"});
+        }
+        assert.equal(submitted.length,2);
+        assert.equal(submitted[0].data.occurred_at,"2026-11-30","Transaction correction must stay date-only");
+        assert.equal(submitted[1].data.start,"2026-11-30T10:00:00+07:00");
+        assert.equal(submitted[1].data.end,"2026-11-30T11:00:00+07:00");
+        console.log("PASS [browser] invalid transaction date and event timestamps can be corrected explicitly");
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{
   console.error("BROWSER E2E FAILED:",error?.stack||error);
   process.exitCode=1;
 });
+

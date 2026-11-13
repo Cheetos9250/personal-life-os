@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const ORIGIN = "https://personal-life-os-staging.test.workers.dev";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/routines.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
 
 function mockResponse(status=200, headers={}) {
   const h=new Headers(headers);
@@ -53,7 +53,7 @@ function harness(fetcher=async()=>mockResponse()) {
   return {fire,request,writes,stores,deletions,caches,handlers};
 }
 
-test("PWA: precaches only eight static public assets",async()=>{
+test("PWA: precaches only nine static public assets",async()=>{
   const h=harness();
   await h.fire("install");
   assert.equal(h.stores.size,1);
@@ -113,5 +113,5 @@ test("PWA: activation only removes old plos shell caches, not unrelated caches",
   await h.caches.open("other-app-private");
   await h.fire("activate");
   assert.deepEqual(h.deletions,["plos-shell-v6"]);
-  assert.deepEqual(await h.caches.keys(),["plos-shell-v7","other-app-private"]);
+  assert.deepEqual(await h.caches.keys(),["plos-shell-v10","other-app-private"]);
 });

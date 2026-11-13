@@ -1,5 +1,6 @@
 // Read-only sync of the Notion "Task" database into external_tasks (INT-04).
 // Only the data-source QUERY endpoint is ever called. No page/database update endpoints exist in this file.
+import { isIsoDate } from "./core/dateResolver.js";
 const API = "https://api.notion.com";
 const VERSION = "2025-09-03";
 const MAX_PAGES = 10;
@@ -20,20 +21,26 @@ const plain = (prop) => {
 /** Notion date → "+07:00" ISO. Date-only means end of that day. */
 export function toBkkDue(dateProp) {
   const d = dateProp?.date?.start;
-  if (!d) return null;
+  if (d == null) return null;
+  if (typeof d !== "string" || !isIsoDate(d.slice(0, 10))) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return `${d}T23:59:00+07:00`;
-  const t = new Date(d);
-  if (isNaN(t)) return null;
-  return `${new Date(t.getTime() + 7 * 3600000).toISOString().slice(0, 19)}+07:00`;
+  const instant = Date.parse(d);
+  if (!Number.isFinite(instant)) return null;
+  const bkk = new Date(instant + 7 * 3600000);
+  return Number.isFinite(bkk.getTime()) ? `${bkk.toISOString().slice(0, 19)}+07:00` : null;
 }
 
 export function mapPage(page) {
   const p = page.properties || {};
   const pr = plain(p.Priority).toLowerCase();
+  const due = toBkkDue(p.Date);
+  // A malformed supplied deadline is not equivalent to "no deadline".
+  // Reject the full sync snapshot so an existing valid cache stays intact.
+  if (p.Date?.date?.start != null && due === null) throw new Error("notion_invalid_page");
   return {
     source_id: page.id,
     title: plain(p.Name).trim().slice(0, 200) || "(ไม่มีชื่อ)",
-    due: toBkkDue(p.Date),
+    due,
     priority: ["high", "medium", "low"].includes(pr) ? pr : "medium",
     study_type: plain(p["Study Type"]) || null,
     life_area: plain(p["Life Area"]) || null,

@@ -15,9 +15,15 @@ export function normalize(raw, req) {
 }
 
 function pickTime(phrase, hint) {
-  const t = phrase ? resolveTime(phrase) : null;
-  if (t) return { time: t, inferred: false };
-  if (hint && /^\d{2}:\d{2}$/.test(hint)) return { time: hint, inferred: true };
+  // A supplied but unparseable time is a clarification request, NOT permission
+  // to replace the user's words with a model-inferred hour.
+  if (phrase != null && String(phrase).trim()) {
+    return { time: typeof phrase === "string" ? resolveTime(phrase) : null, inferred: false };
+  }
+  // Only a missing time phrase may use a model-proposed hint. Bounds must
+  // be verified before building a timestamp; invalid hints stay unconfirmed.
+  if (typeof hint === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hint))
+    return { time: hint, inferred: true };
   return { time: null, inferred: false };
 }
 
@@ -65,7 +71,14 @@ function normalizeItem(it, now) {
         const r = resolveDate(d.due_phrase, now);
         if (!r) missing("due");
         else if (r.ambiguous) { missing("due"); out.options = { due: r.dates }; }
-        else out.data.due = toBkkIso(r.dates[0], resolveTime(d.due_phrase) || "23:59");
+        else {
+          const time = typeof d.due_phrase === "string" ? resolveTime(d.due_phrase) : null;
+          // End-of-day is a fallback for a date-only deadline, never an
+          // override for a user's explicit but invalid/unparseable hour.
+          const explicitClock = /\d{1,2}[:.]\d{2}|บ่าย|ทุ่ม|ตี\s*\d|โมง|เที่ยง/.test(String(d.due_phrase));
+          if (!time && explicitClock) missing("due");
+          else out.data.due = toBkkIso(r.dates[0], time || "23:59");
+        }
       }
       break;
     }

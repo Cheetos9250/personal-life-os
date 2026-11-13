@@ -60,6 +60,30 @@
       <div class="card stat"><span>ใช้จ่ายวันนี้</span><strong id="spendToday">–</strong></div>
     </section>
 
+    <section id="view-study" class="view" hidden aria-labelledby="studyHeading">
+      <h2 id="studyHeading">เรียนต่อจากระบบของคุณ</h2>
+      <p class="why">เลือกสิ่งที่จะเรียน แล้วเปิดเครื่องมือเดิมเพื่อฝึกและติดตามผล</p>
+      <div class="study-links">
+        <article class="card study-link-card">
+          <span class="pill">ทุกวิชา</span><h3>Study OS</h3>
+          <p>จัดการวิชา ทบทวนเนื้อหา และทำแบบฝึกหัด</p>
+          <a class="btn" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด Study OS <span class="sr-only">ในแท็บใหม่</span></a>
+        </article>
+        <article class="card study-link-card">
+          <span class="pill">ฝึกภาษา</span><h3>VocaBloom</h3>
+          <p>ทบทวนคำศัพท์และฝึกภาษาจากคลังคำของคุณ</p>
+          <a class="btn ghost" href="https://cheetos9250.github.io/study-os/vocabloom/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด VocaBloom <span class="sr-only">ในแท็บใหม่</span></a>
+        </article>
+      </div>
+      <div class="study-task-heading"><h2>งานเรียนจาก Notion <small id="studyTaskCount"></small></h2><button type="button" class="btn small ghost" id="studyRefresh">โหลดข้อมูลอีกครั้ง</button></div>
+      <p id="studyStatus" class="why" role="status" aria-live="polite"></p>
+      <p id="studyWarning" class="inbox-banner" role="status" hidden></p>
+      <ul id="studyTasks" class="tasks study-tasks"></ul>
+      <p id="studyEmpty" class="card empty" hidden></p>
+      <p id="studyLimit" class="why" hidden></p>
+      <p class="why">แสดงงานที่มี Study Type หรือ Life Area ด้านการเรียน กดเสร็จใน Notion; การเปิดเว็บเรียนยังไม่นับว่าเรียนเสร็จหรือซิงก์ความคืบหน้าแล้ว</p>
+    </section>
+
     <section id="view-finance" class="view" hidden>
       <div class="card stat-row">
         <div><span>รายจ่ายเดือนนี้</span><strong id="finExpense">–</strong></div>
@@ -98,6 +122,31 @@
       <ul class="bars" id="finCats"></ul>
       <h2>รายการ</h2>
       <ul class="plain list" id="finList"></ul>
+    </section>
+
+    <section id="view-life" class="view" hidden aria-labelledby="routineHeading">
+      <h2 id="routineHeading">กิจวัตรของคุณ</h2>
+      <p class="why">วางแผนไว้ก่อน แล้วบอกเมื่อทำจริง การวางแผนยังไม่นับว่าทำแล้ว</p>
+      <div class="routine-toolbar">
+        <label>วันที่ดูรายการ <input type="date" id="routineDate" aria-label="วันที่ดูกิจวัตร"></label>
+        <button type="button" id="routineRefresh" class="btn ghost">โหลดรายการอีกครั้ง</button>
+      </div>
+      <p id="routineSummary" role="status" aria-live="polite" class="why"></p>
+      <ul id="routineList" class="tasks routine-list"></ul>
+      <p id="routineEmpty" class="card empty" hidden>ยังไม่มีแผนหรือกิจวัตรที่บันทึกสำหรับวันนี้ เพิ่มรายการด้านล่างได้</p>
+      <p id="routineLimit" class="why" hidden></p>
+      <form id="routineForm" class="card routine-form">
+        <h3>เพิ่มแผนหรือบันทึกสิ่งที่ทำ</h3>
+        <label>กิจกรรม <input id="routineActivity" type="text" maxlength="120" autocomplete="off" required placeholder="เช่น อ่านบัญชี หรือแปรงฟัน"></label>
+        <label>หมวด <select id="routineCategory"><option value="personal">ชีวิตประจำวัน</option><option value="study">การเรียน</option><option value="self_care">ดูแลตัวเอง</option><option value="exercise">ออกกำลังกาย</option><option value="other">อื่น ๆ</option></select></label>
+        <label>สถานะ <select id="routineStatus"><option value="planned">วางแผนไว้</option><option value="done">ทำแล้ว (ต้องยืนยัน)</option></select></label>
+        <label>วันที่ของรายการ <input id="routineEntryDate" type="date" required></label>
+        <label id="routineOccurrenceField" hidden>เวลาที่ทำจริง (เวลาไทย) <input id="routineOccurred" type="datetime-local" step="60"></label>
+        <label>หมายเหตุ <textarea id="routineNotes" maxlength="1000" rows="2" autocomplete="off"></textarea></label>
+        <button id="routineSubmit" class="btn" type="submit">บันทึกแผน</button>
+      </form>
+      <p id="routineMessage" class="why" role="status" aria-live="polite"></p>
+      <p class="why">ข้อมูลนี้เป็นบันทึกกิจวัตรใน Life OS ข้อความกิจวัตรที่ส่งทาง Quick Capture ยังเก็บเป็นโน้ต และยังไม่ได้ซิงก์กับ Routine Tracker ใน Notion</p>
     </section>
 
     <section id="view-placeholder" class="view" hidden>
