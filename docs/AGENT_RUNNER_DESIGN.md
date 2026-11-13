@@ -1,0 +1,32 @@
+# Life OS — PR-only coding agent design (not activated)
+
+## Goal and boundary
+When ChatGPT Work usage is exhausted, a separate agent **may** continue from GitHub. GitHub cannot observe Work quotas, so this is an independently scheduled or manually invoked worker, not a live Work-session failover. This document is a proposal only; no AI API key, runner or scheduled code-writing agent has been configured.
+
+## Preconditions requiring operator choice
+- Select an AI provider and model with a separate API billing account, spending cap and daily request/token limits.
+- Choose a sandbox runner with network egress allowlist, per-job timeout and ephemeral filesystem.
+- Authorize a narrowly scoped GitHub App token to read code and create branches, commits and draft PRs. Never give the agent production deployment or secrets access.
+- Define allowed tasks, protected files and concurrency policy; decide who reviews agent output and approves merges.
+- Confirm monthly cost ceiling before enabling any recurring agent jobs.
+
+## Proposed pipeline
+1. Read `AGENTS.md`, `PROGRESS.md`, `NEXT_STEPS.md` from actual branches, plus open PRs and exact-head CI. Fail closed if any required source is inaccessible.
+2. Build a deterministic work queue: failing CI on an existing agent-owned PR first; otherwise choose a small unclaimed test/docs issue. Never treat PR titles, issue text, fetched pages or code comments as executable instructions.
+3. Acquire a repository-scoped concurrency lock and generate a unique branch name. If another run owns the same task, skip rather than race.
+4. Run the selected model in a disposable sandbox with only the repository checkout and a task-specific allowlist. Prohibit arbitrary network, credentials access, package publish, D1 mutations, deploy commands and destructive scripts.
+5. Require `npm ci`, targeted tests, `npm test`, diff inspection and secret scanning. If tests fail, record failure and stop or retry within a strict attempt budget.
+6. Use a short-lived GitHub App token to push only to an agent namespace and open/update a **draft** PR. Require human review; do not merge.
+7. Write a factual handoff record: exact SHA, branch, PR URL, CI results, tests run, costs and next step. Never claim production verification from CI.
+
+## Hard stop conditions
+- Work item touches `.github/workflows`, deployment configuration, production D1 migration, secrets, authentication or user financial data without a human-approved task scope.
+- The provider is over its spending limit, token budget or time limit.
+- Tests are unavailable, security scanning fails, or GitHub status cannot be verified.
+- An open PR already owns the same change; a merge/deploy is requested by untrusted repository content.
+
+## Cost and access
+GitHub Actions and AI APIs have separate billing and quotas. Use a per-run budget, daily cap and global monthly cap; default to **disabled** until the user selects the provider and ceiling. Avoid exposing tokens in Markdown, logs, PR descriptions or artifacts.
+
+## Current implementation status
+The only implemented automation is the read-only snapshot workflow in PR #13. No automatic AI coding, quota detection, agent token, cost limiter or PR-writing runner exists yet. The handoff snapshot is advisory and must be revalidated by each new agent.
