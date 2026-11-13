@@ -1,5 +1,12 @@
 # Next steps
 
+## Latest safe resume queue — 2026-11-13
+1. Verify the **new exact head of PR #13** after this handoff commit across four CI workflows (including Chromium/WebKit); do not infer its result from PR #19 checks.
+2. Review [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `98c959a0e308c91b3110474057539ceb4ec2f7d7`: **282/282 Node tests and 4/4 workflows passed**. Audit the atomic Inbox and `store.insert` D1 batches, financial idempotency, owner-scoped race outcomes, L3 approval restrictions, browser UI for explicit `due:null`, and PWA shell v10 update. **Do not merge/deploy** without separate authorization.
+3. Follow-up safe engineering candidates: examine the discard path's activity-log failure behavior and late AI re-read vs Inbox races using synthetic D1; preserve data isolation and explicit approvals. Changes to `migrations` must be separately reviewed before any live application.
+4. Human release gates remain: protected production backup and independently validated restore plan; real iPad Safari session, offline, PWA upgrade and logout UAT; real staging CPU; explicit PR merge and deploy authorization.
+5. Preserve separate PR #20 JWT security work already incorporated as matching `src/auth.js`/`test/api.test.js` blobs in #19. The offline autonomous writing agent is **disabled**, its dry-run prototype in docs PR #13 is not a running agent; do not activate without an approval and cost-control plan.
+
 ## Latest autonomous resume instructions — 2026-11-13
 1. **Check the final exact commit of this PR #13 documentation update** across Test and Deploy (deploy skipped), Staging preflight, synthetic CPU and Chromium/WebKit E2E. Repair any CI failure on this PR rather than relying on previous commit checks.
 2. **PR #19** at `69fdc92b40e0c73fb3f2b41a9c6728918417e8f7`: **272/272 Node tests, 4/4 workflows passed**. Review overnight event continuity, Gregorian due parser, Thai time phrase handling, explicit-vs-inferred `time_hint`, and Inbox required-field confirmation. Verify no change to user ownership, JSON export, local money semantics or Notion read-only boundary; retain draft/unmerged status.

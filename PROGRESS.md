@@ -1,5 +1,18 @@
 # Progress
 
+## Latest successful 282-test integration — 2026-11-13
+- **Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19)** head `98c959a0e308c91b3110474057539ceb4ec2f7d7` passed **282/282 Node tests** ([Test and Deploy 43390183348](https://github.com/Cheetos9250/personal-life-os/actions/runs/43390183348); deployment job **skipped**), [Staging preflight 43390183357](https://github.com/Cheetos9250/personal-life-os/actions/runs/43390183357), [Synthetic CPU 43390183325](https://github.com/Cheetos9250/personal-life-os/actions/runs/43390183325), [Chromium/WebKit Browser E2E 43390183363](https://github.com/Cheetos9250/personal-life-os/actions/runs/43390183363), all **success** at its exact head.
+- New safe engineering since the 272-test checkpoint:
+  - [`515031d`](https://github.com/Cheetos9250/personal-life-os/commit/515031d7a61428344c95e48f0676a9439256d18e): atomically claim, insert and audit Inbox confirmations in a single D1 batch; owner-scoped stale-discard compare-and-swap.
+  - [`295b5bb`](https://github.com/Cheetos9250/personal-life-os/commit/295b5bb0b7a88d434ce4586985ae9cd7c4d41b12): new explicit task `due:null` PWA checkbox; Chromium/WebKit mock-API browser regression tests reject accidental no-due confirmation.
+  - [`5499d5b`](https://github.com/Cheetos9250/personal-life-os/commit/5499d5bbd8745d2e9f66d1ebe3fc9c00b5fcd071): bump public Service Worker shell cache v9→v10; no private API caches.
+  - [`777590e`](https://github.com/Cheetos9250/personal-life-os/commit/777590ed984bf72c8456dd92af7f1d360bd2a316): enforce unsupported Phase-1 `needs_approval` L3 direct API confirm rejection.
+  - [`2592501`](https://github.com/Cheetos9250/personal-life-os/commit/2592501915385f4fcffcce03188a3367e4d6a2cb): parallel financial confirmation and mixed confirm/discard concurrency cases.
+  - [`98c959a`](https://github.com/Cheetos9250/personal-life-os/commit/98c959a0e308c91b3110474057539ceb4ec2f7d7): atomic `d1Store.insert` record + mandatory create-audit, including finance rollback under a synthetic audit failure.
+- Current `main` remains `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; #13, #19, #20 remain draft/unmerged. No PR merge, staging or production deployment, live D1/Notion mutation or paid provider action.
+- **Unresolved/non-CI:** physical iPad Safari UAT, operator-approved protected production database backup/restore, real Cloudflare staging performance, release authorization, and separate evaluation of any remaining discard-audit outage behavior.
+- This documentation-only PR #13 commit needs **its own exact-head CI**: passing results on #19 or the previous docs head do not attest the new docs SHA.
+
 ## Latest exact-head CI and time/capture integrity checkpoint — 2026-11-13
 - Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) exact head `69fdc92b40e0c73fb3f2b41a9c6728918417e8f7` passed **4/4 workflows**: [Test and Deploy 43387121837](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121837) **272/272 Node tests passed** and deploy job **skipped**; [Staging preflight 43387121394](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121394), [Synthetic CPU 43387121504](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121504), and [Chromium/WebKit Browser E2E 43387121564](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121564) all succeeded.
 - Additional **unmerged** changes since 261-test checkpoint:

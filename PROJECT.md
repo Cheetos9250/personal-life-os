@@ -1,7 +1,7 @@
 # Personal Life OS
 
 ## Latest proposed engineering checkpoint — 2026-11-13
-Draft PR #19 at `69fdc92b40e0c73fb3f2b41a9c6728918417e8f7` adds Bangkok overnight-event context, fail-closed Gregorian due display, safer Thai time parsing and explicit correction of originally missing Inbox fields to the previous capture/Study/Routines/Notion integrations. **272/272 Node tests and four workflows succeeded; deploy skipped.** The code is not merged to `main` or deployed. See PROGRESS.md and NEXT_STEPS.md for exact runs and outstanding release gates.
+Draft PR #19 at `98c959a0e308c91b3110474057539ceb4ec2f7d7` now includes atomic user-confirmed Inbox creation and mandatory auto-save audits, deterministic concurrency/THB tests, explicit no-deadline PWA UI, v10 public shell cache, and Phase-1 L3 approval enforcement alongside the previous capture/Study/Routines/Notion and Bangkok-time work. **282/282 Node tests and four exact-head CI workflows succeeded; deploy skipped.** These are **not merged or deployed**. See PROGRESS.md and NEXT_STEPS.md for evidence and release gates.
 
 AI Personal Life Manager for planning, prioritization, personal finance, learning and routines. Existing repository: `Cheetos9250/personal-life-os`; default branch `main`. Continue this system rather than creating a duplicate repository, Worker or database.
 

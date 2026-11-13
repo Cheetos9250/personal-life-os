@@ -1,5 +1,12 @@
 # Architecture
 
+## Draft atomic capture/inbox and PWA consistency — 2026-11-13
+- `d1Store.confirmPending` commits a user-claim CAS, winner-only row INSERT, and two conditioned audit records within **one Cloudflare D1 batch**. Race losers cannot create duplicate financial, task, event or idea rows. Stale discards use an owner- and status-guarded update.
+- `d1Store.insert` uses a single atomic D1 batch for each new record plus its mandatory create-audit. A failed audit cannot leave an invisible persisted expense; raw Capture source remains available for diagnosis and later recovery.
+- The HTTP API rejects unsupported Phase-1 `needs_approval` pending confirmations (403), matching the disabled UI. Ordinary pending due fields require user correction or an explicit no-due choice.
+- `public/app.js` has an explicit **ยืนยันว่าไม่กำหนดวันส่ง** checkbox that sends `due:null` only on opt-in. The public-only Service Worker shell version is v10 after the UI edit; private API data is never cached.
+- All are **draft CI-tested proposals**, not operational production behavior; no merge, deployment, live-data access or real iPad Safari UAT.
+
 ## Proposed explicit time and confirmation integrity (draft PR #19, not released)
 - The date-only and instant-aware deadline contract is shared across Today, Study and chat context; overnight events are included if their **end** is after the start of the selected Bangkok day.
 - Thai relative time normalization rejects clock values outside 00:00–23:59, keeps unparseable explicit phrases unresolved instead of accepting AI-proposed hint hours, and treats an invalid stated task deadline as missing due rather than silently defaulting to 23:59.

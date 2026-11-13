@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-13 — Unreleased atomic Inbox, auto-save audit and PWA upgrade safety
+- Make Inbox confirmation claim/record/two audits one atomic D1 batch; guard stale discards and test concurrent confirmations including financial duplicate prevention.
+- Add explicit no-due correction UI and browser E2E, update shell cache to v10.
+- Reject unsupported Phase-1 L3 pending approval through the direct API, even if called without the disabled button.
+- Make manual/automatic record INSERT and mandatory create-audit atomic, ensuring failed audits do not leave hidden cash-flow entries.
+- Proposed PR #19 head `98c959a`: **282/282 Node tests**, Staging preflight, synthetic CPU and Chromium/WebKit E2E all successful; deploy skipped, no merge/live data changes.
+
 ## 2026-11-13 — Unreleased time parsing and Inbox approval integrity
 - Make AI schedule context include previous-night events still overlapping the current Bangkok day.
 - Reject malformed due timestamps instead of permissively normalizing invalid days or assuming a timezone.
