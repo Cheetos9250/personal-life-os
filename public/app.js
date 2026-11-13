@@ -38,8 +38,7 @@ function toast(text, action) {
 
 // ---------- Navigation ----------
 const TITLES = { today: "Today", study: "Study", finance: "Finance", life: "My Life", progress: "Progress", more: "ตั้งค่า & ข้อมูล" };
-const PH = { study: "Study จะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
-  life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
+const PH = { life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
 let view = "today";
 function show(v) {
   if (loginLocked) return;
@@ -48,6 +47,7 @@ function show(v) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
+  else if (v === "study") { $("#view-study").hidden = false; loadStudy(); }
   else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "life") { $("#view-life").hidden = false; routineUI.load(); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
@@ -126,6 +126,46 @@ document.addEventListener("click", async (e) => {
   catch (err) { toast(`ทำไม่สำเร็จ: ${err.message}`); b.disabled = false; }
 });
 $("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
+
+// ---------- Study Hub (read-only) ----------
+let studyRequest = 0;
+async function loadStudy() {
+  const request = ++studyRequest;
+  $("#studyRefresh").disabled = true;
+  $("#studyTasks").replaceChildren();
+  $("#studyTaskCount").textContent = "";
+  $("#studyEmpty").hidden = true;
+  $("#studyWarning").hidden = true;
+  $("#studyLimit").hidden = true;
+  $("#studyStatus").textContent = "กำลังโหลดงานเรียน…";
+  try {
+    const data = await api("/api/study");
+    if (request !== studyRequest || loginLocked) return;
+    const sync = data.notion_sync;
+    $("#studyStatus").textContent = !sync.configured ? "ยังไม่ได้เชื่อมต่อ Notion" : notionLastImport(sync);
+    const warning = notionWarningText(sync) || (sync.last_error ? "การเชื่อมต่อ Notion มีปัญหา ข้อมูลอาจไม่ล่าสุด" : "");
+    $("#studyWarning").textContent = warning;
+    $("#studyWarning").hidden = !warning;
+    $("#studyTaskCount").textContent = data.tasks.length ? `(${data.tasks.length}${data.has_more ? "+" : ""})` : "";
+    $("#studyTasks").innerHTML = data.tasks.map(t => `<li><div class="body"><div class="name">${esc(t.title)}</div>
+      <div class="why">${esc(t.reason)}${t.study_type ? ` · ${esc(t.study_type)}` : ""}</div></div>
+      ${t.url ? `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิดใน Notion</a>` : '<span class="why">เปิดรายการนี้ใน Notion</span>'}</li>`).join("");
+    $("#studyEmpty").textContent = !sync.configured ? "เปิด Study OS หรือ VocaBloom ด้านบนเพื่อเรียนต่อได้ งานจะปรากฏที่นี่เมื่อเชื่อมต่อ Notion"
+      : sync.stale || sync.last_error ? "ยังยืนยันรายการงานเรียนไม่ได้ ตรวจสอบการเชื่อมต่อ Notion แล้วโหลดข้อมูลอีกครั้ง"
+      : "ไม่พบงานเรียนที่ยังเปิดอยู่ในข้อมูลนำเข้าล่าสุด เพิ่ม Study Type หรือ Life Area ด้านการเรียนใน Notion เพื่อแสดงงานที่นี่";
+    $("#studyEmpty").hidden = data.tasks.length > 0;
+    $("#studyLimit").textContent = data.has_more ? `แสดง ${data.limit} รายการแรกตามกำหนดส่ง ดูงานทั้งหมดใน Notion` : "";
+    $("#studyLimit").hidden = !data.has_more;
+  } catch (error) {
+    if (request !== studyRequest || loginLocked || error.code === "stale_session") return;
+    $("#studyStatus").textContent = "โหลดงานเรียนไม่สำเร็จ ลองอีกครั้งเมื่อออนไลน์";
+    $("#studyWarning").textContent = "ยังแสดงงานเรียนไม่ได้ ข้อมูลใน Notion ไม่ได้ถูกเปลี่ยนแปลง";
+    $("#studyWarning").hidden = false;
+  } finally {
+    if (request === studyRequest) $("#studyRefresh").disabled = false;
+  }
+}
+$("#studyRefresh").addEventListener("click", () => loadStudy());
 
 // ---------- Finance ----------
 async function loadFinance() {
@@ -207,6 +247,15 @@ function clearCaptureSession({ discardPending = true } = {}) {
     const node = document.getElementById(id);
     if (node) node.value = "";
   }
+  studyRequest++;
+  for (const id of ["studyStatus","studyWarning","studyTasks","studyTaskCount","studyEmpty","studyLimit"]) {
+    const node = document.getElementById(id);
+    if (node) node.replaceChildren();
+  }
+  $("#studyRefresh").disabled = false;
+  $("#studyWarning").hidden = true;
+  $("#studyEmpty").hidden = true;
+  $("#studyLimit").hidden = true;
   balanceUI.clear();
   routineUI.clear();
   const stop = document.getElementById("setStop");
