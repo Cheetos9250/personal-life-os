@@ -38,3 +38,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 3. Run a disposable integration overlay of #15 + #16 + #17 and #14 where applicable; resolve conflicts before proposing any merge.
 4. Keep all PRs unmerged without explicit authorization. Production release requires independent D1 backup, validated recovery and operator approval; never infer production safety from CI alone.
 5. When working next, update the existing docs rather than appending stale repeated checkpoints; use exact GitHub CI evidence.
+
+## Cross-PR integration work queue
+- Read `docs/PR_INTEGRATION_REVIEW.md` for exact overlap and release gates. Create a disposable combined branch only after inspecting branch heads and conflicts, then run all suites on the combined head. Independent 4/4 CI on #14–#17 does not prove combined compatibility.
+- Preserve both Study Hub and Routine UI, correction forms, privacy and owner scoping. Keep all PRs unmerged pending explicit permission.
