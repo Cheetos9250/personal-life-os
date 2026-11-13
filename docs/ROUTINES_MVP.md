@@ -26,7 +26,7 @@ State changes use optimistic versions. An atomic D1 batch updates the row and ad
 
 `0010_routine_entries.sql` is additive: routine entries, per-user idempotency and day indexes. There is no backfill or change to existing tables/data. The API deliberately returns a small public row shape; authenticated JSON export includes full routine records, including deletion history, scoped to their owner. Offline migration/recovery checks include the new table and its optional capture reference.
 
-The new public `routines.js` module is the ninth static shell asset; cache version is v9. Authenticated routine data and drafts are never cached or stored in localStorage. Session lock clears forms, notes, dates and lists immediately and fences in-flight loads and saves. Refreshes are ordered; failed refreshes clear old data. Stable create retry keys live only in tab memory and are discarded when the session locks.
+The new public `routines.js` module is the ninth static shell asset; cache version is v10 (bumped after the later Inbox UI update). Authenticated routine data and drafts are never cached or stored in localStorage. Session lock clears forms, notes, dates and lists immediately and fences in-flight loads and saves. Refreshes are ordered; failed refreshes clear old data. Stable create retry keys live only in tab memory and are discarded when the session locks.
 
 ## Verification and release boundary
 

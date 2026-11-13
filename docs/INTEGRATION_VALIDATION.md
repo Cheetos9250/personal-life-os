@@ -114,3 +114,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - New `public/app.js` checkbox **ยืนยันว่าไม่กำหนดวันส่ง** appears alongside task due-date correction. It disables the date input only when selected and sends `{due:null}` explicitly; leaving the date field empty does **not** silently remove a deadline.
 - Chromium/WebKit browser E2E now drives the real controls with synthetic capture/Inbox API responses, asserts blank due is rejected and preserves the controls, then asserts an explicit checkbox submit contains `due:null` and the existing title.
 - This closes the client-side gap after the pending `missing_json` backend integrity fix. No authentic private data, real D1/Notion writes or deployment.
+
+## PWA cached-shell update for new Inbox controls — 2026-11-13
+- Increased `public/sw.js` shell cache from `plos-shell-v9` to `plos-shell-v10` after modifying `public/app.js`. Installed PWA users receive the new shell assets upon Service Worker lifecycle update, rather than retaining a stale offline UI.
+- Updated Service Worker activation and integration-contract tests to expect v10; the allowlist continues to cache **public shell assets only**, never private API responses, authenticated routes or query-dependent assets.
+- Runtime offline install/update behavior remains subject to browser and physical iPad Safari UAT. No production deployment or live data changes.

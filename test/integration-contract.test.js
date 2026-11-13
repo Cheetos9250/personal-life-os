@@ -23,6 +23,6 @@ test("integration: both Study and Routine views are mounted and cleared on logou
 test("integration: routine shell and Study page are included without caching API data", () => {
   const sw = read("public/sw.js");
   assert.match(sw, /"\/routines\.js"/);
-  assert.match(sw, /plos-shell-v9/);
+  assert.match(sw, /plos-shell-v10/);
   assert.doesNotMatch(sw, /SHELL\s*=\s*\[[^\]]*"\/api\//);
 });
