@@ -31,3 +31,10 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 
 ## Correction: existing routine MVP
 - PR #17 already contains the routine MVP and passed four workflows at `648955a`. PR #18 was closed unmerged as redundant. Review #17 and its `docs/ROUTINES_MVP.md` before adding any routine validation work; do not implement a second routine model. No merge/deploy authorized.
+
+## Current ordered actions — 2026-11-13
+1. Verify exact head and four CI workflows for PR #13–#17; all were green at the SHAs recorded in PROGRESS.md before this documentation commit.
+2. Review #17 `docs/ROUTINES_MVP.md`, owner isolation, idempotency, status transitions and migration compatibility. Do not duplicate #17; #18 is closed.
+3. Run a disposable integration overlay of #15 + #16 + #17 and #14 where applicable; resolve conflicts before proposing any merge.
+4. Keep all PRs unmerged without explicit authorization. Production release requires independent D1 backup, validated recovery and operator approval; never infer production safety from CI alone.
+5. When working next, update the existing docs rather than appending stale repeated checkpoints; use exact GitHub CI evidence.
