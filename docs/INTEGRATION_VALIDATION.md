@@ -31,3 +31,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 ## Event-day timezone and overlap correctness (unmerged)
 - Today event overlap now uses SQLite instant comparisons (`julianday`) rather than lexicographic strings with mixed `Z` and `+07:00` offsets. The local day is half-open, excluding events ending exactly at its start or starting exactly at the following midnight. `next_event` also compares parsed instants and does not label historical ended events as upcoming.
 - Added disposable SQLite regression coverage for midnight boundaries, mixed offsets, chronological ordering, and cross-owner isolation. Verify new exact-head CI before calling it green. No live migration or deployment.
+
+## Access JWT security integration — 2026-11-13
+- Imported exact `src/auth.js` and `test/api.test.js` blobs from draft PR #20 (`106d76447f918cea3b0531aa3f4342db84c3bc24`), which adds exclusive JWT expiration, integer NumericDate checks, and optional not-before validation.
+- The import is part of a disposable, unmerged integration branch. Verify the **new exact head** with all four CI workflows and synthetic authentication tests. The earlier 247/247 combined tests do not establish this new build.
+- Keep PR #20 independent; do not merge, modify Cloudflare Access settings, deploy, or change credentials without explicit authorization.

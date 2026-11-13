@@ -168,6 +168,16 @@ test("Access JWT verification: valid, wrong email, wrong audience, expired, tamp
   assert.equal((await verifyAccessJwt(await sign({ aud: ["aud1"], email: "x@y.z", exp }), e, fetchMock)).why, "email");
   assert.equal((await verifyAccessJwt(await sign({ aud: ["other"], email: ME, exp }), e, fetchMock)).why, "audience");
   assert.equal((await verifyAccessJwt(await sign({ aud: ["aud1"], email: ME, exp: 1 }), e, fetchMock)).why, "expired");
+  const at = 1_800_000_000;
+  const claims = (overrides = {}) => ({ aud: ["aud1"], email: ME, exp: at + 30, ...overrides });
+  assert.equal((await verifyAccessJwt(await sign(claims({ exp: at })), e, fetchMock, at)).why, "expired", "exp is exclusive");
+  assert.equal((await verifyAccessJwt(await sign(claims({ exp: at + 1 })), e, fetchMock, at)).ok, true);
+  for (const malformed of ["1800000030", null, 1800000030.5, -1]) {
+    assert.equal((await verifyAccessJwt(await sign(claims({ exp: malformed })), e, fetchMock, at)).why, "expired");
+  }
+  assert.equal((await verifyAccessJwt(await sign(claims({ nbf: at + 1 })), e, fetchMock, at)).why, "not_yet_valid");
+  assert.equal((await verifyAccessJwt(await sign(claims({ nbf: at })), e, fetchMock, at)).ok, true);
+  assert.equal((await verifyAccessJwt(await sign(claims({ nbf: "1800000000" })), e, fetchMock, at)).why, "not_yet_valid");
   const good = await sign({ aud: ["aud1"], email: ME, exp });
   const [h, , s] = good.split(".");
   const forged = `${h}.${b64({ aud: ["aud1"], email: ME, exp: exp + 99999 })}.${s}`;

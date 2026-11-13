@@ -32,7 +32,11 @@ export async function verifyAccessJwt(token, env, fetchImpl = fetch, nowSec = Ma
   if (!valid) return { ok: false, why: "signature" };
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!aud.includes(env.ACCESS_AUD)) return { ok: false, why: "audience" };
-  if (!payload.exp || payload.exp < nowSec) return { ok: false, why: "expired" };
+  // JWT NumericDate values are seconds; expiration is exclusive (RFC 7519).
+  // Reject malformed timestamps rather than relying on JavaScript coercion.
+  if (!Number.isSafeInteger(payload.exp) || payload.exp <= nowSec) return { ok: false, why: "expired" };
+  if (payload.nbf !== undefined && (!Number.isSafeInteger(payload.nbf) || payload.nbf > nowSec))
+    return { ok: false, why: "not_yet_valid" };
   if (String(payload.email || "").toLowerCase() !== String(env.ALLOWED_EMAIL || "").toLowerCase()) return { ok: false, why: "email" };
   return { ok: true, email: payload.email.toLowerCase() };
 }
