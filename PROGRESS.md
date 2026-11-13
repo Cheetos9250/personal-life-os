@@ -79,3 +79,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - PR #19 head `786e94e84be9c65ccde95629dbfb5bd0e0082372` achieved **4/4 successful GitHub workflows** (including Browser E2E). PR #13 head `42dbe8a414ebc506d6bd2182ff98e58dad09624f` also achieved 4/4; these are exact earlier-head results.
 - Continued PR #19 development: added future-dated Notion sync timestamp staleness guard and regression test, plus `docs/INTEGRATION_VALIDATION.md`. Recheck CI at its newer head before declaring it green.
 - All PRs remain unmerged. No production D1 changes, secrets edits or deploy.
+
+## Autonomous handoff prototype — 2026-11-13
+- Added read-only GitHub snapshot generator `scripts/generate-handoff.mjs`, scheduled/manual workflow `.github/workflows/life-os-handoff.yml`, safety tests and `docs/AUTONOMOUS_HANDOFF.md` on PR #13 documentation branch.
+- Workflow can collect open PR exact-head CI into a downloadable Markdown artifact every six hours **only after the workflow is present on default branch**. PR #13 is unmerged, so scheduling is not active yet.
+- This does not detect ChatGPT Work quota or automatically run a substitute coding agent. No AI credentials, code writes, merge or deploy are configured. CI on the new head is not yet verified.
