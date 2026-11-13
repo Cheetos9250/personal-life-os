@@ -69,13 +69,20 @@ jobs:
             exit 1
           fi
 
+      - name: Require production access configuration before any D1 changes
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          if [ -z "$ACCESS_TEAM_DOMAIN" ] || [ -z "$ACCESS_AUD" ] || [ -z "$ALLOWED_EMAIL" ]; then
+            echo "::error::Cloudflare Access domain, audience and allowed email must be configured before production changes."
+            exit 1
+          fi
+
       - name: Verify existing production D1 database (never create)
         if: steps.creds.outputs.ready == 'true'
         run: |
-          id() { npx wrangler d1 list --json | jq -r '.[] | select(.name=="plos-db") | .uuid'; }
-          ID=$(id)
+          set -euo pipefail
+          ID=$(npx wrangler d1 list --json | jq -er '[.[] | select(.name=="plos-db") | .uuid] | if length == 1 then .[0] else error("expected exactly one production D1 database") end')
           if [ -z "$ID" ]; then echo "::error::Production D1 plos-db not found; refusing to create or migrate a database."; exit 1; fi
-          test -n "$ID"
           echo "ID=$ID" >> "$GITHUB_ENV"
           sed -i "s/__D1_DATABASE_ID__/$ID/" wrangler.toml
 
@@ -107,6 +114,7 @@ jobs:
           [ -n "$ALLOWED_EMAIL" ] && ARGS="$ARGS --var ALLOWED_EMAIL:$ALLOWED_EMAIL"
           [ -n "$ACCESS_TEAM_DOMAIN" ] && ARGS="$ARGS --var ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
+          set -euo pipefail
           npx wrangler deploy $ARGS | tee deploy.log
 
       - name: Set secrets (login passphrase, optional paid AI key)
@@ -121,10 +129,14 @@ jobs:
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
         run: |
+          set -euo pipefail
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "App URL: $URL"
           for i in $(seq 1 12); do curl -fsS "$URL/api/health" && break; echo "waiting for workers.dev to propagate ($i)"; sleep 10; done
           curl -fsS "$URL/api/health"
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/today")
+          CODE=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$URL/api/today")
           echo "Unauthenticated /api/today → $CODE"
-          case "$CODE" in 200) echo "::error::API answered without authentication"; exit 1;; esac
+          case "$CODE" in
+            401|403) echo "Authentication boundary verified." ;;
+            *) echo "::error::Expected 401 or 403 from unauthenticated /api/today, got $CODE"; exit 1 ;;
+          esac

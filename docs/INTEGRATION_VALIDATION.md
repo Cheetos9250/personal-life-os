@@ -1,15 +1,16 @@
 # Combined integration validation
 
 ## Candidate
-Draft PR #19 combines #15 capture integrity, #16 read-only Study Hub, and #17 manual Routines. The branch is **not** deployed and is not an authorization to merge.
+Draft PR #19 combines #14 fail-closed production smoke guards, #15 capture integrity, #16 read-only Study Hub, and #17 manual Routines. The new #14 overlay is intentionally proposed only; it is not a deploy. The branch is **not** deployed and is not an authorization to merge.
 
 ## Verification
+- Added PR #14's four non-overlapping files to this disposable branch, including the manual-only deploy gate and ten synthetic HTTP/curl smoke regression cases. Sources were copied from exact #14 head `58ab29cf2ec601d79781019acea6471d3293b374`. New combined-head CI must be checked separately before reporting PASS.
 - Exact combined head `786e94e84be9c65ccde95629dbfb5bd0e0082372` completed four successful GitHub workflows: Test and Deploy, Staging preflight (no deploy), Synthetic Notion CPU profile, and Browser E2E (Chromium/WebKit).
 - A later commit adds a Study freshness fix and regression test: Notion sync timestamps more than five minutes in the future are marked stale, while cached tasks remain read-only. CI on the new head must be checked separately.
 - CI uses synthetic credentials and isolated test environments; it does not establish a successful production deployment, real Notion connectivity, or iPad Safari UAT.
 
 ## Release gates
-1. Verify all four workflows pass on the **latest** PR #19 commit.
+1. Verify all four workflows pass on the **latest** PR #19 commit, including the actual #14 smoke behavior tests; confirm its production deploy job is skipped on PR events.
 2. Review branch diff for capture, Study and Routine regressions, including owner isolation, no-store and logout cleanup.
 3. Test manual routine completion on iPad Safari, and Study links/navigation at mobile widths.
 4. Verify migration `0010_routine_entries.sql` against a disposable upgrade copy; production migration needs separate authorization and backup.

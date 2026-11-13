@@ -31,3 +31,33 @@ test("D1 bookmark must be verified before any migration", () => {
   assert.match(workflow, /D1 Time Travel bookmark unavailable; refusing migrations/);
   assert.doesNotMatch(workflow, /could not read time-travel bookmark/);
 });
+
+test("production smoke test rejects missing auth, 5xx, and transport failures", () => {
+  assert.match(workflow, /CODE=\$\(curl --silent --show-error --max-time 15/);
+  assert.match(workflow, /401\|403\) echo "Authentication boundary verified/);
+  assert.match(workflow, /Expected 401 or 403 from unauthenticated/);
+  assert.doesNotMatch(workflow, /case "\$CODE" in 200\)/);
+});
+
+test("production Access configuration is required before D1 migrations", () => {
+  const guard = workflow.indexOf("Require production access configuration before any D1 changes");
+  const migration = workflow.indexOf("Apply migrations");
+  assert.ok(guard > -1 && guard < migration);
+  assert.match(workflow, /\[ -z "\$ACCESS_TEAM_DOMAIN" \] \|\| \[ -z "\$ACCESS_AUD" \] \|\| \[ -z "\$ALLOWED_EMAIL" \]/);
+  assert.match(workflow, /Cloudflare Access domain, audience and allowed email must be configured before production changes/);
+});
+
+test("D1 lookup and smoke test fail closed on command errors", () => {
+  const d1 = workflow.slice(workflow.indexOf("Verify existing production D1 database (never create)"), workflow.indexOf("Verify D1 Time Travel restore bookmark"));
+  const smoke = workflow.slice(workflow.indexOf("      - name: Smoke test"));
+  assert.match(d1, /set -euo pipefail/);
+  assert.match(d1, /expected exactly one production D1 database/);
+  assert.match(smoke, /set -euo pipefail/);
+  assert.match(smoke, /curl --silent --show-error --max-time 15/);
+});
+
+test("Worker deployment pipeline fails if wrangler fails through tee", () => {
+  const deploy = workflow.slice(workflow.indexOf("      - name: Deploy Worker"), workflow.indexOf("      - name: Set secrets"));
+  assert.match(deploy, /set -euo pipefail/);
+  assert.match(deploy, /npx wrangler deploy \$ARGS \| tee deploy\.log/);
+});
