@@ -371,9 +371,53 @@ async function main() {
         console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
       }finally{await context.close();}
     }
+    // Deterministic malformed proposals verify the actual correction controls and
+    // submitted date formats. Server-side revalidation is covered with SQLite.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const submitted=[];
+        await page.route("**/api/inbox/synthetic-integrity-*",async route=>{
+          submitted.push(route.request().postDataJSON());
+          await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({status:"confirmed"})});
+        });
+        for (const proposal of [
+          {type:"transaction",pending_id:"synthetic-integrity-date",proposed:{amount:10.12,direction:"expense",occurred_at:"2026-02-31"},missing_fields:["occurred_at"]},
+          {type:"event",pending_id:"synthetic-integrity-event",proposed:{title:"Synthetic lesson",start:"2026-13-31T25:00:00+07:00"},missing_fields:["start","end"]},
+        ]) {
+          await page.route("**/api/captures",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            overall:"needs_action",items:[{...proposal,item_index:0,status:"needs_confirmation"}]
+          })}));
+          await page.locator("#input").fill("Synthetic calendar correction");
+          await page.locator('#composer button[type="submit"]').click();
+          const card=page.locator("#feed [data-item]").last();
+          if(proposal.type==="transaction") {
+            const date=card.locator('input[data-f="occurred_at"]');
+            await date.waitFor({state:"visible"});
+            assert.equal(await date.getAttribute("type"),"date");
+            await date.fill("2026-11-30");
+          } else {
+            await card.locator('input[data-f="start"]').fill("2026-11-30T10:00");
+            await card.locator('input[data-f="end"]').fill("2026-11-30T11:00");
+          }
+          const confirmed=page.waitForResponse(r=>r.url().endsWith("/api/inbox/"+proposal.pending_id));
+          await card.getByRole("button",{name:"ยืนยัน",exact:true}).click();
+          await confirmed;
+          await card.locator(".s-saved").waitFor({state:"visible"});
+        }
+        assert.equal(submitted.length,2);
+        assert.equal(submitted[0].data.occurred_at,"2026-11-30","Transaction correction must stay date-only");
+        assert.equal(submitted[1].data.start,"2026-11-30T10:00:00+07:00");
+        assert.equal(submitted[1].data.end,"2026-11-30T11:00:00+07:00");
+        console.log("PASS [browser] invalid transaction date and event timestamps can be corrected explicitly");
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{
   console.error("BROWSER E2E FAILED:",error?.stack||error);
   process.exitCode=1;
 });
+
