@@ -21,3 +21,9 @@ Reference: `docs/PRODUCTION_DEPLOY_RUNBOOK.md`.
 ### Restart instruction for a new chat
 
 Open repository `Cheetos9250/personal-life-os`. First inspect PR #13 (`docs/life-os-project-status`) and PR #14 (`fix/production-smoke-auth-status`) with their exact head SHA and GitHub Actions runs. If CI fails, fix it on the existing branch; if green, keep both PRs unmerged until permission. Continue with safe read-only security/QA checks, and update `PROGRESS.md` and `NEXT_STEPS.md` on PR #13's branch. Production deployment remains unauthorized.
+
+## CI follow-up (2026-11-13)
+
+- PR #14 CI green at `d662452`; PR #13 CI green at `ac3e80d`, but a later documentation commit requires fresh CI verification.
+- Both PRs are **unmerged**. The current authorization explicitly prohibits merging without permission. Keep them open, verify latest head CI, and request merge authorization only when needed.
+- Next safe engineering task: review deploy smoke-test guardrails and add focused unit tests for unexpected HTTP statuses without accessing production.
