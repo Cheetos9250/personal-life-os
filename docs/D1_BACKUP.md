@@ -47,7 +47,7 @@ This workflow does not restore. To recover, load the decrypted file into a **new
 ## Limitations
 
 - A point-in-time export, not continuous protection. Data written after the run is not in the file.
-- **Not yet confirmed against Cloudflare's current documentation:** whether a remote export briefly blocks other queries to the database. Check before the first production run and record the answer here. For a single-user app a short pause is acceptable; run it when you are not using the app.
+- **Remote export temporarily blocks other database requests.** Cloudflare explicitly documents this limitation for `wrangler d1 export`. Perform staging rehearsal first, record its observed duration, and schedule production backup for a quiet period when no one is using Life OS. Do not claim zero downtime. [Cloudflare: Import and export data](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
 - The default (`d1`) dump format is used so the file can be imported into D1; databases with virtual tables would need a different approach (this schema has none).
 - The existing production Cloudflare token has more permissions than an export needs. A dedicated token limited to D1 read would be safer when time allows.
 - Anyone with read access to this repository can download the artifact, but cannot read it without the passphrase.
