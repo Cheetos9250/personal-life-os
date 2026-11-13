@@ -19,6 +19,9 @@ test("handoff generator only reads GitHub APIs and emits artifact",()=>{
  assert.match(js,/page=\"\+page/);
  assert.match(js,/pagination limit exceeded/);
  assert.match(js,/run\.created_at/);
+ assert.match(js,/expectedWorkflows\.every/);
+ assert.match(js,/NOT VERIFIED \/ NOT PASSING/);
+ assert.match(js,/PR titles are untrusted/);
  assert.match(js,/writeFileSync\(/);
  assert.doesNotMatch(js,/method:\s*["'](?:POST|PUT|PATCH|DELETE)["']/);
  assert.match(js,/Never merge, deploy/);
