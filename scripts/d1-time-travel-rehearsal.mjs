@@ -82,12 +82,16 @@ export function createCloudflareApi({token,accountId,fetchImpl=globalThis.fetch}
 }
 async function listAll(api) {
   const found=[];
+  let expectedPages;
   for(let page=1;page<=5;page++) {
     const response=await api("GET","?per_page=100&page="+page);
     if(!Array.isArray(response.result))throw Error("D1 inventory response is not an array");
     found.push(...response.result);
     const pages=response.result_info?.total_pages;
     if(pages!==undefined&&(!Number.isInteger(pages)||pages<page||pages>5))throw Error("D1 inventory pagination is untrusted");
+    if(expectedPages!==undefined&&pages!==expectedPages)
+      throw Error("D1 inventory pagination changed across pages; refuse inconsistent listing");
+    if(pages!==undefined)expectedPages=pages;
     if(pages!==undefined&&page<pages&&response.result.length===0)
       throw Error("D1 inventory has an empty non-final page; refuse incomplete listing");
     if(pages!==undefined&&page<pages&&response.result.length!==100)
