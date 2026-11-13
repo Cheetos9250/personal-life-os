@@ -128,3 +128,15 @@ test('Study uses Bangkok day boundaries for deadline reasons', async () => {
     assert.equal(data.tasks[0].reason,'ครบกำหนดวันนี้');
   } finally { db.raw.close(); }
 });
+
+
+test('Study treats implausibly future-dated import timestamps as stale', async () => {
+  const db=makeD1();
+  try {
+    seed(db);
+    sync(db,{imported:'2026-11-13T02:06:00Z'});
+    const data=await studyOverview(configuration(db),ME,NOW);
+    assert.equal(data.notion_sync.stale,true);
+    assert.equal(data.tasks.length,1,'Cached tasks remain visible but labelled stale');
+  } finally { db.raw.close(); }
+});
