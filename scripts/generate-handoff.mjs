@@ -10,16 +10,24 @@ async function get(path){
   if(!response.ok)throw Error("GitHub API "+response.status+" for "+path);
   return response.json();
 }
-const prs=await get("/pulls?state=open&per_page=100");
+const prs=[];
+for(let page=1;page<=5;page++){
+  const batch=await get("/pulls?state=open&per_page=100&page="+page);
+  prs.push(...batch);
+  if(batch.length<100)break;
+  if(page===5)throw Error("Open PR pagination limit exceeded; refusing incomplete handoff");
+}
 const rows=[];
-for(const pr of prs.filter(p=>p.base?.ref==="main").slice(0,30)){
+for(const pr of prs.filter(p=>p.base?.ref==="main")){
   const runs=await get("/actions/runs?head_sha="+encodeURIComponent(pr.head.sha)+"&per_page=100");
+  if((runs.total_count||0)>100)throw Error("Workflow run pagination limit exceeded for PR #"+pr.number);
   const latest=new Map();
   for(const run of runs.workflow_runs||[]){
     if(run.head_sha!==pr.head.sha||run.event!=="pull_request")continue;
-    if(!latest.has(run.name))latest.set(run.name,run);
+    const previous=latest.get(run.name);
+    if(!previous||new Date(run.created_at)>new Date(previous.created_at))latest.set(run.name,run);
   }
-  const checks=[...latest.values()].map(r=>({name:r.name,status:r.status,conclusion:r.conclusion}));
+  const checks=[...latest.values()].map(r=>({name:r.name,status:r.status,conclusion:r.conclusion})).sort((a,b)=>a.name.localeCompare(b.name));
   rows.push({number:pr.number,title:pr.title,head:pr.head.ref,sha:pr.head.sha,draft:pr.draft,checks});
 }
 const lines=[
