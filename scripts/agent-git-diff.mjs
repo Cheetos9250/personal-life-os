@@ -37,8 +37,8 @@ export function collectGitChanges(cwd,baseSha){
  // Refuse symlink and gitlink modes, including staged entries and deleted base entries.
  const modes=[git(root,["ls-files","--stage","-z"]),git(root,["ls-tree","-r","-z",baseSha])];
  for(const output of modes){
-  for(const entry of output.split("\\0").filter(Boolean)){
-   const match=/^(\\d{6}) [^\\t]+\\t(.+)$/.exec(entry);
+  for(const entry of output.split("\0").filter(Boolean)){
+   const match=/^(\d{6}) [^\t]+\t(.+)$/.exec(entry);
    if(!match)throw Error("Malformed Git mode entry");
    if(changed.has(match[2])&&["120000","160000"].includes(match[1]))throw Error("Symlink or gitlink mode forbidden");
   }
