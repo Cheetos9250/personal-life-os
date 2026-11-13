@@ -130,3 +130,24 @@ test('Routine day views use actual Bangkok completion day and bound long lists',
     assert.equal((await call(db,'GET','/api/routines?date=2026-13-01')).status,400);
   }finally{db.raw.close();}
 });
+
+
+test('Concurrent identical routine creations have one row and one audit record',async()=>{
+  const db=makeD1();try{
+    const body=plan();const results=await Promise.all([call(db,'POST','/api/routines',body),call(db,'POST','/api/routines',body)]);
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,201]);
+    assert.equal(results[0].body.entry.id,results[1].body.entry.id);
+    assert.equal(count(db,'routine_entries'),1);assert.equal(count(db,'activity_log'),1);
+  }finally{db.raw.close();}
+});
+
+test('A failed mutation audit rolls the routine status and version back',async()=>{
+  let fail=false;
+  const db=makeD1({failOn:{test:sql=>fail&&/INSERT INTO activity_log/.test(sql)}});try{
+    const row=(await call(db,'POST','/api/routines',plan())).body.entry;fail=true;
+    await assert.rejects(call(db,'POST',`/api/routines/${row.id}/complete`,{confirm:true,expected_version:1,occurred_at:'2026-11-13T09:00:00+07:00'}),/simulated outage/);
+    const stored=db.raw.prepare('SELECT status,version,occurred_at FROM routine_entries').get();
+    assert.deepEqual({...stored},{status:'planned',version:1,occurred_at:null});
+    assert.equal(count(db,'activity_log'),1);
+  }finally{db.raw.close();}
+});

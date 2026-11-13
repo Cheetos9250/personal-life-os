@@ -207,8 +207,8 @@ function clearCaptureSession({ discardPending = true } = {}) {
     const node = document.getElementById(id);
     if (node) node.value = "";
   }
-  routineUI.clear();
   balanceUI.clear();
+  routineUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {

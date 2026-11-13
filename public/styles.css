@@ -139,6 +139,19 @@ main { padding: 16px 16px 120px; max-width: 980px; margin: 0 auto; }
 .login-card input { padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
 .login-err { color: var(--danger); font-size: 14px; min-height: 18px; }
 
+/* Manual routines: responsive forms, visible completion ownership and safe text. */
+.routine-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.routine-toolbar label,.routine-form label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.routine-form { display: grid; gap: 14px; }
+.routine-form h3 { margin: 0; font-size: 17px; }
+.routine-form input,.routine-form select,.routine-form textarea,.routine-toolbar input { min-width: 0; max-width: 100%; width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 10px; background: var(--surface); color: var(--ink); font-size: 16px; }
+.routine-form input,.routine-form select,.routine-toolbar input,.routine-actions .btn { min-height: 44px; }
+.routine-form .btn { justify-self: start; min-height: 44px; }
+.routine-list li { flex-wrap: wrap; }
+.routine-list .body { min-width: 0; overflow-wrap: anywhere; }
+.routine-notes { color: var(--muted); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.routine-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* Dedicated, responsive THB account balance forms. No bank/credit balances are inferred. */
 .balance-section { display: grid; gap: 12px; }
 .balance-section h2 { margin-bottom: 0; }
@@ -153,16 +166,3 @@ main { padding: 16px 16px 120px; max-width: 980px; margin: 0 auto; }
 #balanceAccountList li b,#balanceHistory li b { font-variant-numeric: tabular-nums; }
 #balanceMessage { min-height: 16px; }
 @media (max-width: 650px) { .balance-section .stat-row { display: grid; grid-template-columns: 1fr 1fr; } }
-
-/* Manual routines: responsive forms, visible completion ownership and safe text. */
-.routine-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-.routine-toolbar label,.routine-form label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-.routine-form { display: grid; gap: 14px; }
-.routine-form h3 { margin: 0; font-size: 17px; }
-.routine-form input,.routine-form select,.routine-form textarea,.routine-toolbar input { min-width: 0; max-width: 100%; width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 10px; background: var(--surface); color: var(--ink); font-size: 16px; }
-.routine-form input,.routine-form select,.routine-toolbar input,.routine-actions .btn { min-height: 44px; }
-.routine-form .btn { justify-self: start; min-height: 44px; }
-.routine-list li { flex-wrap: wrap; }
-.routine-list .body { min-width: 0; overflow-wrap: anywhere; }
-.routine-notes { color: var(--muted); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.routine-actions { display: flex; gap: 8px; flex-wrap: wrap; }
