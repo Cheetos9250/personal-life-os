@@ -10,15 +10,15 @@
 4. Verify D1 Time Travel is available and a valid bookmark can be retrieved. **A bookmark is not an independent database backup.** Record a protected restore procedure and its retention limits before deployment.
 5. Make an independent D1 export/backup, store it in an access-controlled location, and verify it is readable and corresponds to the intended production database. **The current workflow does not perform this export automatically.**
 6. Review pending migration SQL for destructive changes and confirm compatibility with existing data. Test migrations against a disposable staging copy first; never test a restore on production.
-7. Confirm production authentication/Cloudflare Access settings and expected health-check behavior. Plan an outage window and rollback decision owner if needed.
+7. Confirm the intended authentication mode: **passphrase login** when `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, and `ALLOWED_EMAIL` are all unset, or **Cloudflare Access** when all three are configured. A partial Access configuration fails closed. Do not enable Access merely to satisfy deployment checks; it requires separate identity-mode review (LOS-004). Confirm expected health-check behavior. Plan an outage window and rollback decision owner if needed.
 
 ## 2. Deploy (manual only)
 
 1. Open GitHub Actions → **Test and Deploy** → **Run workflow**.
 2. Select `main`; set `deploy_production=true` only after completing the checklist.
-3. Observe the `test` job, then the `deploy` job. The deploy job must pass credentials validation, existing D1 lookup, and bookmark verification before applying remote migrations.
+3. Observe the `test` job, then the `deploy` job. The deploy job must pass credential and passphrase checks, authentication-mode validation (passphrase-only or fully configured Access), existing D1 lookup, and bookmark verification before applying remote migrations.
 4. Stop and investigate any failed gate. Do **not** bypass a failure by removing a guard or creating a new D1.
-5. Confirm Worker deploy, secret configuration, `/api/health`, and that unauthenticated `/api/today` does not return HTTP 200. Verify an authorized login and a minimal read-only user flow separately without exposing personal information.
+5. Confirm Worker deploy, secret configuration, `/api/health`, and that unauthenticated `/api/today` returns HTTP 401 or 403 (not 404, 5xx or a transport failure). Verify an authorized login and a minimal read-only user flow separately without exposing personal information.
 
 ## 3. If deployment fails
 
