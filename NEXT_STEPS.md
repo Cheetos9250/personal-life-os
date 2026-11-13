@@ -67,3 +67,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Latest handoff CI gate verification
 - Re-fetch PR #13 exact-head SHA and verify all four workflows after CI-gate and safety-test commits. Passing CI does not activate scheduled workflow or authorize release.
 - Once merge is separately approved, run manual handoff workflow and inspect generated artifact for complete PR listing and no false-green statuses.
+
+## Handoff E2E checkpoint
+- Verify PR #13 latest exact-head CI after synthetic GitHub API fixture and generator-spawn test. If it fails, inspect logs and repair tests.
+- Once explicitly authorized to merge, test the manual GitHub Actions handoff workflow and inspect its real downloadable artifact. This has not been run in production GitHub Actions yet.
