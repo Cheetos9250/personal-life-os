@@ -59,3 +59,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 - Check exact-head PR #13 CI for the new read-only workflow/script/tests. Verify the workflow's GitHub token can read Actions runs and artifact output before activation.
 - Manual GitHub Actions workflow and six-hour schedule will become usable only after an explicitly approved merge into default branch. Do not merge on CI success alone.
 - For actual unattended coding, select a provider, budget and approval policy first; implement a sandboxed PR-only agent separately. Never assume ChatGPT Work quota is exposed to GitHub Actions.
+
+## Handoff hardening verification
+- Verify exact-head CI for PR #13 after `d103def`, including Browser E2E. The scheduled snapshot workflow remains inactive until separately authorized merge to `main`.
+- After approval, manually dispatch the read-only workflow and inspect its artifact. Do not claim an end-to-end artifact was produced before that test.
