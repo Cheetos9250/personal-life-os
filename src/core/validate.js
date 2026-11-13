@@ -26,22 +26,23 @@ export function validateExtraction(x, rawText = "") {
     if (it.type === "transaction") {
       if (!["expense", "income"].includes(d.direction)) issues.push("direction");
       if (d.amount == null) missing.push("amount");
-      else if (!validAmount(d.amount)) issues.push("amount invalid");
+      else if (!validAmount(d.amount)) { issues.push("amount invalid"); missing.push("amount"); }
       else if (!amountInEvidence(d.amount, it.evidence_span, rawText)) issues.push("amount_not_in_source");
       if (d.currency && d.currency !== "THB") issues.push("currency must be THB");
       if (d.category && !CATEGORIES.includes(d.category)) d.category = "Other";
-      if (d.occurred_at && !isIsoDate(d.occurred_at)) issues.push("occurred_at format");
+      if (d.occurred_at && !isIsoDate(d.occurred_at)) { issues.push("occurred_at format"); missing.push("occurred_at"); }
     }
     if (it.type === "event") {
       if (!d.title) missing.push("title");
       if (!d.start) missing.push("start");
-      else if (!isBkkDateTime(d.start)) issues.push("start format");
-      if (d.end && (!isBkkDateTime(d.end) || d.end <= d.start)) issues.push("end must be after start");
+      else if (!isBkkDateTime(d.start)) { issues.push("start format"); missing.push("start"); }
+      if (!d.end) missing.push("end");
+      else if (!isBkkDateTime(d.end) || d.end <= d.start) { issues.push("end must be after start"); missing.push("end"); }
       if (!["fixed", "flexible"].includes(d.schedule_type || "fixed")) issues.push("schedule_type");
     }
     if (it.type === "task") {
       if (!d.title) missing.push("title");
-      if (d.due && !isDueDate(d.due)) issues.push("due format");
+      if (d.due && !isDueDate(d.due)) { issues.push("due format"); missing.push("due"); }
     }
     if (["task", "event", "idea"].includes(it.type) && d.title && d.title.length > 200) d.title = d.title.slice(0, 200);
     return { ...it, item_index: i, data: d, missing_fields: [...new Set(missing)], issues };
@@ -55,4 +56,3 @@ function amountInEvidence(amount, span = "", raw = "") {
   const forms = [String(amount), amount.toFixed(2)];
   return forms.some((f) => new RegExp(`(^|[^\\d])${f.replace(".", "\\.")}([^\\d]|$)`).test(hay));
 }
-

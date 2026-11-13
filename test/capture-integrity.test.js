@@ -80,6 +80,9 @@ test('malformed AI event remains recoverable in inbox; confirmation cannot bypas
     const result = await response.json();
     assert.equal(result.items[0].status, 'needs_confirmation');
     const pending = result.items[0].pending_id;
+    const inbox = await (await api(db, 'GET', '/api/inbox')).json();
+    assert.ok(inbox.items[0].missing.includes('start'), 'UI must expose a start correction field');
+    assert.ok(inbox.items[0].missing.includes('end'), 'UI must expose an end correction field');
     assert.equal((await api(db, 'POST', `/api/inbox/${pending}`, { action: 'confirm' })).status, 422);
     assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM events').get().n, 0);
     assert.equal(db.raw.prepare('SELECT text FROM captures').get().text, 'เรียนบัญชี 31/2/2569');

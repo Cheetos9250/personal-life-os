@@ -337,4 +337,3 @@ async function chatContext(db, email) {
   const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
 }
-
