@@ -27,3 +27,6 @@ Open repository `Cheetos9250/personal-life-os`. First inspect PR #13 (`docs/life
 - PR #14 CI green at `d662452`; PR #13 CI green at `ac3e80d`, but a later documentation commit requires fresh CI verification.
 - Both PRs are **unmerged**. The current authorization explicitly prohibits merging without permission. Keep them open, verify latest head CI, and request merge authorization only when needed.
 - Next safe engineering task: review deploy smoke-test guardrails and add focused unit tests for unexpected HTTP statuses without accessing production.
+
+## Latest continuation instruction
+Check PR #14 at head `183195e` and PR #13 at its latest head for all four CI results. If PR #14 CI fails, inspect jobs and fix the branch. Both PRs are awaiting merge permission. The deploy workflow now checks Access config, D1 identity and smoke-test statuses; validate against Cloudflare documentation and a staging environment before requesting production approval. Do not deploy or modify production data.
