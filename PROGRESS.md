@@ -1,5 +1,12 @@
 # Progress
 
+## Latest independently verified CI and integration handoff — 2026-11-13
+- `main` remains `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; proposed PRs #13–#17 and #19 remain draft, open and **unmerged**.
+- Documentation/handoff PR [#13](https://github.com/Cheetos9250/personal-life-os/pull/13) at `27e9554a359c1f7bc6e3f755a3a51f03b730d207`: **4/4 required CI workflows passed**, [Test and Deploy](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373064701) reported **201/201 Node tests passed**, [Browser E2E](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373064658) passed Chromium and WebKit; production deploy job skipped. Handoff generator now pins expected CI workflow paths and escapes untrusted Markdown/HTML, with synthetic spoofing and injection regressions. The new read-only handoff schedule is **not active on main**.
+- Four-proposal integration PR [#19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `3e36fecfc630172c0e4841f2d0316fdee0a19447`: combined #14 production smoke safety + #15 capture integrity + #16 Study Hub + #17 Routines. Exact-head **4/4 CI passed**: [Test and Deploy](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373512221) **242/242 Node tests**, production deploy job skipped; [Staging preflight](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373512242) success; [Synthetic CPU](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373512262) success; [Chromium/WebKit](https://github.com/Cheetos9250/personal-life-os/actions/runs/43373512255) success.
+- Checked PR #14's four source blobs against PR #19: **all four identical**. No production or staging deployment, merge, live database migration/restore, secrets modification, paid agent configuration or real-device iPad Safari UAT occurred.
+- This documentation commit is newer than the verified PR #13 code head above. **Its own exact-head CI must be inspected separately**; prior CI must not be presented as CI for this documentation commit.
+
 Verified 2026-11-13, Asia/Bangkok. This is a current checkpoint; it replaces the repeated historical checkpoint instructions previously in this file.
 
 ## Repository and release state

@@ -27,6 +27,6 @@ Read PROGRESS.md and NEXT_STEPS.md together with live PR/CI state. Root status d
 Never merge, deploy production, change production data/schema, restore databases or change secrets without explicit authorization. CI success, deployment and runtime verification are distinct. Follow docs/PRODUCTION_DEPLOY_RUNBOOK.md for any future authorized release.
 
 ## Current development status — 2026-11-13
-- Open, unmerged proposals: #13 documentation, #14 deploy safety, #15 capture money/date integrity, #16 read-only Study Hub, #17 manual routine plan/completion MVP.
+- Open, unmerged proposals: #13 documentation, #14 deploy safety, #15 capture money/date integrity, #16 read-only Study Hub, #17 manual routine plan/completion MVP; combined validation candidate #19 incorporates #14–#17 without merging them.
 - #18 was closed without merge because #17 already covers routines. None of #13–#17 is a released feature on main.
 - Current release blocker: explicit merge/deploy authorization, plus independently verified production D1 backup and recovery readiness.

@@ -1,5 +1,12 @@
 # Next steps
 
+## Current priority queue — verified 2026-11-13
+1. Verify **exact-head CI** for this newest PR #13 documentation commit after the handoff refresh. PR #13's previously verified code head `27e9554` passed 4/4 workflows and 201/201 tests; do not reuse that result for a newer SHA.
+2. PR #19 combined candidate `3e36fec` already passed 4/4 workflows and 242/242 tests, including Chromium/WebKit. Review the combined diff, ownership/CSRF, #14 fail-closed smoke shell and database migration safety; keep **all** PRs unmerged. PRs #14–#17 remain independent proposals.
+3. Next safe feature work should address a specific unclaimed issue/regression from code review, with isolated tests and a draft PR. Do not recreate #17 routines or duplicate the existing Study Hub.
+4. Real iPad Safari UAT, independent protected production D1 backup/recovery verification, release approvals and any remote migration/deployment remain outside this autonomous code-only scope.
+5. The read-only handoff workflow on PR #13 cannot run on a schedule until an explicitly approved merge to default branch. No unattended write-capable agent or ChatGPT Work quota failover is installed.
+
 ## Resume procedure
 1. Repository: `Cheetos9250/personal-life-os`. Read PROJECT.md, PROGRESS.md, this file and the latest PR heads/CI. These root docs are on `docs/life-os-project-status` (PR #13), not main until an authorized merge.
 2. Inspect PR #14 (`fix/production-smoke-auth-status`) and PR #15 (`fix/capture-money-calendar-integrity`), plus PR #16 (`feat/study-hub-readonly`) at their current exact SHA. Fix failures on the existing branch. Do not open duplicate fixes or append stale continuation instructions.

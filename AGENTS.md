@@ -44,5 +44,5 @@ These are repository-wide working instructions for AI coding assistants (ChatGPT
 - GitHub is the source of truth, but all AI tools and accounts must be granted access independently. `AGENTS.md` does not grant permissions or transfer chat memory.
 
 ## Current branch reconciliation (2026-11-13)
-- Review open PRs #13–#17 before new work. #17 already implements the routines MVP; #18 was closed unmerged as redundant. Never recreate the routine validator or migration without inspecting #17 first.
+- Review open PRs #13–#17 and combined draft candidate #19 before new work. #17 already implements the routines MVP; #18 was closed unmerged as redundant. #19 integrates #14 production smoke safety plus #15 capture, #16 Study and #17 Routines on a disposable branch; do not merge it without authorization. Never recreate the routine validator or migration without inspecting #17 first.
 - Exact CI head SHAs are mutable; re-fetch before reporting green. Keep release authorization separate from passing CI.
