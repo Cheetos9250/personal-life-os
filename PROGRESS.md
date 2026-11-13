@@ -94,3 +94,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 head `50deae0769babd36a78dfe4329cc19ae6ac3f6f1`: all four GitHub workflows completed successfully, including Browser E2E.
 - Updated handoff generator to label the expected four-workflow CI gate as PASS only when all four are completed/success at exact PR head; otherwise it reports NOT VERIFIED / NOT PASSING. PR titles are explicitly marked untrusted data. Added regression contract assertions.
 - These changes are on a newer head and require new-head CI confirmation. No merge, production deployment or live database changes.
+
+## Offline handoff end-to-end regression — 2026-11-13
+- Verified PR #13 exact head `abb90dd148c309d1cf6f5c87c2ab5f43abb26038` with all four CI workflows successful.
+- Added synthetic GitHub fetch fixture and `test/handoff-e2e.test.js`, which spawns the real generator, reads its Markdown artifact and verifies that a newer failed Browser E2E run cannot be hidden by an older successful run. Fixture includes a malicious-looking PR title to test untrusted-data labelling.
+- These tests run offline using a synthetic token; the actual scheduled GitHub Actions handoff artifact is **not yet verified** and requires the workflow on default branch. Latest test commit requires exact-head CI verification. No merge or deploy.
