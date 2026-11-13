@@ -98,3 +98,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Offline manifest verification
 - Recheck PR #13 exact-head CI after manifest validator/CLI/tests/docs changes. Inspect and fix any failed test jobs.
 - Before a future coding runner is authorized, add final-diff path enforcement, ephemeral sandbox isolation, per-run budgets and human-reviewed draft PR creation. The manifest remains disabled-only.
+
+## Final-diff gate next actions
+- Check exact-head CI for PR #13 after offline diff policy and CLI regression additions; inspect failed jobs and repair if needed.
+- Build trusted Git diff collection with rename/untracked/symlink handling before considering the gate enforceable for a real runner. Continue keeping AI credentials and write access disabled pending user-selected provider, budget and approval policy.
