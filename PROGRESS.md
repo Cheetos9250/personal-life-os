@@ -104,3 +104,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 earlier exact head `bfe1ec51212d43deb882a08230551be7323642b7`: all four GitHub CI workflows completed successfully, including the synthetic handoff E2E test in the Test and Deploy suite.
 - Added `docs/AGENT_RUNNER_DESIGN.md` with proposed sandbox isolation, least-privilege GitHub App, token/cost budgets, PR-only actions, hard stops and human review gates. Linked from `docs/AUTONOMOUS_HANDOFF.md`.
 - This is a design document only. No AI coding runner, billing account, credentials or Work quota detector was activated. Recheck CI for the latest docs head.
+
+## Deterministic next-task triage — 2026-11-13
+- Verified PR #13 earlier exact head `649dceed16ceb983713db7d501fa59827d48d78a` passed all four GitHub workflows.
+- Added `scripts/handoff-queue.mjs` read-only CI failure triage and wired advisory next action into the handoff Markdown snapshot. It selects the lowest-numbered PR with a confirmed failing exact-head workflow; otherwise asks for manual review rather than inventing work. It never edits branches.
+- Added queue unit tests and expanded offline snapshot E2E assertions. New head CI must be rechecked. No agent runner, API billing, merge, deploy or production changes.
