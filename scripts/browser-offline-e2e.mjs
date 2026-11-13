@@ -392,6 +392,11 @@ async function main() {
         await page.waitForFunction(()=>document.querySelector("#balanceAccount").options.length===2);
         const account=await page.locator("#balanceAccount").inputValue();
         assert.match(account,/^acc_/);
+        // Account creation populates the selector before the async history
+        // request finishes. Wait for its empty-state row before asserting
+        // that dismissing confirmation leaves the history unchanged.
+        await page.waitForFunction(() =>
+          document.querySelector("#balanceHistory li")?.textContent?.includes("ยังไม่มีประวัติ"));
         await page.locator("#balanceAmount").fill("749.11");
         const recordButton=page.locator('#balanceSnapshotForm button[type="submit"]');
         page.once("dialog",dialog=>dialog.dismiss());
