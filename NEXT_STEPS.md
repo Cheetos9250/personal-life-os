@@ -122,3 +122,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Git mode hardening verification
 - Check PR #13 exact-head CI for the Git mode parser and deleted-symlink regression; inspect job logs and fix failures if necessary.
 - Before any real agent execution, add trusted final commit inspection, sandbox restrictions and explicit user-approved provider/budget. Continue treating the dry-run as non-authoritative for production permissions.
+
+## Exact committed-diff follow-up
+- Verify PR #13 latest exact-head CI after `agent-commit-policy.mjs` and its regression tests; inspect failures and repair.
+- Consider additional regression coverage for renamed files, changed executable mode, untracked changes and nested symlink ancestors; final runner remains disabled pending sandbox/provider/budget approval.
