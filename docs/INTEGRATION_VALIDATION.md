@@ -109,3 +109,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - `d1Store.confirmPending` now performs an owner-scoped compare-and-swap on the pending item, a **winner-only conditional INSERT** of the approved record and both matching audit entries in one D1 `batch` transaction. Each record and audit step is tied to that request's unique claimed `record_id`, preventing late losing confirmations from adding data. Results require an exact single-row claim and successful read-back.
 - Discard now uses a pending-status and owner-scoped compare-and-swap, so a stale discard cannot overwrite a confirmed record.
 - Synthetic regression tests exercise duplicate confirmations, confirm-vs-discard, owner scope, unsupported/blocked states, and forced D1 audit failure; GitHub CI is the verification source. This proposal remains unmerged and is **not** an authorization to migrate, merge or deploy.
+
+## Inbox explicit no-deadline UI and browser regression — 2026-11-13
+- New `public/app.js` checkbox **ยืนยันว่าไม่กำหนดวันส่ง** appears alongside task due-date correction. It disables the date input only when selected and sends `{due:null}` explicitly; leaving the date field empty does **not** silently remove a deadline.
+- Chromium/WebKit browser E2E now drives the real controls with synthetic capture/Inbox API responses, asserts blank due is rejected and preserves the controls, then asserts an explicit checkbox submit contains `due:null` and the existing title.
+- This closes the client-side gap after the pending `missing_json` backend integrity fix. No authentic private data, real D1/Notion writes or deployment.

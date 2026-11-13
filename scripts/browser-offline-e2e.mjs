@@ -136,6 +136,51 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    // Inbox task due correction must require an explicit no-deadline choice.
+    // Keep API replies synthetic while exercising actual DOM controls in both engines.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        const submissions=[];
+        await page.route("**/api/captures",route=>route.fulfill({
+          status:200,contentType:"application/json",body:JSON.stringify({
+            overall:"needs_action",items:[{type:"task",status:"needs_info",
+              pending_id:"pend_synthetic_no_due",reasons:["missing_fields"],
+              proposed:{title:"Synthetic deadline task"},missing_fields:["due"]}]
+          })
+        }));
+        await page.route("**/api/inbox/pend_synthetic_no_due",route=>{
+          const submitted=route.request().postDataJSON();
+          submissions.push(submitted);
+          const resolved=Object.prototype.hasOwnProperty.call(submitted.data||{},"due");
+          return route.fulfill({status:resolved?200:422,contentType:"application/json",
+            body:JSON.stringify(resolved?{id:"pend_synthetic_no_due",status:"confirmed",record_id:"tsk_synthetic"}:
+              {error:"invalid_data",message:"ต้องระบุกำหนดส่งก่อนยืนยัน"})});
+        });
+        await signIn(page);
+        await page.locator("#input").fill("SYNTHETIC INVALID DEADLINE TEXT");
+        await page.locator("#composer button[type=submit]").click();
+        const noDeadline=page.locator("#feed input[data-clear-due]");
+        await noDeadline.waitFor({state:"visible"});
+        assert.equal(await noDeadline.isChecked(),false);
+        const datetime=page.locator('#feed input[data-f="due"]');
+        const first=page.waitForResponse(r=>r.url().endsWith("/api/inbox/pend_synthetic_no_due"));
+        await page.locator("#feed .acts button").first().click();
+        assert.equal((await first).status(),422,"Unresolved blank deadline must not auto-confirm");
+        assert.equal(Object.prototype.hasOwnProperty.call(submissions[0].data,"due"),false);
+        assert.equal(await noDeadline.isVisible(),true,"Error must preserve user correction controls");
+        await noDeadline.check();
+        assert.equal(await datetime.isDisabled(),true);
+        const second=page.waitForResponse(r=>r.url().endsWith("/api/inbox/pend_synthetic_no_due"));
+        await page.locator("#feed .acts button").first().click();
+        assert.equal((await second).status(),200);
+        assert.equal(submissions[1].data.due,null,"Only an explicit no-deadline choice may clear due");
+        assert.equal(submissions[1].data.title,"Synthetic deadline task");
+        console.log("PASS [browser] Inbox deadline correction requires explicit no-due choice");
+      }finally{await context.close();}
+    }
+
     // Actual browser offline events and fetch, with mock classification to
     // verify client queue logic deterministically and without a Workers AI bill.
     {

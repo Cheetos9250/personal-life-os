@@ -434,6 +434,22 @@ function addPendingControls(card, p) {
     row.append(inp);
     if (opt) for (const o of opt) { const c = document.createElement("button"); c.type = "button"; c.className = "btn small ghost"; c.textContent = o; c.onclick = () => (inp.value = `${o}T${hhmm(p.data?.start) || "09:00"}`); row.append(c); }
     card.append(row);
+    if (p.type === "task" && f === "due") {
+      const choice = document.createElement("label");
+      choice.className = "field";
+      const noDeadline = document.createElement("input");
+      noDeadline.type = "checkbox";
+      noDeadline.dataset.clearDue = "true";
+      noDeadline.setAttribute("aria-label", "ยืนยันว่าไม่กำหนดวันส่ง");
+      const caption = document.createElement("span");
+      caption.textContent = "ยืนยันว่าไม่กำหนดวันส่ง";
+      choice.append(noDeadline, caption);
+      noDeadline.addEventListener("change", () => {
+        inp.disabled = noDeadline.checked;
+        if (noDeadline.checked) inp.value = "";
+      });
+      card.append(choice);
+    }
   }
   acts.className = "acts";
   const ok = document.createElement("button"); ok.className = "btn small"; ok.textContent = p.status === "needs_approval" ? "ยังทำไม่ได้ใน Phase 1" : "ยืนยัน";
@@ -444,9 +460,13 @@ function addPendingControls(card, p) {
   ok.onclick = async () => {
     const data = {};
     card.querySelectorAll("input[data-f]").forEach((i) => {
-      if (!i.value) return;
+      if (i.disabled || !i.value) return;
       data[i.dataset.f] = i.type === "number" ? Number(i.value) : i.type === "datetime-local" ? `${i.value.slice(0, 16)}:00+07:00` : i.value;
     });
+    // Explicit user choice; an empty datetime input alone is never a request
+    // to erase the originally stated deadline.
+    if (p.type === "task" && card.querySelector("input[data-clear-due]")?.checked)
+      data.due = null;
     if (p.type === "event" && data.start && !data.end && p.data?.end) {
       const dur = new Date(p.data.end) - new Date(p.data.start || p.data.end);
       if (dur > 0) data.end = new Date(new Date(data.start).getTime() + dur + 7 * 3600e3).toISOString().slice(0, 19) + "+07:00";
