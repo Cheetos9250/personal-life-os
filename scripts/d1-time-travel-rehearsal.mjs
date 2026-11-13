@@ -189,7 +189,7 @@ export async function runDisposableDrill({
       await sleep(1000);
     }
     if(!restored)throw Error("Disposable D1 restore failed the wallet/snapshot integrity check");
-    logger("PASS: disposable Cloudflare D1 restored synthetic wallet and 749.11 THB snapshot");
+    logger("VERIFIED: disposable D1 synthetic wallet and 749.11 THB snapshot restored; cleanup pending");
     // Success is finalized only after the finally cleanup successfully deletes the resource.
   } catch(e) {
     operationError=e;
@@ -209,7 +209,7 @@ export async function runDisposableDrill({
             throw Error("Cleanup identity changed; refusing deletion");
           await api("DELETE",db(created));
           cleaned=true;
-          logger("PASS: disposable D1 deleted after test (never Production/Staging)");
+          logger("VERIFIED: disposable D1 DELETE returned success (never Production/Staging)");
         }
       } catch(e) {
         // The run must fail if cleanup fails; never claim the drill is complete.
