@@ -1,5 +1,8 @@
 # Architecture
 
+## Disposable routine migration compatibility evidence (unmerged)
+The existing D1 upgrade path remains additive: routine migration `0010` introduces its own table/indexes without backfilling historical task, transaction, Notion or balance rows. `test/routine-upgrade-compat.test.js` uses a local SQLite `:memory:` database seeded after migrations 0001–0009 and verifies the old rows stay untouched after 0010, along with FK/idempotency/status constraints. This is **synthetic schema compatibility evidence**, not real Cloudflare D1 Time Travel/restore readiness or permission to apply migrations.
+
 ## Proposed time-zone integrity boundary (draft PR #19, not released)
 - Shared `src/core/due.js`: date-only due means 23:59 in Asia/Bangkok; timestamp due is an absolute instant. Both `src/worker.js` Today and `src/study.js` order/filter use real-instant SQLite `julianday`, with an exclusive Bangkok planning window.
 - `src/store.js` compares fixed-event conflict intervals by instants, preserving half-open boundary, authenticated owner, soft-delete and fixed-only checks.

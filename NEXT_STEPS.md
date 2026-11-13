@@ -1,5 +1,12 @@
 # Next steps
 
+## Latest actionable handoff — 2026-11-13
+1. Verify all four workflows for the **new head of PR #13** after this documentation refresh. Previous exact-head checks on `983570f` were successful but do not automatically attest a subsequent commit.
+2. [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `235edecb4a10c84c116d16e6fed31755563fbbc8`: **261/261 Node tests and 4/4 CI passed**, including the new disposable 0009 → 0010 Routine migration upgrade and Browser E2E hydration fix. Compare feature integration, user scoping, migrations, offline/CSRF/privacy, and external Notion read-only contracts before proposing release; **do not merge**.
+3. Independent [PR #20](https://github.com/Cheetos9250/personal-life-os/pull/20) JWT security edits are already incorporated as exact Git blobs in #19. Avoid duplicate merges.
+4. Remaining risk gates: real iPad/iPhone Safari UAT, operator-approved isolated D1 backup/restore, independent protected production backup and recovery validation, real staging Worker CPU evidence, and explicit separate authorization for any merge or deploy.
+5. Further safe work: inspect remaining time-zone comparisons and assess performance of SQLite instant-based filters against larger synthetic data; use focused tests, isolated branches and exact-head CI. The read-only handoff schedule and autonomous writing agent remain inactive on `main`.
+
 ## Current resume queue — 2026-11-13
 1. Check **this PR #13 docs branch's newest exact commit** against all four workflows, including Chromium/WebKit; repair CI failures before claiming the handoff is green.
 2. Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `9088583f05d18ef11ca17d72c58f51b6dd20d7f0` passed **259/259** Node tests plus staging preflight, synthetic CPU and Chromium/WebKit. It proposes Today/Study deadline time-zone fixes, fixed-event conflict detection, AI context chronology and Notion invalid-date import protection. Review integrated PR diff, consistency of day-only deadline semantics, real device mobile behavior, user-scoped reads and migration `0010`.

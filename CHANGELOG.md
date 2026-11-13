@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 — Unreleased routine-upgrade QA and Browser E2E stabilization
+- Add in-memory SQLite regression for seeded 0009 → 0010 routine migration, preserving existing finance/task/capture/session/Notion/balance rows.
+- Wait for account history to hydrate before cancellation assertion in Chromium/WebKit privacy E2E.
+- Proposed #19 exact head `235edecb4`: **261/261 Node tests, 4/4 CI succeeded**. No production deploy, live D1 migration or merge.
+
 ## 2026-11-13 — Unreleased, unmerged PR #19 time-zone and Notion import safety
 - Compare local/Notion deadlines, event conflicts and AI chat context by actual instants and consistent Bangkok-day rules; add dedicated synthetic regression suites.
 - Reject malformed supplied Notion deadlines without overwriting cached due dates.

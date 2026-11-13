@@ -1,7 +1,7 @@
 # Personal Life OS
 
 ## Latest proposed engineering checkpoint — 2026-11-13
-Draft PR #19 at `9088583` now includes Today/Study and AI-context real-instant time-zone corrections, event-conflict overlap correctness, and fail-closed Notion date handling alongside #14–#17 and #20. **259/259 synthetic Node tests and four GitHub workflows succeeded**, deploy skipped. These are **not** on default `main` or deployed. See PROGRESS.md and NEXT_STEPS.md for the current handoff; independent PRs remain unmerged.
+Draft PR #19 at `235edecb4a10c84c116d16e6fed31755563fbbc8` includes Today/Study and AI-context instant-aware deadlines, event-conflict fixes, fail-closed Notion dates, and a local disposable Routine 0009→0010 upgrade regression, alongside #14–#17 and #20. **261/261 Node tests and four workflows succeeded**, production deploy skipped. These proposals are **not** on default `main` or deployed. See PROGRESS.md and NEXT_STEPS.md; independent PRs remain unmerged.
 
 AI Personal Life Manager for planning, prioritization, personal finance, learning and routines. Existing repository: `Cheetos9250/personal-life-os`; default branch `main`. Continue this system rather than creating a duplicate repository, Worker or database.
 
