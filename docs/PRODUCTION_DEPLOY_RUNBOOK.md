@@ -16,9 +16,9 @@
 
 1. Open GitHub Actions → **Test and Deploy** → **Run workflow**.
 2. Select `main`; set `deploy_production=true` only after completing the checklist.
-3. Observe the `test` job, then the `deploy` job. The deploy job must pass credentials validation, existing D1 lookup, and bookmark verification before applying remote migrations.
+3. Observe the `test` job, then the `deploy` job. The deploy job must pass credentials validation, Cloudflare Access configuration, existing D1 lookup, and bookmark verification before applying remote migrations.
 4. Stop and investigate any failed gate. Do **not** bypass a failure by removing a guard or creating a new D1.
-5. Confirm Worker deploy, secret configuration, `/api/health`, and that unauthenticated `/api/today` does not return HTTP 200. Verify an authorized login and a minimal read-only user flow separately without exposing personal information.
+5. Confirm Worker deploy, secret configuration, `/api/health`, and that unauthenticated `/api/today` returns HTTP 401 or 403 (not 404, 5xx or a transport failure). Verify an authorized login and a minimal read-only user flow separately without exposing personal information.
 
 ## 3. If deployment fails
 
