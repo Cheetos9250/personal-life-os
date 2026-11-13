@@ -84,3 +84,6 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 - Verify PR #13 CI at the new head and the false-green regression for a spoofed GitHub Actions display name. Confirm the trusted workflow path/name pairs still match the real GitHub Actions API.
 - If a workflow is intentionally moved or renamed, review the change and update the path/name allowlist and tests deliberately, never silently accept an unknown check as passing.
 - The read-only scheduled handoff remains inactive until authorized merge; the write-capable coding-agent design remains disabled pending provider, budget, and security approvals.
+
+## Handoff untrusted-content verification
+- At the latest PR #13 head, inspect CI Test and Deploy results for both workflow-path spoof resistance and sanitized untrusted PR title regressions. Keep the generator read-only; do not invoke workflows on main or merge without approval.

@@ -114,3 +114,7 @@ No merge, production/staging deployment, live migration, production export/resto
 - On PR #13, proposed a strict workflow identity check using the exact four workflow paths plus names at each PR head, instead of trusting display names alone. A same-name workflow from a different path must not turn a failing required check into PASS.
 - Added an offline synthetic regression fixture with a newer successful lookalike and a failed trusted Browser run, and assertions that both run paths appear in the handoff report.
 - This checkpoint describes unmerged source changes. Check CI on the resulting commit before claiming tests pass. No deploy, merge, secrets, or live data access.
+
+## Handoff Markdown input hardening — 2026-11-13
+- On PR #13, added deterministic Markdown/HTML escaping for untrusted PR titles, branch names, workflow names, result labels and paths. The read-only report no longer renders raw markup from these GitHub fields.
+- Extended the offline synthetic API fixture with an HTML/Markdown-injection-looking PR title and regression assertions. All tests on the newest head must be rechecked by GitHub Actions before reporting PASS.
