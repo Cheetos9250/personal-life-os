@@ -1,5 +1,15 @@
 # Progress
 
+## Latest validated development continuation — 2026-11-13
+- [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) exact head `9088583f05d18ef11ca17d72c58f51b6dd20d7f0` passed **all four workflows**: [Test and Deploy 43383237855](https://github.com/Cheetos9250/personal-life-os/actions/runs/43383237855) **259/259 Node tests passed**, deploy **skipped**; [Staging preflight 43383237925](https://github.com/Cheetos9250/personal-life-os/actions/runs/43383237925), [Synthetic CPU 43383237870](https://github.com/Cheetos9250/personal-life-os/actions/runs/43383237870), [Chromium/WebKit Browser E2E 43383237859](https://github.com/Cheetos9250/personal-life-os/actions/runs/43383237859) all successful.
+- Safe, unmerged proposed fixes added on #19 since the preceding checkpoint:
+  - [`78c91d3`](https://github.com/Cheetos9250/personal-life-os/commit/78c91d3a5d3390e5e1350a82c79f1bd31004b330) Today/Study deadline inclusion, chronological order and reason scoring for date-only deadlines and mixed `Z`/`+07:00` times.
+  - [`c8324bc`](https://github.com/Cheetos9250/personal-life-os/commit/c8324bcfbc70fd5fc24c9540f8d33cc2953a4e76) mixed-offset fixed-event conflict detection, half-open boundary and owner isolation.
+  - [`c57ee76`](https://github.com/Cheetos9250/personal-life-os/commit/c57ee76940fa6f65f2c93bc18cac0ccf604fb23d) AI-answer context calendar/task chronology using real instants.
+  - [`7b836f5`](https://github.com/Cheetos9250/personal-life-os/commit/7b836f52249eb827071cd81043ea4c1e6b9357a3) Notion invalid-deadline fail-closed sync; [`9088583`](https://github.com/Cheetos9250/personal-life-os/commit/9088583f05d18ef11ca17d72c58f51b6dd20d7f0) self-healed a synthetic Node SQLite row-prototype assertion after inspecting CI failure logs.
+- PR #19 remains draft/unmerged. PR #13 documentation, #14–#17 feature/security proposals, and independent #20 JWT hardening remain unmerged. `main` remains `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`.
+- **No production or staging deployment, merge, live D1/Notion write, live migration/restore, secret change, paid service activation or physical iPad Safari UAT.** The proposed code is CI-tested, not a released runtime. This documentation commit requires its own new exact-head CI check.
+
 ## Disabled agent manifest protected-path hardening — 2026-11-13
 - Expanded the offline, disabled-only `scripts/agent-manifest.mjs` protected-path rules to reject Git internals, dependency configuration, executable scripts and additional authentication, finance and browser-shell modules. Added explicit accept/reject regression cases and clarified that test execution needs a sandbox.
 - These proposed edits are on draft PR #13 only. Verify its new exact-head CI before claiming tests pass. The dry-run does not write code, run AI, deploy or alter Production.

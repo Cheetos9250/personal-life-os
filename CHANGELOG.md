@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-13 — Unreleased, unmerged PR #19 time-zone and Notion import safety
+- Compare local/Notion deadlines, event conflicts and AI chat context by actual instants and consistent Bangkok-day rules; add dedicated synthetic regression suites.
+- Reject malformed supplied Notion deadlines without overwriting cached due dates.
+- Validate proposed combined head `9088583`: 259/259 Node tests, four successful workflows including Chromium/WebKit; deploy skipped.
+- No main-branch, deployed-system, data, credentials or paid-provider changes.
+
 ## Additional security proposal — 2026-11-13 (unreleased)
 - Draft PR #20: enforce exclusive expiry and strict integer NumericDate validation for Cloudflare Access JWTs, with optional `nbf` checking and synthetic signed-token regressions. Based on `main`; no authentication secrets or policies changed, and no release occurred.
 

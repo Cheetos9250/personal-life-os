@@ -1,5 +1,12 @@
 # Architecture
 
+## Proposed time-zone integrity boundary (draft PR #19, not released)
+- Shared `src/core/due.js`: date-only due means 23:59 in Asia/Bangkok; timestamp due is an absolute instant. Both `src/worker.js` Today and `src/study.js` order/filter use real-instant SQLite `julianday`, with an exclusive Bangkok planning window.
+- `src/store.js` compares fixed-event conflict intervals by instants, preserving half-open boundary, authenticated owner, soft-delete and fixed-only checks.
+- `chatContext` supplies the AI question-answering path with the same instant-aware chronology and no extra user-data writes.
+- `src/notion.js` validates Gregorian calendar dates and rejects a supplied malformed deadline for the whole cache snapshot instead of erasing previously valid due dates.
+- Synthetic local tests and Browser E2E passed on PR #19, not production data or physical iPad Safari UAT.
+
 ## Runtime and boundaries
 - `public/`: framework-free PWA. `app.js` handles Today, Capture, Inbox and settings; `balances.js` handles manually confirmed wallet snapshots. Main still has Study/My Life/Progress placeholders. PR #16 replaces Study with a hub and cached read-only learning tasks; My Life/Progress remain placeholders.
 - `src/worker.js`: authenticated API, explicit task actions and inbox confirmation; serves static assets through ASSETS.

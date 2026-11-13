@@ -1,5 +1,12 @@
 # Next steps
 
+## Current resume queue — 2026-11-13
+1. Check **this PR #13 docs branch's newest exact commit** against all four workflows, including Chromium/WebKit; repair CI failures before claiming the handoff is green.
+2. Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `9088583f05d18ef11ca17d72c58f51b6dd20d7f0` passed **259/259** Node tests plus staging preflight, synthetic CPU and Chromium/WebKit. It proposes Today/Study deadline time-zone fixes, fixed-event conflict detection, AI context chronology and Notion invalid-date import protection. Review integrated PR diff, consistency of day-only deadline semantics, real device mobile behavior, user-scoped reads and migration `0010`.
+3. Preserve independent PR #20 JWT security source identity already included on #19; do **not** duplicate or merge that change blindly. All PRs remain draft/unmerged.
+4. Next independent engineering candidate: review any remaining raw ISO-string time comparisons (e.g. scheduling/summary queries) with synthetic mixed-offset cases. Keep owner isolation, audit events, and cache/no-store privacy intact.
+5. Human-gated release tasks: disposable D1 upgrade/recovery drill, independently protected production backup, physical iPad/iPhone Safari session/offline UAT, then **separate explicit** merge and deploy approval. No staging or production changes are authorized by CI alone.
+
 ## Protected-manifest CI follow-up — 2026-11-13
 - Check the exact newest PR #13 CI, including `test/agent-manifest.test.js` protection regressions, and self-heal any failures on that branch. Do not describe old CI as testing this commit.
 - Before enabling future autonomous code writes, isolate test execution, require immutable head SHA checks and a human-approved sandbox/provider/budget/permissions policy. The current manifest is disabled-only and not authorization to execute.
