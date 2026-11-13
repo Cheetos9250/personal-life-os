@@ -46,3 +46,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Active combined test branch
 - Draft PR #19 is the integration candidate for #15 + #16 + #17. Inspect all CI jobs for the exact head, fix failed tests on #19, and verify both Study and Routine UI, capture corrections and privacy. It is not a release PR and must not be merged without explicit authorization.
 - Reconcile source diffs and ensure no feature/test regressions, including offline PWA cache and WebKit. No staging or production deployment or D1 migration.
+
+## Exact-head CI follow-up — 2026-11-13
+- Check PR #19 at `786e94e84be9c65ccde95629dbfb5bd0e0082372`: new integration contract tests must pass plus Chromium and WebKit. If failed, inspect the failing job logs and fix on the same integration branch.
+- Check PR #13 documentation CI at latest head after these docs edits; avoid describing earlier-head results as latest.
