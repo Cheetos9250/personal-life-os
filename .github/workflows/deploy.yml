@@ -114,6 +114,7 @@ jobs:
           [ -n "$ALLOWED_EMAIL" ] && ARGS="$ARGS --var ALLOWED_EMAIL:$ALLOWED_EMAIL"
           [ -n "$ACCESS_TEAM_DOMAIN" ] && ARGS="$ARGS --var ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
+          set -euo pipefail
           npx wrangler deploy $ARGS | tee deploy.log
 
       - name: Set secrets (login passphrase, optional paid AI key)
