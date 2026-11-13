@@ -26,3 +26,18 @@ test("Git collector sees tracked edits, renames, untracked files and blocks syml
   assert.throws(()=>collectGitChanges(dir,sha),/Symlink/);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Git collector rejects deleted symlinks based on base commit mode",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"life-os-git-mode-"));
+ const git=(...args)=>execFileSync("git",args,{cwd:dir,encoding:"utf8"}).trim();
+ try{
+  git("init");git("config","user.email","test@example.invalid");git("config","user.name","CI");
+  mkdirSync(join(dir,"docs"));
+  writeFileSync(join(dir,"docs","target.md"),"safe");
+  symlinkSync("target.md",join(dir,"docs","link.md"));
+  git("add",".");git("commit","-m","base");
+  const sha=git("rev-parse","HEAD");
+  rmSync(join(dir,"docs","link.md"));
+  assert.throws(()=>collectGitChanges(dir,sha),/Symlink or gitlink mode forbidden/);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
