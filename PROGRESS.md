@@ -48,3 +48,6 @@ No merge, production/staging deployment, live migration, production export/resto
 ## Routine validation foundation — 2026-11-13
 - PR #18 (`feat/routine-contract-validation`) opened as draft with pure routine input validation, four test cases, and `docs/ROUTINES_CONTRACT.md`. No API/DB integration or live changes; CI for its current head must be checked.
 - Exact-head PR #13 (`909884f`) and PR #14 (`58ab29c`) each passed all four GitHub workflows during this session. PR #15 (`d18100b`) and #16 (`16d90ff`) also passed all four. All remain unmerged under current authorization.
+
+## Duplicate-work reconciliation — 2026-11-13
+- Found existing PR #17 (`648955a`) implementing manual routine planning, confirmed completion, API, D1 migration and UI; all four workflows succeeded. Closed redundant draft PR #18 without merge to avoid competing routine contracts. No code from #18 is in main.
