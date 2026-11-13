@@ -118,3 +118,8 @@ No merge, production/staging deployment, live migration, production export/resto
 ## Handoff Markdown input hardening — 2026-11-13
 - On PR #13, added deterministic Markdown/HTML escaping for untrusted PR titles, branch names, workflow names, result labels and paths. The read-only report no longer renders raw markup from these GitHub fields.
 - Extended the offline synthetic API fixture with an HTML/Markdown-injection-looking PR title and regression assertions. All tests on the newest head must be rechecked by GitHub Actions before reporting PASS.
+
+## Offline agent task manifest prototype — 2026-11-13
+- Checked PR #13 exact head `27e9554a359c1f7bc6e3f755a3a51f03b730d207`: four GitHub workflows completed successfully.
+- Added disabled-only schema v1 validator (`scripts/agent-manifest.mjs`), local no-side-effect CLI (`scripts/agent-dry-run.mjs`) and `test/agent-manifest.test.js`. Unknown fields, unsafe paths, invalid SHA, enabled execution and non-dry-run modes fail closed.
+- Updated `docs/AGENT_RUNNER_DESIGN.md`. No AI provider, API key, scheduled coding agent, GitHub writes, merge or deploy enabled. New head CI pending verification.
