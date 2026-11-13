@@ -31,3 +31,10 @@ test("D1 bookmark must be verified before any migration", () => {
   assert.match(workflow, /D1 Time Travel bookmark unavailable; refusing migrations/);
   assert.doesNotMatch(workflow, /could not read time-travel bookmark/);
 });
+
+test("production smoke test rejects missing auth, 5xx, and transport failures", () => {
+  assert.match(workflow, /CODE=\$\(curl --silent --show-error --max-time 15/);
+  assert.match(workflow, /401\|403\) echo "Authentication boundary verified/);
+  assert.match(workflow, /Expected 401 or 403 from unauthenticated/);
+  assert.doesNotMatch(workflow, /case "\$CODE" in 200\)/);
+});
