@@ -16,7 +16,7 @@ All four PR #12 head CI workflows passed before merge. The GitHub connector did 
 No production deploy, live D1 migration, independent D1 export, or live restore verification was performed in this work session.
 
 ## Continuous execution checkpoint (2026-11-13)
-- PR #13 head `32597f5`: all four GitHub workflows succeeded, including browser E2E. PR remains draft and **unmerged** because this execution mode explicitly forbids merging without authorization.
+- PR #13 earlier commit `32597f5`: all four GitHub workflows succeeded, including browser E2E. PR remains draft and **unmerged** because this execution mode explicitly forbids merging without authorization.
 - Found production smoke-test gap: a response of 404, 500, 503 or 000 previously counted as successful authentication protection. Opened PR #14 to require 401/403 and add a regression test; CI pending.
 - Verified existing API tests expect 401 when Cloudflare Access is configured and 503 when configuration is missing. Production environment readiness remains unverified.
 - No production deploy, migration, data export, restore, or secrets change performed.
