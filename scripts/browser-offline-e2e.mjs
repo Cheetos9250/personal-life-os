@@ -292,6 +292,79 @@ async function main() {
         console.log("PASS [browser] real balance wallet lifecycle: create, confirm, persist, delete, no cash-flow pollution");
       }finally{await context.close();}
     }
+    // Study Hub uses real local authentication and read-only cached API data;
+    // synthetic responses exercise freshness/error states and responsive UI.
+    {
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
+      try {
+        const page=await context.newPage();
+        await signIn(page);
+        const navigate=async()=>{
+          const width=page.viewportSize().width;
+          await page.locator(width<900?'button.tab[data-view="study"]':'button.nav-item[data-view="study"]').click();
+          await page.locator("#view-study").waitFor({state:"visible"});
+        };
+        await navigate();
+        await page.waitForFunction(()=>document.querySelector("#studyStatus")?.textContent?.includes("ยังไม่ได้เชื่อมต่อ Notion"));
+        assert.equal(await page.locator("#studyTasks li").count(),0);
+        for(const [label,url] of [
+          ["Study OS","https://cheetos9250.github.io/study-os/"],
+          ["VocaBloom","https://cheetos9250.github.io/study-os/vocabloom/"],
+        ]) {
+          const link=page.locator("#view-study a").filter({hasText:label});
+          assert.equal(await link.getAttribute("href"),url);
+          assert.equal(await link.getAttribute("rel"),"noopener noreferrer");
+          assert.equal(await link.getAttribute("referrerpolicy"),"no-referrer");
+        }
+        let mode="tasks";
+        const task={id:"ext_synthetic_study",title:'Private synthetic lesson <img src=x onerror=alert(1)>',reason:"ครบกำหนดวันนี้",study_type:"Reading",source:"notion",read_only:true,url:"https://www.notion.so/0123456789abcdef0123456789abcdef"};
+        await page.route("**/api/study",async route=>{
+          assert.equal(route.request().method(),"GET","Study must never mutate its source");
+          if(mode==="error")return route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic failure"})});
+          return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+            tasks:mode==="empty"?[]:[task],has_more:mode==="tasks",limit:100,
+            notion_sync:{configured:true,stale:mode==="stale",last_error:null,last_import_at:"2026-11-13T02:00:00Z"}
+          })});
+        });
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyTasks li").waitFor({state:"visible"});
+        assert.match(await page.locator("#studyTasks").textContent(),/Private synthetic lesson <img/);
+        assert.equal(await page.locator("#studyTasks img").count(),0,"Task title must remain escaped text");
+        assert.equal(await page.locator("#studyTasks [data-act], #studyTasks input[type=checkbox]").count(),0);
+        assert.equal(await page.locator("#studyLimit").isVisible(),true);
+        for(const width of [390,820,1280]) {
+          await page.setViewportSize({width,height:900});
+          await navigate();
+          await page.locator("#studyTasks li").waitFor({state:"visible"});
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`Study overflows viewport at ${width}px`);
+        }
+        mode="stale";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyWarning").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyTasks li").count(),1,"Stale cached tasks remain explicitly labelled");
+        mode="error";
+        await page.locator("#studyRefresh").click();
+        await page.waitForFunction(()=>document.querySelector("#studyStatus")?.textContent?.includes("โหลดงานเรียนไม่สำเร็จ"));
+        assert.equal(await page.locator("#studyTasks li").count(),0,"Failed refresh must clear prior task data");
+        mode="empty";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyEmpty").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyWarning").isVisible(),false);
+        assert.match(await page.locator("#studyEmpty").textContent(),/ไม่พบงานเรียน/);
+        mode="tasks";
+        await page.locator("#studyRefresh").click();
+        await page.locator("#studyTasks li").waitFor({state:"visible"});
+        // Prevent the normal reload so the test can inspect cleared DOM after
+        // a failed server logout (the public-device UI must still lock at once).
+        await page.route("**/api/logout",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({message:"synthetic logout unavailable"})}));
+        await page.locator('button.nav-item[data-view="more"]').click();
+        await page.locator("#logout").click();
+        await page.locator("#login").waitFor({state:"visible"});
+        assert.equal(await page.locator("#studyTasks").textContent(),"");
+        assert.equal(await page.locator("#studyStatus").textContent(),"");
+        console.log("PASS [browser] Study Hub read-only links, responsive tasks, stale/error states and logout privacy");
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); }
 }
 main().catch(error=>{

@@ -60,6 +60,30 @@
       <div class="card stat"><span>ใช้จ่ายวันนี้</span><strong id="spendToday">–</strong></div>
     </section>
 
+    <section id="view-study" class="view" hidden aria-labelledby="studyHeading">
+      <h2 id="studyHeading">เรียนต่อจากระบบของคุณ</h2>
+      <p class="why">เลือกสิ่งที่จะเรียน แล้วเปิดเครื่องมือเดิมเพื่อฝึกและติดตามผล</p>
+      <div class="study-links">
+        <article class="card study-link-card">
+          <span class="pill">ทุกวิชา</span><h3>Study OS</h3>
+          <p>จัดการวิชา ทบทวนเนื้อหา และทำแบบฝึกหัด</p>
+          <a class="btn" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด Study OS <span class="sr-only">ในแท็บใหม่</span></a>
+        </article>
+        <article class="card study-link-card">
+          <span class="pill">ฝึกภาษา</span><h3>VocaBloom</h3>
+          <p>ทบทวนคำศัพท์และฝึกภาษาจากคลังคำของคุณ</p>
+          <a class="btn ghost" href="https://cheetos9250.github.io/study-os/vocabloom/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด VocaBloom <span class="sr-only">ในแท็บใหม่</span></a>
+        </article>
+      </div>
+      <div class="study-task-heading"><h2>งานเรียนจาก Notion <small id="studyTaskCount"></small></h2><button type="button" class="btn small ghost" id="studyRefresh">โหลดข้อมูลอีกครั้ง</button></div>
+      <p id="studyStatus" class="why" role="status" aria-live="polite"></p>
+      <p id="studyWarning" class="inbox-banner" role="status" hidden></p>
+      <ul id="studyTasks" class="tasks study-tasks"></ul>
+      <p id="studyEmpty" class="card empty" hidden></p>
+      <p id="studyLimit" class="why" hidden></p>
+      <p class="why">แสดงงานที่มี Study Type หรือ Life Area ด้านการเรียน กดเสร็จใน Notion; การเปิดเว็บเรียนยังไม่นับว่าเรียนเสร็จหรือซิงก์ความคืบหน้าแล้ว</p>
+    </section>
+
     <section id="view-finance" class="view" hidden>
       <div class="card stat-row">
         <div><span>รายจ่ายเดือนนี้</span><strong id="finExpense">–</strong></div>
