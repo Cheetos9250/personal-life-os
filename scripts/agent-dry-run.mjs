@@ -2,8 +2,10 @@
 // Pure local dry-run: validates task scope, never executes task commands.
 import { readFileSync } from "node:fs";
 import { validateManifest } from "./agent-manifest.mjs";
+import { validateFinalDiff } from "./agent-diff-policy.mjs";
 const file=process.argv[2];
-if(!file){console.error("Usage: node scripts/agent-dry-run.mjs <manifest.json>");process.exitCode=2;}
+const diffFile=process.argv[3];
+if(!file){console.error("Usage: node scripts/agent-dry-run.mjs <manifest.json> [changed-paths.json]");process.exitCode=2;}
 else {
  try {
   const raw=readFileSync(file,"utf8");
@@ -11,6 +13,14 @@ else {
   const input=JSON.parse(raw);
   const result=validateManifest(input);
   if(!result.ok){console.error("REJECTED: "+result.errors.join("; "));process.exitCode=1;}
-  else console.log("VALID DRY-RUN ONLY: "+input.task_id+" at "+input.base_sha+"; no code execution, GitHub writes, or AI calls.");
+  else {
+   if(diffFile){
+    const diffRaw=readFileSync(diffFile,"utf8");
+    if(diffRaw.length>65536)throw Error("Changed-path input exceeds 64 KiB");
+    const diff=validateFinalDiff(input,JSON.parse(diffRaw));
+    if(!diff.ok)throw Error("Final diff rejected: "+diff.errors.join("; "));
+   }
+   console.log("VALID DRY-RUN ONLY: "+input.task_id+" at "+input.base_sha+"; "+(diffFile?"final diff paths allowed; ":"")+"no code execution, GitHub writes, or AI calls.");
+  }
  }catch(error){console.error("REJECTED: "+error.message);process.exitCode=1;}
 }
