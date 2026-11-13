@@ -1,5 +1,10 @@
 # Progress
 
+## Independent Access JWT hardening proposal — 2026-11-13
+- Rechecked `main` at `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; PR #19 head had advanced to `fab0a0f7c73772b42b88370759d4da41cbb5ee21` with four successful exact-head workflows. Did not edit #19 because its shared branch was actively changing.
+- Created focused draft [PR #20](https://github.com/Cheetos9250/personal-life-os/pull/20) from `main`, commit `106d76447f918cea3b0531aa3f4342db84c3bc24`. `src/auth.js` now rejects `exp <= now` (JWT exclusive expiry), malformed NumericDate expiry, and optional future/malformed `nbf`; `test/api.test.js` adds deterministic signed RS256 edge-case assertions.
+- Initial CI jobs: [Test and Deploy](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377926518), [Browser E2E](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377926522), [Staging preflight](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377926595), and [Synthetic CPU](https://github.com/Cheetos9250/personal-life-os/actions/runs/43377926507). **Recheck their final conclusions before claiming success**. This PR is separate from #19, draft, unmerged and not deployed. No production data, Access configuration or secrets changed.
+
 ## Latest autonomous continuation — 2026-11-13
 - Re-fetched current PR heads and exact-head CI before modifying code. PR #13 was already advanced to `26c272f84b35` by another update; all four workflows on that head were successful. PRs #14–#17 and #19 remained unmerged.
 - On combined draft PR #19, committed `12d61c36ead5253ecd1656830d6c7d1217f61301` to correct Today event overlap using instant-aware SQLite comparisons, half-open Bangkok-day boundaries and parsed event-end instants for `next_event`. Added synthetic event fixtures for mixed `Z`/`+07:00` offsets, midnight boundaries, ordering and owner isolation.

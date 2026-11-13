@@ -1,5 +1,10 @@
 # Next steps
 
+## Focused Access JWT regression follow-up — 2026-11-13
+1. Check draft PR #20 exact head `106d76447f918cea3b0531aa3f4342db84c3bc24` for all four CI workflows. Inspect signed-token regression failures and fix on its own branch if necessary; do not edit the shared #19 branch for this independent change.
+2. Review Cloudflare Access JWT `exp` and optional `nbf` behavior under strict NumericDate semantics. Ensure the production Access configuration remains unchanged; no real tokens or secrets are used in tests.
+3. Re-fetch #19 and #13 heads before any other changes; both advanced during this session. Keep every PR unmerged, and do not deploy or run live D1 migrations.
+
 ## Latest exact-head follow-up — 2026-11-13
 1. Check combined PR #19 exact head `4bae1e187f1e9176bb5a2aafc9aa642a2594b104` across all four workflows, especially the corrected synthetic event-overlap test and WebKit E2E. Inspect failure logs and repair on PR #19 if needed.
 2. Check this PR #13's own new documentation head CI separately after the docs commit. The prior `26c272f84b35` docs head passed four workflows but that does not verify the next head.

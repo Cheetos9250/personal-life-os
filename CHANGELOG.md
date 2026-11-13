@@ -1,5 +1,8 @@
 # Changelog
 
+## Additional security proposal — 2026-11-13 (unreleased)
+- Draft PR #20: enforce exclusive expiry and strict integer NumericDate validation for Cloudflare Access JWTs, with optional `nbf` checking and synthetic signed-token regressions. Based on `main`; no authentication secrets or policies changed, and no release occurred.
+
 ## Unreleased Today event-boundary correction — 2026-11-13
 - Draft PR #19: instant-aware event overlap across timezone offsets, half-open Bangkok calendar day, parsed `next_event` cutoff and synthetic boundary/owner-isolation tests. Initial fixture SQL quoting failed CI; corrected in `4bae1e187f1e9176bb5a2aafc9aa642a2594b104`. Exact-head CI must be checked; not deployed.
 
