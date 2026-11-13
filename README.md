@@ -1,49 +1,42 @@
-# Personal Life OS — Phase 1 (First Working Loop)
+# Personal Life OS
 
-**Capture → Organize → Plan → Track**: พิมพ์บอก AI ครั้งเดียว ระบบแยกเป็นรายจ่าย / นัดหมาย / งาน / ไอเดีย บันทึกเฉพาะสิ่งที่ปลอดภัย ที่เหลือรอคุณยืนยัน แล้วแสดงบนหน้า Today
+แอปจัดการชีวิตส่วนตัว: **Capture → Organize → Plan → Track** ช่วยบันทึกรายจ่าย งาน นัดหมาย และไอเดีย พร้อม Today และ Inbox สำหรับตรวจรายการก่อนยืนยัน
 
-| ส่วน | เทคโนโลยี | ไฟล์ |
-| --- | --- | --- |
-| หน้าแอป (PWA) | HTML/CSS/JS ไม่มี framework | `public/` |
-| API | Cloudflare Worker | `src/worker.js` |
-| ฐานข้อมูล | Cloudflare D1 (SQLite), เงินเก็บเป็นสตางค์ | `migrations/0001_init.sql` |
-| AI | Cloudflare Workers AI (ฟรีตามโควตารายวัน) — สลับเป็น Claude/OpenAI ได้ด้วย `AI_PROVIDER`; AI แปลภาษาเท่านั้น วันที่ สิทธิ์ การบันทึก ทำในโค้ด | `src/extract.js`, `src/core/` |
-| Login | Cloudflare Access + Worker ตรวจ JWT ซ้ำ (ปิดไว้ก่อนถ้าตั้งค่าไม่ครบ) | `src/auth.js` |
-| Deploy | GitHub Actions: test → D1 migrate → deploy → smoke test | `.github/workflows/deploy.yml` |
+โปรเจกต์นี้มี repository และ Cloudflare resources อยู่แล้ว ไม่ต้องสร้างใหม่ อ่าน [PROJECT.md](PROJECT.md), [PROGRESS.md](PROGRESS.md) และ [NEXT_STEPS.md](NEXT_STEPS.md) ก่อนพัฒนาต่อ เอกสารสถานะยังอยู่ใน PR #13 จนกว่าจะได้รับอนุญาตให้ Merge
 
-## ทดสอบในเครื่อง
+## Development
+
+ใช้ Node.js 22+ (ชุดทดสอบใช้ `node:sqlite`) และ Python 3 สำหรับตรวจ migrations/recovery:
 
 ```bash
-npm install
-npm test                      # unit + integration (34 tests)
-npm run db:migrate:local
-npm run dev                   # http://localhost:8787 (โหมด dev ใช้ได้เฉพาะ localhost)
+npm ci
+npm test
+python3 -B scripts/check-migrations.py
+python3 -B scripts/check-staging-recovery.py
+node scripts/staging-preflight.mjs --fixture
 ```
 
-`.dev.vars` (ไม่ commit): `AUTH_MODE=dev`, `DEV_EMAIL=...`, `EXTRACT_MODE=rules` (ตัวแยกข้อความแบบกฎสำหรับทดสอบเท่านั้น ไม่ใช่ AI)
+ชุดทดสอบใช้ข้อมูลจำลองและ SQLite แยกในเครื่อง ไม่ใช่ฐานข้อมูล Production ดู [docs/BROWSER_E2E.md](docs/BROWSER_E2E.md) สำหรับ Chromium/WebKit และ workflow ที่เตรียม local Worker/D1 ชั่วคราว
 
-## ตั้งค่าครั้งแรก (ทำจาก iPad ได้ ประมาณ 15 นาที)
+## Source structure
 
-1. **GitHub:** สร้าง repo ใหม่ชื่อ `personal-life-os` แบบ **Private** ว่างๆ (ไม่ต้องติ๊ก README)
-2. **Cloudflare API token:** dash.cloudflare.com → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers** → เพิ่มสิทธิ์ **Account · D1 · Edit** → จำกัดเฉพาะบัญชีของคุณ → คัดลอก token
-   และคัดลอก **Account ID** (หน้า Workers & Pages ด้านขวา)
-3. **Claude API key:** console.anthropic.com → API Keys → สร้าง key ใหม่ และตั้ง **Spend limit** รายเดือนใน Billing
-4. **ใส่ Secrets ใน GitHub:** repo → Settings → Secrets and variables → Actions → *New repository secret*
-   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANTHROPIC_API_KEY`
-5. **Deploy ครั้งแรก:** Actions → Test and Deploy → Run workflow
-   ได้ URL `https://personal-life-os.<subdomain>.workers.dev` — ตอนนี้ API จะตอบ 503 ทุกคำขอ (ปลอดภัย เพราะยังไม่ได้ตั้ง Login)
-6. **ตั้งรหัสผ่านของแอป (แบบไม่ต้องใช้บัตร):** Secrets → `APP_PASSPHRASE` อย่างน้อย 12 ตัวอักษร → Run workflow
-   (ทางเลือก) **Cloudflare Access:** Workers & Pages → personal-life-os → Settings → Domains & Routes → workers.dev → เปิด **Cloudflare Access**
-   ตั้ง policy ให้เข้าได้เฉพาะอีเมลของคุณ แล้วคัดลอก **AUD tag** และ **team domain** (`<team>.cloudflareaccess.com`)
-7. **ใส่ Variables ใน GitHub:** แท็บ *Variables* → `ALLOWED_EMAIL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` → Run workflow อีกครั้ง
-8. เปิด URL บนมือถือ → Share → **Add to Home Screen**
+| ส่วน | ไฟล์ |
+| --- | --- |
+| PWA / Today / Inbox / Finance | `public/` |
+| Worker API | `src/worker.js` |
+| AI extraction และ fallback | `src/extract.js` |
+| วันที่ validation permission และ capture pipeline | `src/core/` |
+| Auth / revocable sessions | `src/auth.js`, `src/session.js` |
+| Persistence / manual balance snapshots | `src/store.js`, `src/accounts.js` |
+| Read-only Notion integration | `src/notion.js` |
+| D1 schema | `migrations/` |
 
-## กฎความปลอดภัยที่โค้ดบังคับ
+รายละเอียดขอบเขตข้อมูลอยู่ใน [ARCHITECTURE.md](ARCHITECTURE.md) PR #16 มี Study Hub สำหรับเปิด Study OS/VocaBloom และดูงานเรียนจาก Notion (ยังไม่ Merge/Deploy); My Life/Progress ยังเป็น placeholder; routine/study capture ยังเก็บเป็นโน้ต และยังไม่มีระบบแจ้งเตือนครบวงจร
 
-- ทุก query กรองด้วยอีเมลผู้ใช้; ไม่มี Access JWT ที่ถูกต้อง → ปฏิเสธ
-- ส่งข้อความเดิมซ้ำ (idempotency key) → ไม่สร้างรายการซ้ำ
-- จะแสดง "บันทึกแล้ว" ก็ต่อเมื่ออ่านข้อมูลกลับจาก D1 ได้
-- รายจ่าย ≥ 1,000 บาท, รายรับ, นัดที่ใช้เวลาจบอัตโนมัติ/ชนนัดล็อก, รายการที่อาจซ้ำ → ต้องยืนยัน
-- ลบ / แก้นัดล็อก / คำสั่งจากไฟล์ / โอนเงิน → ทำไม่ได้หรือต้องอนุมัติชัดเจน
-- Emergency Stop ในหน้าตั้งค่า → ทุกอย่างต้องกดยืนยัน
-- สำรอง/กู้คืน: D1 Time Travel (บันทึกจุดกู้คืนก่อน migrate ทุกครั้ง) + ปุ่มดาวน์โหลดข้อมูลทั้งหมด (JSON)
+## Release
+
+CI ผ่านไม่ได้หมายความว่า Deploy แล้ว การ Deploy Production ต้องสั่ง manual บน `main` พร้อม `deploy_production=true`, ตรวจ prerequisites และได้รับอนุญาตแยกต่างหาก อ่าน [Production deployment runbook](docs/PRODUCTION_DEPLOY_RUNBOOK.md) ก่อนดำเนินการ
+
+ห้าม Merge, Deploy Production, เปลี่ยนข้อมูล/โครงสร้างฐานข้อมูลจริง, Restore หรือเปลี่ยน Secrets โดยไม่ได้รับอนุญาต ห้ามใส่รหัสผ่าน token หรือข้อมูลส่วนตัวลงเอกสารและ logs
+
+ยอดเงินคงเหลือแยกจากรายรับรายจ่ายและต้องเลือกบัญชี/ยืนยันเอง การทดสอบ Time Travel ต้องใช้ฐานข้อมูล disposable ที่ได้รับอนุญาต การมี bookmark ไม่ใช่หลักฐานว่ามี independent backup หรือกู้คืนสำเร็จ
