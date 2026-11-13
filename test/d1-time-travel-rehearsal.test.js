@@ -426,3 +426,15 @@ test("D1 drill: empty non-final inventory page blocks all mutations",async()=>{
   await assert.rejects(()=>runDisposableDrill(options(api)),/empty non-final page/);
   assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
 });
+
+test("D1 drill: short non-final inventory page blocks all writes",async()=>{
+  const calls=[];
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(path==="?per_page=100&page=1")
+      return {success:true,result:names,result_info:{total_pages:2}};
+    throw Error("Unexpected continuation or mutation");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/short non-final page/);
+  assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
+});
