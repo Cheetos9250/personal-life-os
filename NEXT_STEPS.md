@@ -50,3 +50,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Exact-head CI follow-up — 2026-11-13
 - Check PR #19 at `786e94e84be9c65ccde95629dbfb5bd0e0082372`: new integration contract tests must pass plus Chromium and WebKit. If failed, inspect the failing job logs and fix on the same integration branch.
 - Check PR #13 documentation CI at latest head after these docs edits; avoid describing earlier-head results as latest.
+
+## New PR #19 validation checkpoint
+- Check CI on latest PR #19 head after Study future-timestamp fix and integration validation doc; confirm both Chromium and WebKit before calling it passed.
+- Inspect `docs/INTEGRATION_VALIDATION.md` on PR #19. Complete iPad Safari UAT and disposable D1 migration checks before seeking explicit merge/deploy approval.
