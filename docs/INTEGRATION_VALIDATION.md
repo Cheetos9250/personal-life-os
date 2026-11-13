@@ -73,3 +73,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Applies the actual `0010_routine_entries.sql` only inside that disposable memory database and verifies **byte-equivalent JSON snapshots of pre-existing rows**, empty new routine table (no silent backfill), expected indexes, SQLite integrity check and foreign-key check.
 - Exercises new routine constraints, optional source-capture FK, per-owner idempotency, and planned-vs-done exclusivity without any authenticated user data or Cloudflare credentials.
 - Complements existing fresh-install and older partial-upgrade tests; **not** proof of production D1 Time Travel restoration or a backup. Exact new-head CI still required; merge/deploy/live migration remain prohibited without explicit approval.
+
+## Overnight appointments in AI context — 2026-11-13
+- The read-only `chatContext` event selection now tests event **end** against the selected Bangkok-day start, including events that started before midnight and continue into the day, rather than filtering solely on start.
+- This matches the half-open interval semantics of `GET /api/today`: events ending exactly at local midnight are excluded, and events ending later are included. Sorting by real start instant, owner scoping, soft-deletion and the 20-event bound are unchanged.
+- A synthetic integration test compares the exact overnight events in AI context and Today response, checking unrelated users, deleted events and the midnight boundary. No model calls, Notion writes or live D1 activity. Verify the new exact-head CI independently.

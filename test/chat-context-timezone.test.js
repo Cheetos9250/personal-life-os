@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatContext } from '../src/worker.js';
+import { chatContext, handleApi } from '../src/worker.js';
 import { makeD1 } from './d1shim.js';
 
 const ME='synthetic-context@example.test',STAMP='2026-11-13T01:00:00Z';
@@ -39,6 +39,27 @@ test('AI chat context selects upcoming Bangkok-day events regardless of ISO offs
    const context=await chatContext(db,ME,new Date('2026-11-13T03:00:00Z'));
    assert.equal(context.today,'2026-11-13');
    assert.deepEqual(context.upcoming_events.map(x=>x.title),[early,later]);
+   assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n,0);
+ }finally{db.raw.close();}
+});
+
+test('AI and Today both include overnight appointments but exclude midnight-ended ones',async()=>{
+ const db=makeD1();
+ try{
+   const overnight=addEvent(db,ME,'2026-11-12T16:55:00Z','2026-11-12T17:05:00Z');
+   const normal=addEvent(db,ME,'2026-11-13T01:00:00+07:00','2026-11-13T02:00:00+07:00');
+   const endedAtMidnight=addEvent(db,ME,'2026-11-12T16:00:00Z','2026-11-12T17:00:00Z');
+   addEvent(db,'someone-else@example.test','2026-11-12T16:50:00Z','2026-11-12T17:10:00Z');
+   addEvent(db,ME,'2026-11-12T16:40:00Z','2026-11-12T17:20:00Z',{deleted:STAMP});
+   const current=new Date('2026-11-13T02:00:00Z');
+   const ctx=await chatContext(db,ME,current);
+   assert.deepEqual(ctx.upcoming_events.map(x=>x.title),[overnight,normal]);
+   assert.ok(!ctx.upcoming_events.some(x=>x.title===endedAtMidnight));
+   const url=new URL('http://localhost/api/today?date=2026-11-13');
+   const res=await handleApi(new Request(url),{DB:db,AUTH_MODE:'dev',DEV_EMAIL:ME},url);
+   assert.equal(res.status,200);
+   const today=await res.json();
+   assert.deepEqual(today.events.map(x=>x.title),[overnight,normal]);
    assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM activity_log').get().n,0);
  }finally{db.raw.close();}
 });

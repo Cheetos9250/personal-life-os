@@ -367,7 +367,8 @@ export async function chatContext(db, email, now = new Date()) {
     ORDER BY due IS NULL, ${DUE_INSTANT_SQL}, id LIMIT 30`).bind(email).all()).results;
   const events = (await db.prepare(`SELECT title,start,"end" FROM events
     WHERE user_email=? AND deleted_at IS NULL
-      AND julianday(start) >= julianday(?)
+      -- Include appointments carried over from the previous day (half-open overlap).
+      AND julianday("end") > julianday(?)
     ORDER BY julianday(start), id LIMIT 20`).bind(email, `${today}T00:00:00+07:00`).all()).results;
   const notion = (await db.prepare(`SELECT title,due,priority FROM external_tasks
     WHERE user_email=? AND status='open'
