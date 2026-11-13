@@ -36,3 +36,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Imported exact `src/auth.js` and `test/api.test.js` blobs from draft PR #20 (`106d76447f918cea3b0531aa3f4342db84c3bc24`), which adds exclusive JWT expiration, integer NumericDate checks, and optional not-before validation.
 - The import is part of a disposable, unmerged integration branch. Verify the **new exact head** with all four CI workflows and synthetic authentication tests. The earlier 247/247 combined tests do not establish this new build.
 - Keep PR #20 independent; do not merge, modify Cloudflare Access settings, deploy, or change credentials without explicit authorization.
+
+## Local SQLite Today event performance regression — 2026-11-13
+- Added `scripts/today-event-query-benchmark.mjs` and `test/today-event-query-benchmark.test.js` for synthetic, in-memory SQLite only. The fixture exercises thousands of events across two owners, both `Z` and `+07:00` timestamp formats, soft-deleted records and a real `events_start` index.
+- The benchmark checks the **exact** Today events SQL contract, query-plan owner-index selection, chronological sorting and a separate JavaScript instant-overlap oracle. It reports timing without asserting machine-specific latency thresholds; timing is not Cloudflare D1 production performance.
+- The local synthetic trial was completed independently before this change: 8,000 rows with four query rounds passed both contract tests. Recheck CI for this newer combined PR head; no live API, database, migration, merge or deploy.
