@@ -1,5 +1,12 @@
 # Next steps
 
+## Latest autonomous resume instructions — 2026-11-13
+1. **Check the final exact commit of this PR #13 documentation update** across Test and Deploy (deploy skipped), Staging preflight, synthetic CPU and Chromium/WebKit E2E. Repair any CI failure on this PR rather than relying on previous commit checks.
+2. **PR #19** at `69fdc92b40e0c73fb3f2b41a9c6728918417e8f7`: **272/272 Node tests, 4/4 workflows passed**. Review overnight event continuity, Gregorian due parser, Thai time phrase handling, explicit-vs-inferred `time_hint`, and Inbox required-field confirmation. Verify no change to user ownership, JSON export, local money semantics or Notion read-only boundary; retain draft/unmerged status.
+3. Preserve independent #20 JWT security source already incorporated in #19 (do not duplicate merge). All source proposals remain separate draft PRs; production/main unchanged.
+4. **Human-gated:** real iPad Safari sessions/offline/lock UAT, protected production D1 backup and separate safe restore validation, approved staging/production release and merge authorization. Synthetic SQLite migration compatibility is not a live D1 backup.
+5. Next autonomous-safe engineering: inspect a specific unclaimed P1 validation/privacy issue with synthetic tests, avoid duplicating Study OS or VocaBloom, use exact-head CI and persist durable handoff. The independent autonomous agent remains disabled/dry-run only; no unattended production writes.
+
 ## Latest actionable handoff — 2026-11-13
 1. Verify all four workflows for the **new head of PR #13** after this documentation refresh. Previous exact-head checks on `983570f` were successful but do not automatically attest a subsequent commit.
 2. [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `235edecb4a10c84c116d16e6fed31755563fbbc8`: **261/261 Node tests and 4/4 CI passed**, including the new disposable 0009 → 0010 Routine migration upgrade and Browser E2E hydration fix. Compare feature integration, user scoping, migrations, offline/CSRF/privacy, and external Notion read-only contracts before proposing release; **do not merge**.

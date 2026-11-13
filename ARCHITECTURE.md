@@ -1,5 +1,11 @@
 # Architecture
 
+## Proposed explicit time and confirmation integrity (draft PR #19, not released)
+- The date-only and instant-aware deadline contract is shared across Today, Study and chat context; overnight events are included if their **end** is after the start of the selected Bangkok day.
+- Thai relative time normalization rejects clock values outside 00:00–23:59, keeps unparseable explicit phrases unresolved instead of accepting AI-proposed hint hours, and treats an invalid stated task deadline as missing due rather than silently defaulting to 23:59.
+- Inbox confirmation rechecks the originally stored `capture_items.missing_json` against the user's **explicit** correction fields, in addition to current data validation. A task can intentionally be made undated via `due:null`, but omission cannot erase the original missing-due problem.
+- All checks were verified in disposable CI tests; they are not live deployed behavior until separately approved.
+
 ## Disposable routine migration compatibility evidence (unmerged)
 The existing D1 upgrade path remains additive: routine migration `0010` introduces its own table/indexes without backfilling historical task, transaction, Notion or balance rows. `test/routine-upgrade-compat.test.js` uses a local SQLite `:memory:` database seeded after migrations 0001–0009 and verifies the old rows stay untouched after 0010, along with FK/idempotency/status constraints. This is **synthetic schema compatibility evidence**, not real Cloudflare D1 Time Travel/restore readiness or permission to apply migrations.
 

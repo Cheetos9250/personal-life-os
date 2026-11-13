@@ -1,5 +1,18 @@
 # Progress
 
+## Latest exact-head CI and time/capture integrity checkpoint — 2026-11-13
+- Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) exact head `69fdc92b40e0c73fb3f2b41a9c6728918417e8f7` passed **4/4 workflows**: [Test and Deploy 43387121837](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121837) **272/272 Node tests passed** and deploy job **skipped**; [Staging preflight 43387121394](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121394), [Synthetic CPU 43387121504](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121504), and [Chromium/WebKit Browser E2E 43387121564](https://github.com/Cheetos9250/personal-life-os/actions/runs/43387121564) all succeeded.
+- Additional **unmerged** changes since 261-test checkpoint:
+  - `5940e48`: include appointments overlapping Bangkok midnight in read-only AI chat context, consistent with Today.
+  - `5a1bd80`: fail-closed display normalization for impossible Gregorian due timestamps and timestamps without an explicit UTC offset.
+  - `0c85375`: bound Thai spoken times to valid 24-hour values; parse `เที่ยงคืนครึ่ง` as 00:30.
+  - `06ee5e1`: explicit invalid event-time phrase cannot be replaced with an AI-proposed `time_hint`; missing time remains in Inbox.
+  - `e2df8c1`: invalid explicit task-deadline time cannot silently become 23:59 (date-only task due still defaults to end of day).
+  - `69fdc92`: fixed an actual Inbox confirmation integrity bug discovered by new regression: pending `missing_json` fields are now required to be **explicitly resolved**. Without this, an AI-proposed task with invalid due could be confirmed as undated even though the user never chose that. Valid due corrections and explicitly cleared `due:null` are tested.
+- First exact-head test run on `e2df8c1` revealed the above 200-vs-422 behavior; code and tests were fixed on the same integration branch. The final exact head passed 272/272.
+- `main` remains `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`; PR #13, #14–#17, #19 and #20 remain **unmerged**, no staging or production deploy or D1/Notion mutation. No real iPad Safari UAT or protected production backup/recovery verification.
+- **This subsequent PR #13 documentation commit needs its own new exact-head CI verification.** PR #19's success does not imply newly edited PR #13 docs passed.
+
 ## Exact-head CI verified continuation — 2026-11-13 (latest)
 - **Combined draft [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19)** at `235edecb4a10c84c116d16e6fed31755563fbbc8` has **261/261 Node tests passing** ([Test and Deploy 43384457554](https://github.com/Cheetos9250/personal-life-os/actions/runs/43384457554); production deploy **skipped**). [Staging preflight 43384457646](https://github.com/Cheetos9250/personal-life-os/actions/runs/43384457646), [Synthetic CPU 43384457697](https://github.com/Cheetos9250/personal-life-os/actions/runs/43384457697), and [Chromium/WebKit Browser E2E 43384457819](https://github.com/Cheetos9250/personal-life-os/actions/runs/43384457819) **all succeeded**.
 - Added disposable SQLite migration regression `test/routine-upgrade-compat.test.js` with real migrations 0001–0009, synthetic pre-existing captures/tasks/events/THB transactions/Notion cache/public-device sessions/balances, then real migration 0010. Verified unchanged historical row snapshots, new table empty by default (no backfill), referential integrity, indexes, explicit planned-vs-done, per-owner idempotency and FK behavior. **No real D1 migration or backup/restore test occurred**.

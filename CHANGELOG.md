@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-13 — Unreleased time parsing and Inbox approval integrity
+- Make AI schedule context include previous-night events still overlapping the current Bangkok day.
+- Reject malformed due timestamps instead of permissively normalizing invalid days or assuming a timezone.
+- Reject impossible Thai colloquial hours and preserve `เที่ยงคืนครึ่ง` as 00:30.
+- Prevent guessed AI `time_hint` replacing an explicit invalid time, prevent invalid explicit task deadline from silently falling back to 23:59.
+- Require user correction for original `missing_json` fields before Inbox confirmation; fix uncovered 200-vs-422 integrity bug.
+- Draft PR #19 `69fdc92`: **272/272 Node tests and all four CI workflows passed**, production deploy skipped. No merge, staging/production deploy, live D1/Notion data or secrets changed.
+
 ## 2026-11-13 — Unreleased routine-upgrade QA and Browser E2E stabilization
 - Add in-memory SQLite regression for seeded 0009 → 0010 routine migration, preserving existing finance/task/capture/session/Notion/balance rows.
 - Wait for account history to hydrate before cancellation assertion in Chromium/WebKit privacy E2E.
