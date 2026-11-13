@@ -42,3 +42,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Cross-PR integration work queue
 - Read `docs/PR_INTEGRATION_REVIEW.md` for exact overlap and release gates. Create a disposable combined branch only after inspecting branch heads and conflicts, then run all suites on the combined head. Independent 4/4 CI on #14–#17 does not prove combined compatibility.
 - Preserve both Study Hub and Routine UI, correction forms, privacy and owner scoping. Keep all PRs unmerged pending explicit permission.
+
+## Active combined test branch
+- Draft PR #19 is the integration candidate for #15 + #16 + #17. Inspect all CI jobs for the exact head, fix failed tests on #19, and verify both Study and Routine UI, capture corrections and privacy. It is not a release PR and must not be merged without explicit authorization.
+- Reconcile source diffs and ensure no feature/test regressions, including offline PWA cache and WebKit. No staging or production deployment or D1 migration.
