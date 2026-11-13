@@ -41,7 +41,8 @@ function seedExisting(db){
 }
 const oldTables=['captures','tasks','transactions','events','external_tasks','app_sessions','balance_accounts','account_balance_snapshots'];
 const snapshot=db=>Object.fromEntries(oldTables.map(table=>[
- table,JSON.stringify(db.prepare('SELECT * FROM '+table+' ORDER BY id').all())
+ // app_sessions uses sid as primary key, not id.
+ table,JSON.stringify(db.prepare('SELECT * FROM '+table+' ORDER BY '+(table==='app_sessions'?'sid':'id')).all())
 ]));
 const routineInsert=db=>db.prepare(`INSERT INTO routine_entries
  (id,user_email,activity,category,status,entry_date,occurred_at,source_capture_id,idempotency_key,request_json,last_action_id,created_at,updated_at)
