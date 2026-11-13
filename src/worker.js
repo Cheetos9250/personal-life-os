@@ -295,16 +295,14 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!rec) return err(404, "not_found", "ไม่พบรายการ");
     if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "ย้อนกลับได้เฉพาะรายการที่ AI บันทึก");
     if (Date.now() - new Date(rec.created_at).getTime() > (settings.undoSeconds + 5) * 1000) return err(409, "undo_window_passed", "เลยเวลาย้อนกลับแล้ว ลบได้จากหน้ารายการ");
-    await softDelete(db, body.record_id, auth.email);
-    await store.logActivity("user", "undo", tableFor(body.record_id), body.record_id, rec.source_capture_id, null);
+    if (!(await softDelete(db, body.record_id, auth.email, "undo", rec.source_capture_id))) return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
     return J({ record_id: body.record_id, status: "undone" });
   }
   if (p[1] === "records" && p[2] && method === "DELETE") {
     if (body.confirm !== true) return err(428, "confirmation_required", "ต้องยืนยันการลบ");
     const rec = await store.get(p[2]);
     if (!rec) return err(404, "not_found", "ไม่พบรายการ");
-    await softDelete(db, p[2], auth.email);
-    await store.logActivity("user", "delete", tableFor(p[2]), p[2], null, { snapshot: rec });
+    if (!(await softDelete(db, p[2], auth.email, "delete", null, { snapshot: rec }))) return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
     return J({ record_id: p[2], status: "deleted" });
   }
 
@@ -366,8 +364,24 @@ async function loadSettings(db, email) {
   const s = r ? JSON.parse(r.json) : {};
   return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) } };
 }
-async function softDelete(db, id, email) {
-  await db.prepare(`UPDATE ${tableFor(id)} SET deleted_at=?, updated_at=? WHERE id=? AND user_email=?`).bind(nowIso(), nowIso(), id, email).run();
+async function softDelete(db, id, email, action, captureId = null, detail = null) {
+  const table = tableFor(id);
+  if (!table) throw new Error("unsupported_record_type");
+  const at = nowIso();
+  // One transactional status claim and winner-only audit. A failing audit
+  // rolls back the soft delete; concurrent callers cannot both succeed.
+  const results = await db.batch([
+    db.prepare(`UPDATE ${table} SET deleted_at=?, updated_at=?
+      WHERE id=? AND user_email=? AND deleted_at IS NULL`).bind(at, at, id, email),
+    db.prepare(`INSERT INTO activity_log
+      (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1`)
+      .bind(`log_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
+        email, at, "user", action, table, id, captureId, detail ? JSON.stringify(detail) : null),
+  ]);
+  if (results[0]?.meta?.changes !== 1) return false;
+  if (results[1]?.meta?.changes !== 1) throw new Error("delete_audit_invariant");
+  return true;
 }
 function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
