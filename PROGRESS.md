@@ -165,3 +165,7 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 exact head `5abd62904cd134ad35dd05411faa5cf877e7fbb9`: three CI workflows passed; Browser E2E still in progress at inspection.
 - Extended `test/agent-commit-policy.test.js` with disposable Git repo cases for renamed files (both source and destination must be allowlisted), denied source path, and executable mode changes. These are unmerged PR changes; check latest exact-head CI before claiming green.
 - No agent execution, merge, deploy, billing or production changes.
+
+## Nested symlink regression — 2026-11-13
+- Added and corrected a disposable Git regression where a tracked regular file is modified through a symlinked ancestor directory; local Git change collection must reject it. This extends the earlier rename and executable-mode test coverage.
+- All changes remain on unmerged PR #13; CI for the latest exact head is pending verification. No write-capable agent or production operations.
