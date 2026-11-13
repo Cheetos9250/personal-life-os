@@ -17,3 +17,6 @@ A genuine unattended coding agent would require an explicitly chosen provider, s
 
 ## Security
 Workflow permissions are read-only: contents, actions and pull requests. No secrets other than GitHub's ephemeral read token, no remote deployment, no D1 access, no automated code pushes, no production mutations.
+
+## Future coding agent specification
+See [`AGENT_RUNNER_DESIGN.md`](AGENT_RUNNER_DESIGN.md) for the proposed sandbox, scoped GitHub App credentials, cost limits, draft-PR-only execution, human approval gates and hard stops. This design is not enabled.
