@@ -23,3 +23,7 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - The Today API now rejects malformed/non-calendar `date` filters with HTTP 400, instead of running queries with an invalid day.
 - Imported Notion URLs never become navigation targets in Today: canonical links are derived from valid 32-hex page IDs. Malformed IDs have no link; the browser also allowlists canonical Notion links in both the next-action card and task list, with `noopener noreferrer` and `no-referrer`.
 - Added synthetic SQLite and client-rendering regression tests for hostile imported URLs, cross-owner isolation, valid links, and invalid day filters. Changes are proposed on PR #19 only, with no live Notion writes or migration. Exact-head CI must be checked after this commit.
+
+## Bangkok day-completion correctness (unmerged)
+- Corrected `GET /api/today?date=YYYY-MM-DD` to apply an inclusive Bangkok start and exclusive next-day boundary to `done_today`. Previously a historical date could count all later completions as done that day. Added synthetic SQLite tests for both midnight edges and cross-user isolation.
+- Previous combined commit `eff717f152860d6211e694f75c92fd6382288fff` passed all four GitHub workflows: tests (245/245), staging preflight (no deploy), synthetic CPU, and Chromium/WebKit Browser E2E. Re-check exact CI after this follow-up commit; no production deployment or database mutation was performed.

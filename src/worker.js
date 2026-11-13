@@ -149,7 +149,10 @@ export async function handleApi(request, env, url, deps = {}) {
     const dayStart = `${day}T00:00:00+07:00`, dayEnd = `${day}T23:59:59+07:00`;
     const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
     const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
-    const done = (await db.prepare("SELECT id,title,completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at >= ?").bind(auth.email, new Date(new Date(dayStart).getTime()).toISOString()).all()).results;
+    // Completed tasks belong to the selected Bangkok calendar day, not every later day.
+    const doneStart = new Date(dayStart).toISOString();
+    const doneEnd = new Date(`${addDays(day, 1)}T00:00:00+07:00`).toISOString();
+    const done = (await db.prepare("SELECT id,title,completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at >= ? AND completed_at < ? ORDER BY completed_at").bind(auth.email, doneStart, doneEnd).all()).results;
     const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
     let ext = [];

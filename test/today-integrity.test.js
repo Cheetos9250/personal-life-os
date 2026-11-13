@@ -46,3 +46,22 @@ test("Today rejects impossible and malformed day filters instead of issuing inva
     assert.equal((await request(DB, "2028-02-29")).status, 200);
   } finally { DB.raw.close(); }
 });
+
+test("Done Today respects both Bangkok-day boundaries and owner isolation", async () => {
+  const DB = makeD1();
+  try {
+    const addCompleted = (id, email, completed) => {
+      DB.raw.prepare("INSERT INTO tasks (id,user_email,title,status,created_by,created_at,updated_at,completed_at) VALUES (?,?,?,'done','user',?,?,?)")
+        .run(id,email,"Synthetic "+id,completed,completed,completed);
+    };
+    addCompleted("task_before", ME, "2026-11-12T16:59:59.999Z");
+    addCompleted("task_first", ME, "2026-11-12T17:00:00.000Z");
+    addCompleted("task_last", ME, "2026-11-13T16:59:59.999Z");
+    addCompleted("task_after", ME, "2026-11-13T17:00:00.000Z");
+    addCompleted("task_other_owner", "other@example.com", "2026-11-13T01:00:00.000Z");
+    const getIds = async day => (await request(DB, day)).body.done_today.map(task => task.id).sort();
+    assert.deepEqual(await getIds("2026-11-13"), ["task_first", "task_last"]);
+    assert.deepEqual(await getIds("2026-11-12"), ["task_before"]);
+    assert.deepEqual(await getIds("2026-11-14"), ["task_after"]);
+  } finally { DB.raw.close(); }
+});
