@@ -169,3 +169,7 @@ No merge, production/staging deployment, live migration, production export/resto
 ## Nested symlink regression — 2026-11-13
 - Added and corrected a disposable Git regression where a tracked regular file is modified through a symlinked ancestor directory; local Git change collection must reject it. This extends the earlier rename and executable-mode test coverage.
 - All changes remain on unmerged PR #13; CI for the latest exact head is pending verification. No write-capable agent or production operations.
+
+## Exact local ref guard — 2026-11-13
+- PR #19 exact head `fab0a0f7c73772b42b88370759d4da41cbb5ee21` passed all four CI workflows at inspection. PR #13 previous head `005698d93a7b2b2e32f68b3b1ec534b648b909bb` had four CI workflows queued/in progress at inspection; do not report green without rechecking.
+- Added read-only local ref-to-reviewed-SHA guard and disposable Git regression tests. No push, merge, deploy, AI API calls or production changes. Latest head CI pending verification.
