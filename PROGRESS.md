@@ -150,3 +150,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Verified PR #13 previous exact head `a932944cf03b4c2fd3bd2f0fcb72595aba0325b4` passed all four workflows, including Browser E2E. PR #19 `a8e9edefe6d59e8fb90b760ac1cbcef060e730f4` also passed four workflows.
 - Added local Git change collector (`scripts/agent-git-diff.mjs`) and `--git` CLI option, including NUL-delimited name-status parsing, rename/copy both-path accounting, untracked file collection and changed symlink rejection. Added disposable temporary-Git-repo regression test.
 - No merge/deploy, production mutation, AI credentials or write-capable coding agent. New head CI requires verification.
+
+## Git mode and ancestor hardening — 2026-11-13
+- Verified previous PR #13 head `2c95a2959686685787fd74bdb1cb50375a2049db`: Test and Deploy, staging preflight and synthetic Notion CI passed; Browser E2E was still running at inspection.
+- Hardened local Git dry-run collector to inspect each path component for symlinks and reject staged/base Git mode `120000` (symlink) and `160000` (gitlink), including deleted symlink paths. Added disposable Git repository regression for deleted symlink.
+- New exact-head CI must be verified; this is still offline dry-run only, not an enabled coding agent. No merge, deploy, secrets or production changes.
