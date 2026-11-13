@@ -27,3 +27,7 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 ## Bangkok day-completion correctness (unmerged)
 - Corrected `GET /api/today?date=YYYY-MM-DD` to apply an inclusive Bangkok start and exclusive next-day boundary to `done_today`. Previously a historical date could count all later completions as done that day. Added synthetic SQLite tests for both midnight edges and cross-user isolation.
 - Previous combined commit `eff717f152860d6211e694f75c92fd6382288fff` passed all four GitHub workflows: tests (245/245), staging preflight (no deploy), synthetic CPU, and Chromium/WebKit Browser E2E. Re-check exact CI after this follow-up commit; no production deployment or database mutation was performed.
+
+## Event-day timezone and overlap correctness (unmerged)
+- Today event overlap now uses SQLite instant comparisons (`julianday`) rather than lexicographic strings with mixed `Z` and `+07:00` offsets. The local day is half-open, excluding events ending exactly at its start or starting exactly at the following midnight. `next_event` also compares parsed instants and does not label historical ended events as upcoming.
+- Added disposable SQLite regression coverage for midnight boundaries, mixed offsets, chronological ordering, and cross-owner isolation. Verify new exact-head CI before calling it green. No live migration or deployment.

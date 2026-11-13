@@ -146,8 +146,12 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "today" && method === "GET") {
     const day = url.searchParams.get("date") || resolveDate("วันนี้", new Date().toISOString()).dates[0];
     if (!isIsoDate(day)) return err(400, "invalid_date", "วันที่ไม่ถูกต้อง");
-    const dayStart = `${day}T00:00:00+07:00`, dayEnd = `${day}T23:59:59+07:00`;
-    const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
+    const dayStart = `${day}T00:00:00+07:00`;
+    const dayAfter = `${addDays(day, 1)}T00:00:00+07:00`;
+    // Compare instants, not ISO strings: a UTC Z suffix and +07:00 offset sort differently.
+    // Use half-open day bounds to exclude events ending at exactly local midnight.
+    const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND julianday(start) < julianday(?) AND julianday("end") > julianday(?) ORDER BY julianday(start)')
+      .bind(auth.email, dayAfter, dayStart).all()).results;
     const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
     // Completed tasks belong to the selected Bangkok calendar day, not every later day.
     const doneStart = new Date(dayStart).toISOString();
@@ -177,8 +181,8 @@ export async function handleApi(request, env, url, deps = {}) {
         .map(({ source_id, ...x }) => ({ ...x, url: notionPageUrl(source_id), status: "todo", source: "notion", read_only: true }));
     }
     const tasks = [...open, ...ext].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
-    const nowStr = toBkk(new Date());
-    const nextEvent = events.find((e) => e.end > nowStr) || null;
+    const eventCutoff = Math.max(Date.now(), Date.parse(dayStart));
+    const nextEvent = events.find((e) => Date.parse(e.end) > eventCutoff) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
       spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync });
   }

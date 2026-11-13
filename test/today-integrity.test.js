@@ -65,3 +65,24 @@ test("Done Today respects both Bangkok-day boundaries and owner isolation", asyn
     assert.deepEqual(await getIds("2026-11-14"), ["task_after"]);
   } finally { DB.raw.close(); }
 });
+
+test("Today event overlap compares instants across offsets and excludes midnight-only overlap", async () => {
+  const DB = makeD1();
+  try {
+    const addEvent = (id, owner, start, end) => {
+      DB.raw.prepare('INSERT INTO events (id,user_email,title,start,"end",created_by,created_at,updated_at) VALUES (?,?,?,?,?,"user",?,?)')
+        .run(id, owner, id, start, end, "2026-11-13T00:00:00Z", "2026-11-13T00:00:00Z");
+    };
+    addEvent("ends_at_start", ME, "2026-11-12T15:00:00Z", "2026-11-12T17:00:00Z");
+    addEvent("crosses_start", ME, "2026-11-12T16:59:00Z", "2026-11-12T17:01:00Z");
+    addEvent("inside_bkk", ME, "2026-11-13T09:00:00+07:00", "2026-11-13T10:00:00+07:00");
+    addEvent("ends_at_end", ME, "2026-11-13T16:59:00Z", "2026-11-13T17:00:00Z");
+    addEvent("starts_at_end", ME, "2026-11-13T17:00:00Z", "2026-11-13T18:00:00Z");
+    addEvent("other_owner", "other@example.com", "2026-11-13T00:00:00Z", "2026-11-13T01:00:00Z");
+    const result = await request(DB);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.events.map(x => x.id), ["crosses_start", "inside_bkk", "ends_at_end"]);
+    // A historical date must never label an already ended event as the next event.
+    assert.equal(result.body.next_event, null);
+  } finally { DB.raw.close(); }
+});
