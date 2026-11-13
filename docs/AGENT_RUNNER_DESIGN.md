@@ -42,3 +42,8 @@ The only implemented automation is the read-only snapshot workflow in PR #13. No
 - `scripts/agent-diff-policy.mjs` compares an explicit changed-path list to the disabled manifest's exact file allowlist. Empty, duplicate, malformed or out-of-scope paths fail closed.
 - Optional CLI command: `node scripts/agent-dry-run.mjs manifest.json changed-paths.json`. The second JSON file must contain an array of changed path strings. Tests exercise allowed and forbidden changes via a spawned CLI.
 - **Important limitation:** the paths are caller-supplied and not independently derived from Git; this is only an offline validation prototype, not a trustworthy enforcement boundary for an autonomous writer. Before any write-capable runner, obtain changed files from a trusted Git diff (including renames, deletes, untracked files and symlinks) and enforce the allowlist again on the resulting commit. No AI provider or GitHub write token is configured.
+
+## Local Git-backed dry-run inspection
+- `scripts/agent-git-diff.mjs` inspects a local Git checkout using an exact 40-character base commit SHA, parses NUL-delimited name/status entries, includes both sides of renames/copies and untracked files, and refuses changed symlink paths.
+- Run `node scripts/agent-dry-run.mjs manifest.json --git` from the intended checkout. The manifest base SHA must resolve to a local commit. No checkout, push, AI calls, or production commands are performed.
+- **Boundary:** this is still a local preflight, not a sandbox or final committed-diff enforcement. It does not authorize running arbitrary agent-generated code. Future execution requires an isolated trusted checkout, validation of symlink ancestors and Git modes, race-free final commit inspection, and human approval.
