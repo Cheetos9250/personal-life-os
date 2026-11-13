@@ -21,6 +21,13 @@ const J = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 const err = (status, code, message) => J({ error: code, message }, status);
 const nowIso = () => new Date().toISOString();
+// Strictly advance the row revision even when two changes arrive in one millisecond.
+// Compare-and-swap on updated_at makes stale mutations fail instead of overwriting.
+const nextTaskRevision = (previous) => {
+  const prior = Date.parse(previous);
+  if (!Number.isFinite(prior)) throw new Error("invalid_task_revision");
+  return new Date(Math.max(Date.now(), prior + 1)).toISOString();
+};
 
 export default {
   async scheduled(event, env, ctx) {
@@ -211,10 +218,22 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
     const next = { start: "in_progress", pause: "paused", complete: "done", reopen: "todo" }[body.action];
     if (!next) return err(400, "invalid_action", "action ไม่ถูกต้อง");
-    const t2 = nowIso();
-    await db.prepare("UPDATE tasks SET status=?, started_at=COALESCE(started_at, CASE WHEN ?='in_progress' THEN ? END), completed_at=CASE WHEN ?='done' THEN ? ELSE NULL END, updated_at=? WHERE id=? AND user_email=?")
-      .bind(next, next, t2, next, t2, t2, p[2], auth.email).run();
-    await store.logActivity("user", `task_${body.action}`, "task", p[2], null, { from: t.status, to: next });
+    if (t.status === next) return J(t); // Idempotent action: no fake audit entry.
+    const at = nextTaskRevision(t.updated_at);
+    // D1.batch is transactional. A winning row-version claim and its audit
+    // commit together; stale requests and failed audits cannot change status.
+    const updates = await db.batch([
+      db.prepare("UPDATE tasks SET status=?, started_at=COALESCE(started_at, CASE WHEN ?='in_progress' THEN ? END), completed_at=CASE WHEN ?='done' THEN ? ELSE NULL END, updated_at=? WHERE id=? AND user_email=? AND deleted_at IS NULL AND updated_at=?")
+        .bind(next, next, at, next, at, at, p[2], auth.email, t.updated_at),
+      db.prepare(`INSERT INTO activity_log
+        (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json)
+        SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1`)
+        .bind(`log_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
+          auth.email, at, "user", `task_${body.action}`, "task", p[2], null,
+          JSON.stringify({ from: t.status, to: next })),
+    ]);
+    if (updates[0]?.meta?.changes !== 1) return err(409, "stale_task", "งานนี้ถูกแก้จากอุปกรณ์อื่นแล้ว กรุณาโหลดใหม่");
+    if (updates[1]?.meta?.changes !== 1) throw new Error("task_action_audit_invariant");
     return J(await store.get(p[2]));
   }
   if (p[1] === "tasks" && p[2] && method === "PATCH") {
@@ -225,8 +244,21 @@ export async function handleApi(request, env, url, deps = {}) {
     const due = body.due !== undefined ? (body.due === "" ? null : body.due) : t.due;
     if (due !== null && !isDueDate(due)) return err(400, "invalid_due", "กำหนดส่งต้องเป็นวันที่และเวลาที่มีอยู่จริง");
     const prio = ["high", "medium", "low"].includes(body.priority) ? body.priority : t.priority;
-    await db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=?").bind(title, due, prio, nowIso(), p[2], auth.email).run();
-    await store.logActivity("user", "task_edit", "task", p[2], null, { before: { title: t.title, due: t.due, priority: t.priority }, after: { title, due, priority: prio } });
+    if (title === t.title && due === t.due && prio === t.priority) return J(t);
+    const at = nextTaskRevision(t.updated_at);
+    const edits = await db.batch([
+      db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=? AND deleted_at IS NULL AND updated_at=?")
+        .bind(title, due, prio, at, p[2], auth.email, t.updated_at),
+      db.prepare(`INSERT INTO activity_log
+        (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json)
+        SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1`)
+        .bind(`log_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
+          auth.email, at, "user", "task_edit", "task", p[2], null,
+          JSON.stringify({ before: { title: t.title, due: t.due, priority: t.priority },
+            after: { title, due, priority: prio } })),
+    ]);
+    if (edits[0]?.meta?.changes !== 1) return err(409, "stale_task", "งานนี้ถูกแก้จากอุปกรณ์อื่นแล้ว กรุณาโหลดใหม่");
+    if (edits[1]?.meta?.changes !== 1) throw new Error("task_edit_audit_invariant");
     return J(await store.get(p[2]));
   }
 
