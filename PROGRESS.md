@@ -84,3 +84,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Added read-only GitHub snapshot generator `scripts/generate-handoff.mjs`, scheduled/manual workflow `.github/workflows/life-os-handoff.yml`, safety tests and `docs/AUTONOMOUS_HANDOFF.md` on PR #13 documentation branch.
 - Workflow can collect open PR exact-head CI into a downloadable Markdown artifact every six hours **only after the workflow is present on default branch**. PR #13 is unmerged, so scheduling is not active yet.
 - This does not detect ChatGPT Work quota or automatically run a substitute coding agent. No AI credentials, code writes, merge or deploy are configured. CI on the new head is not yet verified.
+
+## Handoff hardening — 2026-11-13
+- Updated `scripts/generate-handoff.mjs` to paginate open PRs (fail closed if >500), reject truncated CI run history and select newest run per workflow by timestamp. Expanded safety tests.
+- Prior documentation-branch head `7e176fd` had 3/4 green workflows with Browser E2E still running when checked; this is not evidence for current head `d103def` (CI queued/not yet reported at inspection).
+- PR #19 integration head `eb4e163` previously passed all four workflows. No merge, deploy, production database or secret changes.
