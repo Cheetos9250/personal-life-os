@@ -414,3 +414,15 @@ test("D1 drill: transient post-restore read errors are retried and disposable DB
   assert.equal(f.state.deleted,true);
   assert.ok(sleeps>=1);
 });
+
+test("D1 drill: empty non-final inventory page blocks all mutations",async()=>{
+  const calls=[];
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(path==="?per_page=100&page=1")
+      return {success:true,result:[],result_info:{total_pages:2}};
+    throw Error("Unexpected pagination continuation or mutation");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/empty non-final page/);
+  assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
+});
