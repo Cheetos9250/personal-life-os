@@ -30,3 +30,8 @@ No production deploy, live D1 migration, independent D1 export, or live restore 
 - PR #13 head `6c481c0`: four workflows succeeded before this checkpoint.
 - PR #14 earlier head `c8b19af`: four workflows succeeded. Additional unmerged hardening now enforces fail-closed D1 lookup (`set -euo pipefail`, exactly one database match) and smoke-test pipeline errors; latest CI must be checked separately.
 - No merge, deployment, production database or secrets changes were performed.
+
+## CI and pipeline safety checkpoint (2026-11-13)
+- PR #13 head `64c5920` passed all four CI workflows; PR is still unmerged due to authorization boundary.
+- PR #14 prior head `183195e` passed all four CI workflows. New changes add `pipefail` to Worker deploy (so a failing `wrangler` cannot be hidden by `tee`), a regression test, and updated production runbook. Recheck CI for latest head before considering merge.
+- Production untouched; Cloudflare account, D1 backup and restore still require operator validation.
