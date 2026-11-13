@@ -52,3 +52,7 @@ The only implemented automation is the read-only snapshot workflow in PR #13. No
 - `scripts/agent-commit-policy.mjs` provides `verifyCommittedDiff(cwd, manifest, headSha)` using exact base/head commit hashes, ancestor validation, NUL-delimited Git raw diff metadata, rename/copy path accounting, Git mode checks for symlinks/gitlinks and the manifest's exact path allowlist.
 - `test/agent-commit-policy.test.js` exercises allowed commits, out-of-scope commits and symlink commits in a disposable repository.
 - This API does not commit, push, deploy or authorize execution. A future write-capable runner must re-check the exact SHA it pushes, enforce sandbox boundaries and request human approval.
+
+## Exact local branch ref guard
+- `verifyLocalRef(cwd,manifest,expectedSha,refName)` validates a local `refs/heads/...` reference, requires it to resolve to the exact reviewed SHA and then invokes the committed-diff policy. Tests cover a moved branch and malformed ref.
+- This is **not** remote GitHub ref verification and does not push anything. A future runner must verify the remote ref after pushing and refuse changes to the reviewed commit.
