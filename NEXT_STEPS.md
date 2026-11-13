@@ -75,3 +75,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## PR-only agent implementation prerequisites
 - Review `docs/AGENT_RUNNER_DESIGN.md` and choose a provider, spending ceiling and sandbox before implementing a writing agent. Default is disabled.
 - Verify PR #13 exact-head CI after the new design documentation. The snapshot workflow is still inactive until explicitly approved merge into main.
+
+## Safe triage queue next steps
+- Recheck latest PR #13 exact-head CI after deterministic queue tests. Fix any failures on the same docs branch.
+- Next stage: design an explicit operator-approved task manifest and a local dry-run executor before connecting any AI provider or write-capable GitHub token. Keep autonomous execution disabled by default.
