@@ -62,3 +62,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - `chatContext` (the read-only context passed to AI question answering) now selects and orders upcoming events by SQLite instant, avoiding missing late-night UTC events that belong to the Bangkok calendar day.
 - Local and read-only Notion task context uses the same Bangkok end-of-day date-only and instant-aware deadline order as Today and Study Hub. An optional injected clock enables deterministic tests; normal runtime still uses the actual time.
 - Two synthetic tests verify UTC/Bangkok ordering, user isolation, closed/deleted rows and no activity-log writes. No model/provider API calls, live data, credentials, migration or deployment.
+
+## Notion deadline fail-closed import — 2026-11-13
+- Validate a Notion date-only field against the real Gregorian calendar before converting it to 23:59 Bangkok time. Invalid strings and invalid timestamp days are not silently normalized to a different day.
+- When a Notion page **supplies** an invalid date, `mapPage` rejects the complete imported snapshot (`notion_invalid_page`), preserving previously cached due dates and statuses instead of treating invalid data as undated.
+- Undated pages remain supported. Local synthetic tests cover leap days, UTC-to-Bangkok conversion and safe cache preservation on an invalid later import; no real Notion writes or sync were triggered.
