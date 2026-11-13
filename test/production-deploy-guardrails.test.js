@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workflow = readFileSync(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
+
+test("production deployment requires explicit manual authorization", () => {
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /deploy_production:\s*\n/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.deploy_production == true/);
+  assert.match(workflow, /environment: production/);
+});
+
+test("production database must exist and must never be automatically created", () => {
+  assert.match(workflow, /Production D1 plos-db not found; refusing to create or migrate/);
+  assert.doesNotMatch(workflow, /wrangler d1 create\s+plos-db/);
+  assert.match(workflow, /wrangler d1 migrations apply plos-db --remote/);
+});
+
+test("production changes fail closed without credentials and login secret", () => {
+  assert.match(workflow, /Cloudflare credentials missing; refusing production deployment/);
+  assert.match(workflow, /APP_PASSPHRASE must be set and at least 12 characters/);
+});
+
+test("D1 bookmark must be verified before any migration", () => {
+  const bookmark = workflow.indexOf("Verify D1 Time Travel restore bookmark before migrating");
+  const migration = workflow.indexOf("Apply migrations");
+  assert.ok(bookmark > -1 && migration > bookmark);
+  assert.match(workflow, /\/time_travel\/bookmark/);
+  assert.match(workflow, /\.success == true and \(\.result\.bookmark/);
+  assert.match(workflow, /D1 Time Travel bookmark unavailable; refusing migrations/);
+  assert.doesNotMatch(workflow, /could not read time-travel bookmark/);
+});
