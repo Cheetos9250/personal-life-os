@@ -139,3 +139,18 @@ test("Other users cannot mutate a task or create an activity audit", async () =>
     assert.equal(logs(db).length, 0);
   } finally { db.raw.close(); }
 });
+
+test("Unsupported or inherited task action keys fail closed without updates", async () => {
+  const db = makeD1();
+  try {
+    const id = seed(db);
+    const before = taskRow(db, id);
+    for (const action of ["constructor", "toString", "__proto__", "valueOf", "unknown"]) {
+      const response = await call(db, "POST", "/api/tasks/" + id + "/action", { action });
+      assert.equal(response.status, 400, action);
+      assert.equal(response.body.error, "invalid_action");
+    }
+    assert.deepEqual(taskRow(db, id), before);
+    assert.equal(logs(db).length, 0);
+  } finally { db.raw.close(); }
+});
