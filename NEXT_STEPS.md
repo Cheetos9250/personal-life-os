@@ -1,5 +1,12 @@
 # Next steps
 
+## Active handoff — 2026-11-13 (most recent)
+1. Verify exact-head CI for the latest documentation PR #13 commit after this update. Its previous head was `0e1ec74bf7adc274b4a631a82faf68d97b91f85c`; previously green runs cannot be applied to the new commit.
+2. Combined [PR #19](https://github.com/Cheetos9250/personal-life-os/pull/19) at `2186ca742b3755e15e19b8745b482c7d01e254e3` passed all four workflows and **249/249** Node tests, including Chromium/WebKit and the synthetic SQLite event-benchmark regression. Independently review event sorting, authorized user scoping, JWT/CSRF, Routine state transitions, Study read-only boundaries and migration 0010 before any release.
+3. Separate [PR #20](https://github.com/Cheetos9250/personal-life-os/pull/20) at `0630125284d0e22b5ea0b6cbd33ae9c3377c157d` passed all four workflows and **195/195** Node tests. It remains a draft unmerged security fix and must not be double-applied when reviewing the combined candidate.
+4. Next unclaimed safe work: inspect source and exact CI for a specific correctness/security regression; add synthetic tests on a focused branch and update this checkpoint. Do not duplicate Study OS, VocaBloom or the existing Routine MVP.
+5. Human-gated tasks: physical iPad Safari UAT (shared-device/logout/offline), independently protected D1 backup and isolated restoration verification, final review of additive migration, explicit separate permission to merge or deploy. The autonomous write-capable runner and recurring handoff workflow are **not active on main**.
+
 ## Focused Access JWT regression follow-up — 2026-11-13
 1. Check draft PR #20 exact head `106d76447f918cea3b0531aa3f4342db84c3bc24` for all four CI workflows. Inspect signed-token regression failures and fix on its own branch if necessary; do not edit the shared #19 branch for this independent change.
 2. Review Cloudflare Access JWT `exp` and optional `nbf` behavior under strict NumericDate semantics. Ensure the production Access configuration remains unchanged; no real tokens or secrets are used in tests.
