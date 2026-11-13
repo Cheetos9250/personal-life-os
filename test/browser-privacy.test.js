@@ -62,7 +62,7 @@ function harness(fetchImpl) {
       'const { createEphemeralQueue, purgeLegacyPersistentQueue } = globalThis.__queue;')
     .replace('import { initBalanceUI } from "./balances.js";',
       'const { initBalanceUI } = globalThis.__balanceUI;') +
-    '\nglobalThis.__testing = { flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
+    '\nglobalThis.__testing = { loadStudy, flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
   const context = {
     document: doc, window: win, navigator: nav, fetch: fetchImpl,
     crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
@@ -354,4 +354,43 @@ test("OFFLINE: normal login without leftover drafts allows automatic resend on r
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.app.pendingQueue.size, 0, "normal reconnect must flush queued draft");
   assert.equal(attempts, 1);
+});
+
+
+
+test("STUDY: delayed study response cannot repaint task titles or freshness after logout", async () => {
+  let complete;
+  const delayed = new Promise(resolve => { complete = resolve; });
+  const h = harness(async path => {
+    if(path === "/api/today") return response(200, today());
+    if(path === "/api/study") return delayed;
+    if(path === "/api/logout") return response(503, { message:"synthetic logout failure" });
+    throw Error("unexpected " + path);
+  });
+  const loading = h.app.loadStudy();
+  await h.get("logout").emit("click");
+  complete(response(200, { tasks:[{title:"PRIVATE STUDY TASK"}], notion_sync:{configured:true}, limit:100,has_more:false }));
+  await loading;
+  for(const id of ["studyTasks","studyStatus","studyTaskCount","studyWarning"]){
+    assert.equal(h.get(id).innerHTML, "");
+    assert.equal(h.get(id).textContent, "");
+  }
+  assert.equal(h.get("studyWarning").hidden,true);
+});
+
+test("STUDY: an older request cannot overwrite a newer study refresh", async () => {
+  let complete, count=0;
+  const delayed=new Promise(resolve=>{complete=resolve;});
+  const data=(title)=>({tasks:[{title,reason:"test",url:null}],notion_sync:{configured:true,stale:false,last_import_at:"2026-11-13T02:00:00Z"},limit:100,has_more:false});
+  const h=harness(async path=>{
+    if(path==="/api/today")return response(200,today());
+    if(path==="/api/study")return ++count===1?delayed:response(200,data("NEW TASK"));
+    throw Error("unexpected " + path);
+  });
+  const first=h.app.loadStudy();
+  await h.app.loadStudy();
+  complete(response(200,data("OLD TASK")));
+  await first;
+  assert.match(h.get("studyTasks").innerHTML,/NEW TASK/);
+  assert.doesNotMatch(h.get("studyTasks").innerHTML,/OLD TASK/);
 });
