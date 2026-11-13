@@ -69,3 +69,8 @@ No merge, production/staging deployment, live migration, production export/resto
 ## Combined integration candidate — 2026-11-13
 - Created draft PR #19 (`test/integration-capture-study-routines`) based on #17 head `648955a`, incorporating #15 capture integrity and #16 Study Hub into shared API/UI/browser files. Branch is a disposable integration candidate, **not merged**.
 - Added Study API routing alongside Routines, Study UI alongside My Life, logout cleanup and Study browser/privacy scenarios. PR #19 CI must be checked at its current head before claiming combined tests pass. This is not production-verified.
+
+## Integration branch verification — 2026-11-13
+- PR #19 combined branch head `786e94e84be9c65ccde95629dbfb5bd0e0082372` adds three integration contract tests for Worker routes, Study/Routine UI and session clearing, and offline shell. New-head CI was still in progress at inspection; do not report it as passed.
+- Earlier PR #19 head `1ad2919` had Test and Deploy, Staging Preflight and Synthetic CPU green; Chromium browser job succeeded, WebKit still in progress. These are earlier-head results only.
+- PR #13 head `792d169` had three green workflows, Browser E2E still in progress. No merge or deployment.
