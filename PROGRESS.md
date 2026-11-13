@@ -20,3 +20,8 @@ No production deploy, live D1 migration, independent D1 export, or live restore 
 - Found production smoke-test gap: a response of 404, 500, 503 or 000 previously counted as successful authentication protection. Opened PR #14 to require 401/403 and add a regression test; CI pending.
 - Verified existing API tests expect 401 when Cloudflare Access is configured and 503 when configuration is missing. Production environment readiness remains unverified.
 - No production deploy, migration, data export, restore, or secrets change performed.
+
+## CI checkpoint — 2026-11-13
+- PR #13 commit `ac3e80d`: all four CI workflows completed successfully.
+- PR #14 commit `d662452`: all four CI workflows completed successfully, including Chromium/WebKit E2E and regression tests.
+- Both PRs remain open and unmerged pending explicit merge authorization; production remains untouched.
