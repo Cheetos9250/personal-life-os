@@ -16,6 +16,9 @@ test("handoff generator only reads GitHub APIs and emits artifact",()=>{
  const js=file("scripts/generate-handoff.mjs");
  assert.match(js,/\/pulls\?state=open/);
  assert.match(js,/head_sha=/);
+ assert.match(js,/page=\"\+page/);
+ assert.match(js,/pagination limit exceeded/);
+ assert.match(js,/run\.created_at/);
  assert.match(js,/writeFileSync\(/);
  assert.doesNotMatch(js,/method:\s*["'](?:POST|PUT|PATCH|DELETE)["']/);
  assert.match(js,/Never merge, deploy/);
