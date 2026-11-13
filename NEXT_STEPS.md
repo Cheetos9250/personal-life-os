@@ -71,3 +71,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Handoff E2E checkpoint
 - Verify PR #13 latest exact-head CI after synthetic GitHub API fixture and generator-spawn test. If it fails, inspect logs and repair tests.
 - Once explicitly authorized to merge, test the manual GitHub Actions handoff workflow and inspect its real downloadable artifact. This has not been run in production GitHub Actions yet.
+
+## PR-only agent implementation prerequisites
+- Review `docs/AGENT_RUNNER_DESIGN.md` and choose a provider, spending ceiling and sandbox before implementing a writing agent. Default is disabled.
+- Verify PR #13 exact-head CI after the new design documentation. The snapshot workflow is still inactive until explicitly approved merge into main.
