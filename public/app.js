@@ -1,5 +1,6 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
 import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
+import { initBalanceUI } from "./balances.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -46,7 +47,7 @@ function show(v) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); }
+  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
@@ -195,6 +196,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   feed.append(hint);
   for (const id of ["nextCard","timeline","tasks","doneList","finCats","finList",
     "activity","inboxText","spendToday","finExpense","finIncome","notionStatus","notionWarning",
+    "balanceAccountList","balanceKnownTotal","balanceKnownCount","balanceHistory","balanceMessage",
     "dateLabel","taskCount","doneSummary","phText"]) {
     const node = document.getElementById(id);
     if (node) node.replaceChildren();
@@ -203,6 +205,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
     const node = document.getElementById(id);
     if (node) node.value = "";
   }
+  balanceUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -325,7 +328,7 @@ function resultCard(it, extra = "") {
 }
 function renderResult(r, box) {
   const balanceOnly = r.items?.length && r.items.every((it) => it.type === "balance_snapshot");
-  const head = balanceOnly ? "ตรวจพบยอดคงเหลือ ไม่ได้นับเป็นรายรับหรือรายจ่าย (ระบบติดตามยอดคงเหลือยังไม่เปิดใช้)" : { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
+  const head = balanceOnly ? "ตรวจพบยอดคงเหลือ ไม่ได้นับเป็นรายรับหรือรายจ่าย — เลือกบัญชีเพื่อบันทึกยอดได้ใน Finance" : { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
   const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
   const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย ตรวจแล้วกดยืนยันได้เลย หรือรอให้ AI อ่านใหม่อัตโนมัติ 07:15 น. (รายการที่คุณกดยืนยัน/ทิ้งแล้วจะไม่ถูกอ่านซ้ำ)</div>` : "";
   box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
@@ -334,6 +337,12 @@ function renderResult(r, box) {
     const el = document.createElement("div"); el.innerHTML = resultCard(it); const card = el.firstElementChild; box.append(card);
     if (it.status === "saved" && it.undo_until) addUndo(card, it);
     if (it.pending_id) addPendingControls(card, { id: it.pending_id, type: it.type, status: it.status, data: it.proposed, missing: it.missing_fields || [], options: it.options });
+    if (it.type === "balance_snapshot" && it.status === "not_recorded" && Number.isFinite(it.data?.amount)) {
+      const b = document.createElement("button"); b.className = "btn small ghost"; b.type = "button";
+      b.textContent = "เลือกบัญชีแล้วบันทึกยอดนี้";
+      b.onclick = () => balanceUI.prefill(it.data.amount);
+      card.append(b);
+    }
   }
 }
 function addUndo(card, it) {
@@ -486,5 +495,6 @@ $("#logoutAll").addEventListener("click", async () => {
   $("#loginErr").textContent = "ยังออกจากระบบทุกเครื่องไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่";
 });
 
+const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 show("today");

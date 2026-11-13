@@ -65,6 +65,35 @@
         <div><span>รายจ่ายเดือนนี้</span><strong id="finExpense">–</strong></div>
         <div><span>รายรับเดือนนี้</span><strong id="finIncome">–</strong></div>
       </div>
+      <div class="card balance-section">
+        <h2>บัญชีและยอดเงินคงเหลือ</h2>
+        <p class="why">ยอดที่บันทึกล่าสุด ไม่ใช่ยอดปัจจุบันของธนาคาร และไม่ถูกปรับตามรายรับรายจ่ายอัตโนมัติ</p>
+        <div class="stat-row">
+          <div><span>รวมยอดที่บันทึกล่าสุด (บาท)</span><strong id="balanceKnownTotal">–</strong></div>
+          <div><span>บัญชีที่มียอด</span><strong id="balanceKnownCount">–</strong></div>
+        </div>
+        <ul id="balanceAccountList" class="plain list"></ul>
+        <form id="balanceAccountForm" class="balance-form">
+          <h3>เพิ่มบัญชี</h3>
+          <label>ชื่อบัญชี <input type="text" id="balanceAccountName" maxlength="60" autocomplete="off" placeholder="เช่น เงินสด, บัญชีออมทรัพย์" required></label>
+          <label>ประเภท <select id="balanceAccountKind" required>
+            <option value="cash">เงินสด</option><option value="bank">ธนาคาร</option>
+            <option value="ewallet">กระเป๋าเงินอิเล็กทรอนิกส์</option>
+          </select></label>
+          <button type="submit" class="btn">เพิ่มบัญชี</button>
+        </form>
+        <form id="balanceSnapshotForm" class="balance-form">
+          <h3>บันทึกยอดคงเหลือ (ไม่ใช่รายรับ)</h3>
+          <label>เลือกบัญชี <select id="balanceAccount" required><option value="">เลือกบัญชีก่อน</option></select></label>
+          <label>ยอดคงเหลือ ณ เวลาที่บันทึก (บาท)
+            <input type="text" inputmode="decimal" id="balanceAmount" maxlength="12" autocomplete="off" placeholder="749.11" required>
+          </label>
+          <button type="submit" class="btn">ตรวจและยืนยันยอด</button>
+        </form>
+        <h3>ประวัติยอดคงเหลือของบัญชีที่เลือก</h3>
+        <ul id="balanceHistory" class="plain list"></ul>
+        <p id="balanceMessage" role="status" class="why"></p>
+      </div>
       <h2>ตามหมวด</h2>
       <ul class="bars" id="finCats"></ul>
       <h2>รายการ</h2>

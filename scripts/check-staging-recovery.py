@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 
 MIGRATIONS = sorted(Path("migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
-assert len(MIGRATIONS) == 8
+assert [x.name[:4] for x in MIGRATIONS] == [f"{i:04d}" for i in range(1,len(MIGRATIONS)+1)]
 NOW = "2026-11-12T09:00:00Z"
 
 def db():
@@ -34,6 +34,12 @@ original.execute("""INSERT INTO app_sessions
 original.execute("""INSERT INTO activity_log
   (id,user_email,at,actor,action)
   VALUES ('audit-001','owner',?,'system','synthetic_backup')""", (NOW,))
+original.execute("""INSERT INTO balance_accounts
+ (id,user_email,name,kind,currency,created_at,updated_at)
+ VALUES ('acc-synthetic','owner','Synthetic savings','bank','THB',?,?)""",(NOW,NOW))
+original.execute("""INSERT INTO account_balance_snapshots
+ (id,user_email,account_id,balance_satang,currency,observed_at,created_at,source,idempotency_key)
+ VALUES ('bal-synthetic','owner','acc-synthetic',74911,'THB',?,?,'manual','synthetic-balance-key')""",(NOW,NOW))
 original.commit()
 
 def verify(snapshot):
@@ -44,6 +50,8 @@ def verify(snapshot):
     assert snapshot.execute("SELECT text FROM captures WHERE id='capture-001'").fetchone() == ("Synthetic note only",)
     assert snapshot.execute("SELECT mode FROM app_sessions WHERE sid='session-synthetic'").fetchone() == ("public",)
     assert snapshot.execute("SELECT action FROM activity_log WHERE id='audit-001'").fetchone() == ("synthetic_backup",)
+    assert snapshot.execute("SELECT name,kind FROM balance_accounts WHERE id='acc-synthetic'").fetchone() == ("Synthetic savings","bank")
+    assert snapshot.execute("SELECT balance_satang FROM account_balance_snapshots WHERE id='bal-synthetic'").fetchone() == (74911,)
 
 verify(original)
 
@@ -53,6 +61,8 @@ original.backup(snapshot)
 verify(snapshot)
 
 # Simulate unintended deletions/corruption in a running instance.
+original.execute("DELETE FROM account_balance_snapshots WHERE id='bal-synthetic'")
+original.execute("DELETE FROM balance_accounts WHERE id='acc-synthetic'")
 original.execute("DELETE FROM activity_log WHERE id='audit-001'")
 original.execute("DELETE FROM captures WHERE id='capture-001'")
 original.execute("DELETE FROM external_tasks WHERE id='ext-001'")
@@ -69,7 +79,11 @@ assert original.execute("SELECT COUNT(*) FROM external_tasks WHERE id='ext-001'"
 # Also confirm a portable SQL export is internally consistent.
 exported = "\n".join(snapshot.iterdump())
 from_export = db()
+# sqlite iterdump may INSERT child rows before parent tables exist. Disable FK
+# ONLY during the synthetic import; validate all links after it completes.
+from_export.execute("PRAGMA foreign_keys=OFF")
 from_export.executescript(exported)
+from_export.execute("PRAGMA foreign_keys=ON")
 verify(from_export)
 
 print("PASS: synthetic SQLite backup captured consistent app, auth and Notion state")

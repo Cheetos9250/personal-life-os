@@ -138,3 +138,18 @@ main { padding: 16px 16px 120px; max-width: 980px; margin: 0 auto; }
 .login-card p { margin: 0; color: var(--muted); }
 .login-card input { padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
 .login-err { color: var(--danger); font-size: 14px; min-height: 18px; }
+
+/* Dedicated, responsive THB account balance forms. No bank/credit balances are inferred. */
+.balance-section { display: grid; gap: 12px; }
+.balance-section h2 { margin-bottom: 0; }
+.balance-section h3 { margin: 12px 0 4px; font-size: 15px; }
+.balance-form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.balance-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.balance-form input,.balance-form select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 16px; }
+.balance-form .btn { justify-self: start; }
+#balanceAccountList li,#balanceHistory li { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 10px; }
+#balanceAccountList li span { flex: 1; min-width: 130px; }
+#balanceAccountList li small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+#balanceAccountList li b,#balanceHistory li b { font-variant-numeric: tabular-nums; }
+#balanceMessage { min-height: 16px; }
+@media (max-width: 650px) { .balance-section .stat-row { display: grid; grid-template-columns: 1fr 1fr; } }

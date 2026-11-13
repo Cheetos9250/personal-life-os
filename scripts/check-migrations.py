@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Test 0001–0008 against local SQLite, never Cloudflare D1."""
+"""Test all sequential migrations against local SQLite; never touch Cloudflare D1."""
 from pathlib import Path
 import sqlite3
 
 migrations = sorted(Path("migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
-expected = [f"{i:04d}" for i in range(1, 9)]
+expected = [f"{i:04d}" for i in range(1, len(migrations) + 1)]
 assert [x.name[:4] for x in migrations] == expected, (
     f"Migration sequence is missing/duplicated: {[m.name for m in migrations]}"
 )
@@ -20,7 +20,8 @@ def run(c, file):
 def validate(c, seeded=False):
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     names = {"captures","capture_items","tasks","events","transactions",
-             "sync_state","external_tasks","app_sessions","activity_log","login_attempts"}
+             "sync_state","external_tasks","app_sessions","activity_log","login_attempts",
+             "balance_accounts","account_balance_snapshots"}
     assert names <= tables, f"Missing tables: {names - tables}"
     def cols(table):
         return {r[1] for r in c.execute("PRAGMA table_info(" + table + ")")}
@@ -28,6 +29,8 @@ def validate(c, seeded=False):
     assert {"first_missing_at","last_missing_at","missing_runs"} <= cols("external_tasks")
     assert {"last_import_at","active_run_id","suspicious_runs"} <= cols("sync_state")
     assert {"ai_status","retry_count"} <= cols("captures")
+    assert {"user_email","kind","archived_at"} <= cols("balance_accounts")
+    assert {"account_id","balance_satang","idempotency_key","deleted_at"} <= cols("account_balance_snapshots")
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert list(c.execute("PRAGMA foreign_key_check")) == []
     if seeded:
@@ -44,7 +47,7 @@ def validate(c, seeded=False):
 fresh = connection()
 for migration in migrations: run(fresh, migration)
 validate(fresh)
-print("PASS: clean install applies 8/8 migrations")
+print(f"PASS: clean install applies {len(migrations)}/{len(migrations)} migrations")
 
 upgrade = connection()
 for migration in migrations[:4]: run(upgrade, migration)
@@ -55,5 +58,5 @@ VALUES ('owner','notion','2026-11-01T00:00:00Z',1)""")
 upgrade.commit()
 for migration in migrations[4:]: run(upgrade, migration)
 validate(upgrade, seeded=True)
-print("PASS: upgrade existing Notion rows from migration 0004 through 0008")
+print(f"PASS: upgrade existing Notion rows from 0004 through {len(migrations):04d}")
 print("PASS: all checks offline; no production credentials or data")
