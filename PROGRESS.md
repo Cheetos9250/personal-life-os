@@ -128,3 +128,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - Checked PR #13 exact head `27e9554a359c1f7bc6e3f755a3a51f03b730d207`: four GitHub workflows completed successfully.
 - Added disabled-only schema v1 validator (`scripts/agent-manifest.mjs`), local no-side-effect CLI (`scripts/agent-dry-run.mjs`) and `test/agent-manifest.test.js`. Unknown fields, unsafe paths, invalid SHA, enabled execution and non-dry-run modes fail closed.
 - Updated `docs/AGENT_RUNNER_DESIGN.md`. No AI provider, API key, scheduled coding agent, GitHub writes, merge or deploy enabled. New head CI pending verification.
+
+## Offline final-diff policy — 2026-11-13
+- Reconciled PR #13 and #19 and related #14–#17: all six PRs open/draft with four exact-head GitHub workflows successful when inspected. PR #19 already integrates Today/Capture, Study Hub, Routines and smoke-auth safety; no duplicate feature branch was started.
+- Added `scripts/agent-diff-policy.mjs` to validate caller-provided changed paths against the disabled task manifest, wired optional `changed-paths.json` into `agent-dry-run.mjs`, and added policy plus spawned CLI regression tests.
+- This is an offline policy prototype, not trusted Git diff extraction or a write-capable agent. Latest head CI must be checked. No merge/deploy/production changes.
