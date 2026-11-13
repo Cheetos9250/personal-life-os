@@ -15,3 +15,9 @@ These changes are unmerged. No deployment or production migration is implied.
 - PR #10/#11/#12: production deployment guardrails, regression tests and release/recovery runbook.
 
 See PROGRESS.md for exact currently verified main and CI evidence. Merged source history is not a record of production releases.
+
+## Additional proposed work — 2026-11-13 (unreleased)
+- PR #17: manual routine planning and explicit confirmed completion in My Life; owner-scoped API, D1 migration, UI, browser and unit tests. Four GitHub CI workflows green at `648955a`.
+- PR #18: experimental routine contract validator closed unmerged as superseded by #17; not shipped.
+- PR #13 documentation refreshed for all seven handoff Markdown files; final CI must be checked at the resulting head.
+- PR #14/#15/#16 remain unmerged and passed four workflows each at their reviewed heads. No production deploy or live data change.
