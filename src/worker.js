@@ -242,11 +242,22 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!["needs_info","needs_confirmation","needs_approval","unauthorized"].includes(row.status))
       return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
     if (body.action === "discard") {
-      const discarded=await db.prepare(`UPDATE capture_items SET status='discarded', updated_at=?
-        WHERE id=? AND user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval','unauthorized')`)
-        .bind(nowIso(),row.id,auth.email).run();
-      if (discarded.meta.changes !== 1) return err(409,"already_done","รายการนี้จัดการไปแล้ว");
-      await store.logActivity("user", "discard_pending", row.type, row.id, row.capture_id, null);
+      const at = nowIso();
+      // D1.batch is transactional. changes() gates the audit on this request's
+      // immediately preceding status claim, so losers cannot create extra logs.
+      // An audit failure rolls back the discard itself.
+      const result = await db.batch([
+        db.prepare(`UPDATE capture_items SET status='discarded', updated_at=?
+          WHERE id=? AND user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval','unauthorized')`)
+          .bind(at,row.id,auth.email),
+        db.prepare(`INSERT INTO activity_log
+          (id,user_email,at,actor,action,entity_type,entity_id,capture_id,detail_json)
+          SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1`)
+          .bind(`log_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,auth.email,at,
+            "user","discard_pending",row.type,row.id,row.capture_id,null),
+      ]);
+      if (result[0]?.meta?.changes !== 1) return err(409,"already_done","รายการนี้จัดการไปแล้ว");
+      if (result[1]?.meta?.changes !== 1) throw new Error("inbox_discard_audit_invariant");
       return J({ id: row.id, status: "discarded" });
     }
     if (body.action !== "confirm") return err(400, "invalid_action", "action ไม่ถูกต้อง");
