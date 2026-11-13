@@ -60,3 +60,8 @@ No merge, production/staging deployment, live migration, production export/resto
 - PR #17 head `648955a3ed7f2f5606466d32873c2765dbde8da2`: 4/4 succeeded; contains actual routines MVP, UI, API and migration.
 - PR #18 closed, unmerged, as duplicate of #17. No changes from #18 were merged.
 - This checkpoint does not establish integration test success across all five proposals or production readiness. No merge, deploy, live D1 migration, backup, restore or secret changes performed in this session.
+
+## Cross-PR review checkpoint — 2026-11-13
+- Inspected exact PR #14–#17 heads and GitHub changed-file patches. All four independent workflows were green on each PR. Added `docs/PR_INTEGRATION_REVIEW.md` with overlapping files and combined-release acceptance gates.
+- #15/#16/#17 overlap in `public/app.js`, `scripts/browser-offline-e2e.mjs`, and `src/worker.js`; #16/#17 additionally overlap in HTML, CSS, service worker and privacy tests. This was a static review, **not** a combined test run or merge.
+- PR #13 documentation CI must be rechecked at its new head. No production or staging changes.
