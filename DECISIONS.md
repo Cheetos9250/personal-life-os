@@ -29,3 +29,6 @@ Select only this owner's open Notion rows with Study Type or recognized study Li
 ## 2026-11-13 — Check pending changes together without merging
 
 A separate local snapshot applies the #14/#15/#16 proposals for integration testing (224/224 tests). This verifies compatibility without updating main or merging any PR. Each branch still has its own exact-head CI and review scope.
+
+## 2026-11-13 — Reuse existing routines MVP
+PR #17 already implements authenticated routines, UI and D1 schema. Close redundant PR #18 unmerged rather than maintain a second incompatible routine contract. Future routine changes must target #17 or a compatible follow-up after review. Passing CI does not authorize merge or production deployment.
