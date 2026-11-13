@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Run real Chromium against Wrangler + ephemeral D1 on loopback ONLY.
+// Run Chromium and WebKit against Wrangler + ephemeral D1 on loopback ONLY.
 // Browser runs with synthetic account and mock capture API; no real user data.
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 
-const BASE="http://127.0.0.1:8788";
+// Chromium can register a local Service Worker over loopback HTTP; WebKit
+// needs real HTTPS to accept the HttpOnly Secure session cookie.
+const BASE=process.env.PLOS_BROWSER_ENGINE==="webkit"?"https://127.0.0.1:8788":"http://127.0.0.1:8788";
 const SECRET="synthetic-browser-ci-passphrase-1234";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -19,11 +21,15 @@ async function signIn(page) {
 }
 
 async function main() {
-  const browser=await chromium.launch({headless:true});
+  const engine=process.env.PLOS_BROWSER_ENGINE || "chromium";
+  if(!["chromium","webkit"].includes(engine))throw Error("Unrecognized browser engine");
+  const launcher=engine==="webkit"?webkit:chromium;
+  console.log("Browser E2E engine:",engine,"(WebKit is a proxy, not an iPad Safari test)");
+  const browser=await launcher.launch({headless:true});
   try {
     // Browser-mode login/logout is exercised against real local Worker/D1.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);
@@ -35,14 +41,18 @@ async function main() {
         assert.equal(session.expires,-1,"Public-device session must not persist across browser closure");
         await page.locator('button.nav-item[data-view="more"]').click();
         const logoutResponse=page.waitForResponse(r=>r.url().endsWith("/api/logout")&&r.request().method()==="POST");
+        // The app itself reloads after logout. Observe THAT navigation; a
+        // separate page.goto() races with location.reload() and is aborted.
+        const didReload=page.waitForEvent("framenavigated",{
+          predicate:frame=>frame===page.mainFrame() && frame.url().startsWith(BASE),
+          timeout:15000
+        });
         await page.locator("#logout").click();
         assert.equal((await logoutResponse).status(),200,"Logout must revoke the server-side session");
-        // Logout intentionally reloads. Verify final server auth state, not
-        // a transient visible login overlay during navigation.
-        await page.goto(BASE,{waitUntil:"domcontentloaded"});
+        await didReload;
         await page.locator("#login").waitFor({state:"visible",timeout:15000});
         assert.equal((await page.request.get(BASE+"/api/today")).status(),401,
-          "A revoked cookie must not authorize private Today records");
+          "Revoked session cookie must not authorize Today data");
         console.log("PASS [browser] public-device login and logout with revocable cookie");
       }finally{await context.close();}
     }
@@ -50,7 +60,7 @@ async function main() {
     // Actual browser offline events and fetch, with mock classification to
     // verify client queue logic deterministically and without a Workers AI bill.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         const sent=[];
@@ -88,7 +98,7 @@ async function main() {
     // An in-flight request must not restore old drafts on a public computer,
     // even if the server responds after a user explicitly clicks Logout.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);
@@ -129,7 +139,7 @@ async function main() {
     // Private API results must never enter CacheStorage, even when an authorized
     // session has fetched Today data. The app shell must still open offline.
     {
-      const context=await browser.newContext({serviceWorkers:"allow"});
+      const context=await browser.newContext({serviceWorkers:"allow",ignoreHTTPSErrors:true});
       try {
         const page=await context.newPage();
         await signIn(page);
@@ -177,7 +187,7 @@ async function main() {
     // Finance correction: only an explicit confirm dialog may soft-delete a
     // mistakenly classified transaction; totals and audit backend then update.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try {
         const page=await context.newPage();
         let deleted=0, gotConfirm=false;
@@ -217,7 +227,7 @@ async function main() {
     // Account balances: real local Wrangler + D1, without bank integrations or
     // real financial information. Only explicit user confirmation writes snapshots.
     {
-      const context=await browser.newContext({serviceWorkers:"block"});
+      const context=await browser.newContext({serviceWorkers:"block",ignoreHTTPSErrors:true});
       try{
         const page=await context.newPage();
         await signIn(page);

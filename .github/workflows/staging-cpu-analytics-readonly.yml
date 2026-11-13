@@ -1,0 +1,44 @@
+name: Staging Worker CPU Analytics (READ-ONLY; manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      query_staging_cpu:
+        description: "I approve a read-only GraphQL Analytics query for the isolated Staging Worker"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plos-staging-cpu-analytics
+  cancel-in-progress: true
+
+jobs:
+  staging-cpu-readonly:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.query_staging_cpu == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - name: Checkout immutable tested Staging Analytics code
+        uses: actions/checkout@v4
+        with:
+          ref: 43ea5a1d9cd96e1ec7167f7d77a8f4b147af6baa
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify no-credential CPU parsing tests
+        run: node --test test/staging-cpu-analytics.test.js
+      - name: Query Cloudflare Analytics (read-only and Staging-only)
+        env:
+          STAGING_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_ANALYTICS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_CLOUDFLARE_ANALYTICS_TOKEN" || { echo "::error::Separate Analytics Read token not set; no action performed"; exit 1; }
+          test -n "$STAGING_CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Staging Cloudflare account ID missing; no action performed"; exit 1; }
+          node scripts/staging-cpu-analytics.mjs
