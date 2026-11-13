@@ -47,6 +47,28 @@ test("D1 backup workflow: fails closed before the first Cloudflare call", () => 
   assert.doesNotMatch(code, /CLOUDFLARE_API_TOKEN="\$STAGING_CLOUDFLARE/);
 });
 
+test("D1 backup workflow: credentials and passphrase stay scoped to required steps", () => {
+  const jobHeader = code.slice(code.indexOf("  backup:"), code.indexOf("    steps:"));
+  assert.doesNotMatch(jobHeader, /secrets\./);
+  const section = (start, end) => code.slice(code.indexOf("      - name: " + start), code.indexOf("      - name: " + end));
+  const select = section("Select target and fail closed before any Cloudflare call", "Verify the existing database by name");
+  const lookup = section("Verify the existing database by name (never create)", "Export (read-only)");
+  const exportStep = section("Export (read-only)", "Verify completeness");
+  const encrypt = section("Encrypt and prove the encrypted file decrypts to the same bytes", "Remove plaintext");
+  const token = "CLOUDFLARE_API_TOKEN: ${{";
+  const account = "CLOUDFLARE_ACCOUNT_ID: ${{";
+  const passphrase = "BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}";
+  for (const chunk of [select, lookup, exportStep]) {
+    assert.ok(chunk.includes(token), "Cloudflare API token must be step-scoped");
+    assert.ok(chunk.includes(account), "Cloudflare account ID must be step-scoped");
+  }
+  assert.ok(select.includes(passphrase));
+  assert.ok(encrypt.includes(passphrase));
+  for (const chunk of [lookup, exportStep]) assert.ok(!chunk.includes(passphrase));
+  assert.ok(!encrypt.includes(token) && !encrypt.includes(account));
+  assert.equal(code.split(passphrase).length - 1, 2);
+});
+
 test("D1 backup workflow: no secret or data leakage paths", () => {
   assert.doesNotMatch(code, /set -x|set -o xtrace/);
   assert.doesNotMatch(code, /--passphrase[ =](?!-)/);          // passphrase never on a command line
