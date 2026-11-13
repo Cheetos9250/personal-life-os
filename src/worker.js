@@ -357,12 +357,20 @@ export function scoreTask(t, day) {
   return { ...t, score, reason: why.join(" · ") };
 }
 
-async function chatContext(db, email) {
-  const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
-  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+export async function chatContext(db, email, now = new Date()) {
+  const today = new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
   const byCat = (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
-  const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
-  const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
-  const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
+  // AI responses must receive the same chronological deadlines as Today/Study.
+  const tasks = (await db.prepare(`SELECT title,due,priority,status FROM tasks
+    WHERE user_email=? AND deleted_at IS NULL AND status!='done'
+    ORDER BY due IS NULL, ${DUE_INSTANT_SQL}, id LIMIT 30`).bind(email).all()).results;
+  const events = (await db.prepare(`SELECT title,start,"end" FROM events
+    WHERE user_email=? AND deleted_at IS NULL
+      AND julianday(start) >= julianday(?)
+    ORDER BY julianday(start), id LIMIT 20`).bind(email, `${today}T00:00:00+07:00`).all()).results;
+  const notion = (await db.prepare(`SELECT title,due,priority FROM external_tasks
+    WHERE user_email=? AND status='open'
+    ORDER BY due IS NULL, ${DUE_INSTANT_SQL}, id LIMIT 30`).bind(email).all()).results;
   return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
 }

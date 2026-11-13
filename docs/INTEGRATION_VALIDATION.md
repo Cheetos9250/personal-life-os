@@ -57,3 +57,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Retained owner scoping, active/not-deleted and fixed-only filtering. Overlap intervals remain half-open so adjacent meetings do not generate false conflicts.
 - `test/event-conflict-timezone.test.js` covers cross-midnight UTC/Bangkok conflicts, other-owner isolation, flexible/deleted events, and exact-edge non-overlap.
 - Synthetic, unmerged proposal only. Inspect new exact-head CI; no live calendar, Notion or D1 writes.
+
+## AI-answer context time-zone alignment — 2026-11-13
+- `chatContext` (the read-only context passed to AI question answering) now selects and orders upcoming events by SQLite instant, avoiding missing late-night UTC events that belong to the Bangkok calendar day.
+- Local and read-only Notion task context uses the same Bangkok end-of-day date-only and instant-aware deadline order as Today and Study Hub. An optional injected clock enables deterministic tests; normal runtime still uses the actual time.
+- Two synthetic tests verify UTC/Bangkok ordering, user isolation, closed/deleted rows and no activity-log writes. No model/provider API calls, live data, credentials, migration or deployment.
