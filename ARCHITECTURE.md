@@ -1,0 +1,22 @@
+# Architecture
+
+## Runtime and boundaries
+- `public/`: framework-free PWA. `app.js` handles Today, Capture, Inbox and settings; `balances.js` handles manually confirmed wallet snapshots. Study/My Life/Progress are placeholders.
+- `src/worker.js`: authenticated API, explicit task actions and inbox confirmation; serves static assets through ASSETS.
+- `src/extract.js`: Workers AI or configured provider; rule fallback is confirmation-only. Model output is a proposal, never authority to perform privileged actions.
+- `src/core/`: deterministic date resolution, normalization, validation, balance-intent guard, permission decisions and capture pipeline.
+- `src/store.js`: user-scoped D1 persistence, idempotency lookup, audit records and read-back before reporting saved.
+- `src/accounts.js`: separate THB balance accounts/snapshots, explicit confirmation and soft-delete correction. Transactions store integer satang; snapshots do not mutate cash flow.
+- `src/auth.js` / `src/session.js`: Access JWT verification and revocable passphrase sessions; public-device mode defaults to short-lived session cookies.
+- `src/notion.js`: read-only Notion import with partial-sync protection. `src/reprocess.js`: retries unhandled fallback captures using original capture time.
+
+## Capture flow
+Raw capture → extraction → deterministic normalization/validation → duplicate and permission checks → save/read-back or Inbox → explicit user correction/confirmation. Validation runs again at confirmation. PR #15 extends validation to real calendar dates and decimal THB, skips event enrichment for invalid proposals, and exposes correction fields.
+
+## Persistence and privacy
+Migrations 0001–0009 define captures, proposed items, transactions, tasks, events, notes, audit/settings, imported tasks/sync state, sessions and separate balance tables. Queries are scoped to authenticated identity. Browser offline text is tab-memory only; the service worker caches only a static public shell, not authenticated API data.
+
+## Environments and verification
+Production Worker/D1 are `personal-life-os` / `plos-db`; staging uses distinct Worker/D1 names and no production Notion source. CI builds synthetic configs and uses ephemeral local databases. Production release is manual-only behind an explicit input and production environment. CI, staging deployment and production runtime must be reported separately.
+
+The production deployment changes in PR #14 are not yet on main. The feature changes in PR #15 are not yet deployed. See PROGRESS.md for exact commit/run evidence and the runbook for release prerequisites.

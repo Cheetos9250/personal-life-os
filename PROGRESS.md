@@ -1,37 +1,33 @@
 # Progress
 
-Updated 2026-11-13 (GitHub connector review)
+Verified 2026-11-13, Asia/Bangkok. This is a current checkpoint; it replaces the repeated historical checkpoint instructions previously in this file.
 
-## Completed
-- PR #9 merged (`fb4a6d2`): Staging CPU analytics and Chromium/WebKit browser E2E.
-- PR #10 merged (`8dabff8`): fail-closed production deploy checks and D1 Time Travel bookmark validation.
-- PR #11 merged (`97b585c`): automated regression tests for production deployment guardrails.
-- PR #12 merged (`ce7adf2`): production deployment and D1 recovery runbook.
-- PR #7 and #8 closed as superseded after confirming relevant changes are already on `main`.
+## Repository and release state
+- `main`: `ce7adf2c02cc7227b4899ecbd79bf5e378a46e10`.
+- Post-merge main CI **confirmed successful**: [run 43356418233](https://github.com/Cheetos9250/personal-life-os/actions/runs/43356418233). Its test job succeeded and deploy job was skipped. The commit-specific connector query returned no rows, but the branch-wide Actions endpoint returned the actual run; absence from one query was not CI failure.
+- Merged PRs verified: #1 Notion sync, #4 integrated privacy/auth foundation, #5 account balances, #6 disposable recovery tooling; #9–#12 added browser/CPU checks, deploy guardrails and runbook.
+- #2/#3 remain open historical standalone privacy/auth PRs. Their features are present in the integrated source; do not merge these old branches blindly. #7/#8 were previously closed as superseded.
 
-## Verified
-All four PR #12 head CI workflows passed before merge. The GitHub connector did not return workflow runs for the post-merge main SHA at time of inspection; do not infer post-merge CI success.
+## Current proposed work (not released)
+| PR | Exact reviewed head | Result |
+| --- | --- | --- |
+| [#13](https://github.com/Cheetos9250/personal-life-os/pull/13) | initial `7e81221105f8eac5a9ac39c8fedfa871b43a4ec0` | Four workflows passed before this documentation refresh. Check the final documentation head separately. |
+| [#14](https://github.com/Cheetos9250/personal-life-os/pull/14) | `58ab29cf2ec601d79781019acea6471d3293b374` | Four workflows passed, including [browser 43360421819](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421819), [tests 43360421841](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421841) and [preflight 43360421815](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421815). Added ten tests executing the real smoke shell against fake curl responses; no live HTTP from those tests. |
+| [#15](https://github.com/Cheetos9250/personal-life-os/pull/15) | `d18100b7a857fabc075202a7b50841a955ad1f60` | Four workflows passed: [tests 43360649519](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649519), [preflight 43360649629](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649629), [Chromium/WebKit 43360649524](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649524), [synthetic profile 43360649543](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649543). Includes actual browser correction controls. |
 
-## Not done
-No production deploy, live D1 migration, independent D1 export, or live restore verification was performed in this work session.
+All three PRs remain draft/open and unmerged. #14 and #15 are independent branches from main; #13 contains documentation only.
 
-## Continuous execution checkpoint (2026-11-13)
-- PR #13 earlier commit `32597f5`: all four GitHub workflows succeeded, including browser E2E. PR remains draft and **unmerged** because this execution mode explicitly forbids merging without authorization.
-- Found production smoke-test gap: a response of 404, 500, 503 or 000 previously counted as successful authentication protection. Opened PR #14 to require 401/403 and add a regression test; CI pending.
-- Verified existing API tests expect 401 when Cloudflare Access is configured and 503 when configuration is missing. Production environment readiness remains unverified.
-- No production deploy, migration, data export, restore, or secrets change performed.
+## Engineering verification
+- All six capture-integrity regression tests reproduced failures before the fix.
+- PR #15 exact branch tests **201/201** passed; the original repo baseline was **195**. PR #14 has four earlier guardrail tests plus ten new behavioral shell cases (209 tests on that branch).
+- Final proposed #14 + #15 code tested together locally: **215/215** passed. This is a synthetic integration overlay, not a merge or production release.
+- Final #15 Chromium and WebKit jobs both succeeded, including transaction date-only correction and event timestamp correction.
+- Offline SQLite: clean migration **9/9**, existing-data upgrade preservation, consistent backup and restore into a separate local database, integrity and foreign-key checks passed.
+- Staging configuration preflight and Worker dry-run compilation passed with synthetic database identities; no deployment.
+- Local Wrangler browser server could not start: `uv_interface_addresses ... Unknown system error 1`. Real Chromium/WebKit execution is performed by GitHub CI instead. WebKit automation is not proof of iPad Safari UAT.
 
-## CI checkpoint — 2026-11-13
-- PR #13 commit `ac3e80d`: all four CI workflows completed successfully.
-- PR #14 commit `d662452`: all four CI workflows completed successfully, including Chromium/WebKit E2E and regression tests.
-- Both PRs remain open and unmerged pending explicit merge authorization; production remains untouched.
+## Read-only live observations
+Production `/api/health` returned HTTP 200 with `ok:true`, version `62407cf`. Staging health returned HTTP 200 with `ok:true`, version `staging`. Neither establishes current source deployment, authenticated user flows, D1 migration state, backups or recovery readiness.
 
-## Security review checkpoint (2026-11-13)
-- PR #13 head `6c481c0`: four workflows succeeded before this checkpoint.
-- PR #14 earlier head `c8b19af`: four workflows succeeded. Additional unmerged hardening now enforces fail-closed D1 lookup (`set -euo pipefail`, exactly one database match) and smoke-test pipeline errors; latest CI must be checked separately.
-- No merge, deployment, production database or secrets changes were performed.
-
-## CI and pipeline safety checkpoint (2026-11-13)
-- PR #13 head `64c5920` passed all four CI workflows; PR is still unmerged due to authorization boundary.
-- PR #14 prior head `183195e` passed all four CI workflows. New changes add `pipefail` to Worker deploy (so a failing `wrangler` cannot be hidden by `tee`), a regression test, and updated production runbook. Recheck CI for latest head before considering merge.
-- Production untouched; Cloudflare account, D1 backup and restore still require operator validation.
+## Changes not performed
+No merge, production/staging deployment, live migration, production export/restore, production data correction, remote resource creation or secret change. Existing malformed records have not been rewritten.

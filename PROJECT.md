@@ -1,8 +1,8 @@
 # Personal Life OS
 
-Personal AI Life Manager for planning, prioritization, learning, personal finance, and daily routines. The current implementation uses a Cloudflare Worker, D1 database, a browser frontend, and optional Notion integration.
+AI Personal Life Manager for planning, prioritization, personal finance, learning and routines. Existing repository: `Cheetos9250/personal-life-os`; default branch `main`. Continue this system rather than creating a duplicate repository, Worker or database.
 
-## Priorities
+## Product priorities
 1. Study & Learning
 2. Personal Finance
 3. Personal Life & Routines
@@ -10,5 +10,17 @@ Personal AI Life Manager for planning, prioritization, learning, personal financ
 5. Dashboard, AI Chat & Notifications
 6. Cross-domain Intelligence & Automation
 
-## Safety
-Production deployment is manual-only; do not deploy, migrate or restore production data without explicit authorization and verified backup/recovery prerequisites. See `docs/PRODUCTION_DEPLOY_RUNBOOK.md`.
+## Implemented in source
+- Capture → classify/normalize → validate → permission decision → save/read-back or Inbox confirmation.
+- Today tasks/events, priority reasons and explicit user-driven task completion.
+- THB transactions and separate, manually confirmed account balance snapshots.
+- Revocable passphrase sessions, optional Cloudflare Access verification, tab-memory offline queue and static-shell-only service worker.
+- Read-only Notion task integration and isolated staging/CI configuration.
+
+## Product gaps
+Study, My Life and Progress navigation are placeholders. Routine/study captures are currently stored as tagged notes, not structured logs. Planning uses deterministic scoring, not a complete personalized scheduling engine. Notification delivery and cross-domain intelligence are not complete. Integrate existing Study OS/VocaBloom rather than rebuilding their learning engines.
+
+## Source of truth and safety
+Read PROGRESS.md and NEXT_STEPS.md together with live PR/CI state. Root status docs live on PR #13 until explicitly authorized to merge. ARCHITECTURE.md explains data boundaries; DECISIONS.md records choices; CHANGELOG.md separates proposed changes from releases.
+
+Never merge, deploy production, change production data/schema, restore databases or change secrets without explicit authorization. CI success, deployment and runtime verification are distinct. Follow docs/PRODUCTION_DEPLOY_RUNBOOK.md for any future authorized release.
