@@ -118,3 +118,7 @@ Study Hub branch `feat/study-hub-readonly` is based on main and does not require
 ## Git-backed dry-run verification
 - Verify PR #13 exact-head CI after `agent-git-diff.mjs`, CLI integration and temporary-repository regression test. Fix failing tests using job logs.
 - Improve symlink ancestor and Git mode handling, ensure final committed diff is checked in a sandbox before any future write-capable agent is enabled. Keep deployment and merge explicitly approval-gated.
+
+## Git mode hardening verification
+- Check PR #13 exact-head CI for the Git mode parser and deleted-symlink regression; inspect job logs and fix failures if necessary.
+- Before any real agent execution, add trusted final commit inspection, sandbox restrictions and explicit user-approved provider/budget. Continue treating the dry-run as non-authoritative for production permissions.
