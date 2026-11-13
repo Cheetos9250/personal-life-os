@@ -24,3 +24,7 @@ No merge, production deploy, live database migration/correction/deletion/restore
 ## Current verified development checkpoint
 
 Study Hub branch `feat/study-hub-readonly` is based on main and does not require merging #14/#15 to review. API/client tests: 204/204; combined proposed #14/#15/#16 tests: 224/224 in a separate local snapshot. Overlapping app/API/browser changes applied cleanly without merging a Git branch. Read canonical PROGRESS.md plus live CI before further work. Root documents remain on #13; this feature's detailed contract is in PR #16's docs/STUDY_HUB.md.
+
+## Routine foundation handoff — 2026-11-13
+- Inspect draft PR #18 (`feat/routine-contract-validation`), its CI, and `docs/ROUTINES_CONTRACT.md`. Repair any validation edge cases on that branch. It is only a pure validator, not a functioning routine tracker.
+- Next feature increment: implement owner-scoped disposable D1 persistence, explicit user-confirmed transitions, idempotency, audit corrections and authenticated endpoints, then browser UX. Avoid live migrations, merge and deploy without approval.
