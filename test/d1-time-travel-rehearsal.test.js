@@ -504,3 +504,15 @@ test("D1 drill: mismatched pagination page identity prevents all writes",async()
     assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
   }
 });
+
+test("D1 drill: mismatched pagination record count prevents CREATE",async()=>{
+  const calls=[];
+  const api=async(method,path)=>{
+    calls.push({method,path});
+    if(method==="GET"&&path==="?per_page=100&page=1")
+      return {success:true,result:names,result_info:{page:1,per_page:100,count:3,total_pages:1}};
+    throw Error("Unexpected D1 operation");
+  };
+  await assert.rejects(()=>runDisposableDrill(options(api)),/pagination count differs/);
+  assert.deepEqual(calls,[{method:"GET",path:"?per_page=100&page=1"}]);
+});
