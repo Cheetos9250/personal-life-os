@@ -45,6 +45,52 @@ test('Simultaneous Inbox confirms generate exactly one task and two audit entrie
  }finally{db.raw.close();}
 });
 
+test('Parallel financial confirmations do not multiply the amount or audit records',async()=>{
+ const db=makeD1();
+ try{
+  const id=seedPending(db,{type:'transaction',data:{
+   direction:'expense',amount:129.50,category:'Food',
+   occurred_at:'2026-11-13',description:'Synthetic expense'
+  }});
+  const result=await Promise.all(Array.from({length:6},()=>call(db,ME,'POST','/api/inbox/'+id,{action:'confirm'})));
+  assert.deepEqual(result.map(x=>x.status).sort(),[200,409,409,409,409,409]);
+  assert.equal(query(db,'SELECT COUNT(*) n FROM transactions').n,1);
+  assert.equal(query(db,'SELECT SUM(amount_satang) n FROM transactions').n,12950);
+  assert.deepEqual(db.raw.prepare("SELECT action FROM activity_log ORDER BY action").all().map(x=>x.action),[
+   'confirm_pending','create'
+  ]);
+  assert.equal(query(db,'SELECT status FROM capture_items WHERE id=?',id).status,'confirmed');
+ }finally{db.raw.close();}
+});
+
+test('Concurrent confirm vs discard has exactly one winning terminal outcome',async()=>{
+ const db=makeD1();
+ try{
+  const id=seedPending(db);
+  const results=await Promise.all([
+   call(db,ME,'POST','/api/inbox/'+id,{action:'confirm'}),
+   call(db,ME,'POST','/api/inbox/'+id,{action:'discard'}),
+  ]);
+  assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+  const state=query(db,'SELECT status,record_id FROM capture_items WHERE id=?',id);
+  const count=query(db,'SELECT COUNT(*) n FROM tasks').n;
+  const audits=query(db,'SELECT COUNT(*) n FROM activity_log').n;
+  if(state.status==='confirmed'){
+    assert.equal(count,1);
+    assert.equal(audits,2);
+    assert.equal(results[0].status,200);
+    assert.equal(results[1].status,409);
+    assert.equal(state.record_id,results[0].body.record_id);
+  }else{
+    assert.equal(state.status,'discarded');
+    assert.equal(count,0);
+    assert.equal(audits,1);
+    assert.equal(results[0].status,409);
+    assert.equal(results[1].status,200);
+  }
+ }finally{db.raw.close();}
+});
+
 test('Confirm against stale discard cannot write a record and discard against confirm cannot erase it',async()=>{
  const db=makeD1();
  try{

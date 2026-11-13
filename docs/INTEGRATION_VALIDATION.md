@@ -124,3 +124,7 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - Requests originally classified as `needs_approval` were blocked by the browser button, but the direct Inbox API `POST confirm` still accepted them as normal records. The API now returns `approval_not_supported` (403) on L3, consistent with the Phase-1 UI; `d1Store.confirmPending` additionally restricts its claim predicate to L1/L2 only.
 - Users may still explicitly **discard** unsupported pending requests; owner authorization and the atomic confirm transaction remain intact. New synthetic tests cover direct API calls, zero unintended records and safe discard.
 - This proposal does not implement or authorize privileged automatic actions, transfers, external writes or deployment.
+
+## Concurrent financial and opposing Inbox actions — 2026-11-13
+- Expanded synthetic Inbox atomicity regressions: six simultaneous confirmations of the same THB financial proposal must produce **exactly one** 12,950-satang transaction and two matching audit records; no duplicate charge is recorded in the local database.
+- A simultaneous confirm/discard race must produce exactly one terminal outcome, consistent item status, and the appropriate number of records and audit entries. No external financial service or actual user account is involved.
