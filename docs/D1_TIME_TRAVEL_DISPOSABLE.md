@@ -38,10 +38,10 @@ The manually dispatched workflow on `main` intentionally checks out a pinned rev
 PR #6 is based on `feat/account-balances-wallet-mvp` (the account-balances feature branch), **not directly on `main`**. Its green checks apply to the PR head and test harness; they do not prove that the entire dependency chain has been merged or that the manually dispatched workflow on `main` runs this revision.
 
 - [x] Mocked D1 tests cover disposable ownership, quota, malformed responses, restore failures, cleanup failures, and API method/path validation.
-- [x] Browser E2E, staging preflight, synthetic CPU profile, and Test and Deploy passed on PR head `014af1aeccdb6025c44fc7229b29ed5b16420ca4` (checked in GitHub Actions).
+- [x] Browser E2E, staging preflight, synthetic CPU profile, and Test and Deploy passed on PR head `b10b14c39168628afc32b689549234e832a81e1d` (checked in GitHub Actions). Recheck if the PR head changes.
 - [ ] Recheck all CI on the final PR head after any further commits.
-- [ ] Review account-balances dependency and ensure the eventual merge order is correct.
-- [ ] Review the manually dispatched workflow's pinned checkout SHA: it currently references `69f5fa4a5ef683ce8adc00705a3e9d22757fceab`, not the latest PR head. Changing this pin requires a separate review.
+- [x] Confirmed dependency ordering from GitHub: PR #6 targets PR #5 (`feat/account-balances-wallet-mvp`), which targets PR #4 (`integration/phase1-safety-foundation`). Merge/rebase sequencing still requires separate review and approval; none have been merged by this check.
+- [x] Read-only inspection of the manually dispatched workflow on `main` confirmed its pinned checkout SHA: it currently references `69f5fa4a5ef683ce8adc00705a3e9d22757fceab`, not the latest PR head. Changing this pin requires a separate review and explicit approval; the current workflow must not be represented as running the newest PR code.
 - [ ] Verify Cloudflare D1 inventory and quota read-only, and verify staging-scoped token permissions without disclosing credentials.
 - [ ] Obtain explicit approval **specifically** for remote create/restore/delete of a new disposable D1 before running the manual workflow.
 - [ ] Run a real remote drill only after approval, and independently confirm cleanup; otherwise report the drill as unverified.
