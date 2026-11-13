@@ -31,7 +31,7 @@ node scripts/staging-preflight.mjs --fixture
 | Read-only Notion integration | `src/notion.js` |
 | D1 schema | `migrations/` |
 
-รายละเอียดขอบเขตข้อมูลอยู่ใน [ARCHITECTURE.md](ARCHITECTURE.md) ส่วน Study/My Life/Progress ยังเป็น placeholder; routine/study capture ยังเก็บเป็นโน้ต และยังไม่มีระบบแจ้งเตือนครบวงจร
+รายละเอียดขอบเขตข้อมูลอยู่ใน [ARCHITECTURE.md](ARCHITECTURE.md) PR #16 มี Study Hub สำหรับเปิด Study OS/VocaBloom และดูงานเรียนจาก Notion (ยังไม่ Merge/Deploy); My Life/Progress ยังเป็น placeholder; routine/study capture ยังเก็บเป็นโน้ต และยังไม่มีระบบแจ้งเตือนครบวงจร
 
 ## Release
 

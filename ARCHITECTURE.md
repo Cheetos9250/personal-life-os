@@ -1,13 +1,14 @@
 # Architecture
 
 ## Runtime and boundaries
-- `public/`: framework-free PWA. `app.js` handles Today, Capture, Inbox and settings; `balances.js` handles manually confirmed wallet snapshots. Study/My Life/Progress are placeholders.
+- `public/`: framework-free PWA. `app.js` handles Today, Capture, Inbox and settings; `balances.js` handles manually confirmed wallet snapshots. Main still has Study/My Life/Progress placeholders. PR #16 replaces Study with a hub and cached read-only learning tasks; My Life/Progress remain placeholders.
 - `src/worker.js`: authenticated API, explicit task actions and inbox confirmation; serves static assets through ASSETS.
 - `src/extract.js`: Workers AI or configured provider; rule fallback is confirmation-only. Model output is a proposal, never authority to perform privileged actions.
 - `src/core/`: deterministic date resolution, normalization, validation, balance-intent guard, permission decisions and capture pipeline.
 - `src/store.js`: user-scoped D1 persistence, idempotency lookup, audit records and read-back before reporting saved.
 - `src/accounts.js`: separate THB balance accounts/snapshots, explicit confirmation and soft-delete correction. Transactions store integer satang; snapshots do not mutate cash flow.
 - `src/auth.js` / `src/session.js`: Access JWT verification and revocable passphrase sessions; public-device mode defaults to short-lived session cookies.
+- Proposed `src/study.js` (PR #16): owner-scoped GET /api/study over existing external_tasks/sync_state. Explicit study metadata is filtered in SQL before bounding the list. No sync triggers, model calls, persistence or source mutations. Canonical Notion URLs use validated page IDs.
 - `src/notion.js`: read-only Notion import with partial-sync protection. `src/reprocess.js`: retries unhandled fallback captures using original capture time.
 
 ## Capture flow
@@ -20,3 +21,7 @@ Migrations 0001–0009 define captures, proposed items, transactions, tasks, eve
 Production Worker/D1 are `personal-life-os` / `plos-db`; staging uses distinct Worker/D1 names and no production Notion source. CI builds synthetic configs and uses ephemeral local databases. Production release is manual-only behind an explicit input and production environment. CI, staging deployment and production runtime must be reported separately.
 
 The production deployment changes in PR #14 are not yet on main. The feature changes in PR #15 are not yet deployed. See PROGRESS.md for exact commit/run evidence and the runbook for release prerequisites.
+
+## Proposed Study Hub boundary
+
+The Study page opens Study OS and VocaBloom in separate tabs without sending task/user/session data or a referrer. It does not own their flashcards, quizzes or progress. Imported task completion remains in Notion. Missing connection, stale/error imports, fresh empty results and request failures are distinct states. Task data stays in authenticated tab DOM only; session lock clears it immediately and fences late requests. Shell cache moves to v8 with the same eight public assets, and `/api/study` stays outside the cache allowlist.

@@ -17,3 +17,15 @@ A commit-specific connector query returned no main runs. The branch-wide Actions
 
 ## Product boundary
 Life OS coordinates study tasks and learning progress. Existing Study OS/VocaBloom own their learning engines. Routine/study captures currently remain notes; structured logging and a Study hub are future work, not completed features.
+
+## 2026-11-13 — Reuse existing learning destinations
+
+PR #16 links to the inspected deployed Study OS root and VocaBloom subpath in `Cheetos9250/study-os`. Both URLs returned HTTP 200. No changes were made to those systems, and opening them does not imply completed learning or cross-system progress sync.
+
+## 2026-11-13 — Study reads explicit metadata from the current cache
+
+Select only this owner's open Notion rows with Study Type or recognized study Life Area values. Include future and undated tasks, filter before the 100-task limit and label truncation. Do not guess categories from titles or introduce a second learning engine. Keep GET /api/study free of sync triggers and all writes; construct safe Notion page links from IDs. Reuse existing import freshness without hiding stale tasks or claiming an empty result is proof of no remaining work. Preserve public-device logout and request-order fences.
+
+## 2026-11-13 — Check pending changes together without merging
+
+A separate local snapshot applies the #14/#15/#16 proposals for integration testing (224/224 tests). This verifies compatibility without updating main or merging any PR. Each branch still has its own exact-head CI and review scope.

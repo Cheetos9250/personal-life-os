@@ -16,9 +16,10 @@ AI Personal Life Manager for planning, prioritization, personal finance, learnin
 - THB transactions and separate, manually confirmed account balance snapshots.
 - Revocable passphrase sessions, optional Cloudflare Access verification, tab-memory offline queue and static-shell-only service worker.
 - Read-only Notion task integration and isolated staging/CI configuration.
+- Proposed in PR #16: Study Hub linking the existing Study OS/VocaBloom and explicit study tasks from the existing Notion cache, with freshness/error states and read-only completion ownership. This is not deployed.
 
 ## Product gaps
-Study, My Life and Progress navigation are placeholders. Routine/study captures are currently stored as tagged notes, not structured logs. Planning uses deterministic scoring, not a complete personalized scheduling engine. Notification delivery and cross-domain intelligence are not complete. Integrate existing Study OS/VocaBloom rather than rebuilding their learning engines.
+Study is a placeholder on main until PR #16 is authorized to merge; its replacement hub is implemented and tested on that branch. My Life and Progress remain placeholders. Routine/study captures are currently stored as tagged notes, not structured logs. Planning uses deterministic scoring, not a complete personalized scheduling engine. Notification delivery and cross-domain intelligence are not complete. Integrate existing Study OS/VocaBloom rather than rebuilding their learning engines.
 
 ## Source of truth and safety
 Read PROGRESS.md and NEXT_STEPS.md together with live PR/CI state. Root status docs live on PR #13 until explicitly authorized to merge. ARCHITECTURE.md explains data boundaries; DECISIONS.md records choices; CHANGELOG.md separates proposed changes from releases.

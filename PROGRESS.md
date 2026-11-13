@@ -11,11 +11,13 @@ Verified 2026-11-13, Asia/Bangkok. This is a current checkpoint; it replaces the
 ## Current proposed work (not released)
 | PR | Exact reviewed head | Result |
 | --- | --- | --- |
-| [#13](https://github.com/Cheetos9250/personal-life-os/pull/13) | initial `7e81221105f8eac5a9ac39c8fedfa871b43a4ec0` | Four workflows passed before this documentation refresh. Check the final documentation head separately. |
+| [#13](https://github.com/Cheetos9250/personal-life-os/pull/13) | previous `da5086ac2dceab7aa409f75f85f8201f52897949` | Four workflows passed before the Study Hub documentation refresh. Check the final documentation head separately. |
 | [#14](https://github.com/Cheetos9250/personal-life-os/pull/14) | `58ab29cf2ec601d79781019acea6471d3293b374` | Four workflows passed, including [browser 43360421819](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421819), [tests 43360421841](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421841) and [preflight 43360421815](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360421815). Added ten tests executing the real smoke shell against fake curl responses; no live HTTP from those tests. |
 | [#15](https://github.com/Cheetos9250/personal-life-os/pull/15) | `d18100b7a857fabc075202a7b50841a955ad1f60` | Four workflows passed: [tests 43360649519](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649519), [preflight 43360649629](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649629), [Chromium/WebKit 43360649524](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649524), [synthetic profile 43360649543](https://github.com/Cheetos9250/personal-life-os/actions/runs/43360649543). Includes actual browser correction controls. |
 
-All three PRs remain draft/open and unmerged. #14 and #15 are independent branches from main; #13 contains documentation only.
+PR #16 adds the Study Hub on `feat/study-hub-readonly`; exact head and CI evidence are recorded in the continuation checkpoint below.
+
+All four current PRs remain draft/open and unmerged. #14, #15 and #16 are independent branches from main; #13 contains documentation only.
 
 ## Engineering verification
 - All six capture-integrity regression tests reproduced failures before the fix.
@@ -31,3 +33,14 @@ Production `/api/health` returned HTTP 200 with `ok:true`, version `62407cf`. St
 
 ## Changes not performed
 No merge, production/staging deployment, live migration, production export/restore, production data correction, remote resource creation or secret change. Existing malformed records have not been rewritten.
+
+## Study Hub continuation — 2026-11-13
+
+- Implemented in PR #16: Study OS/VocaBloom entry cards, read-only imported study task list, explicit metadata filtering before a 100-task limit, Bangkok deadline reasons, safe Notion page URLs and freshness/empty/error/truncation states. No progress sync or completed work is inferred from opening a link.
+- Inspected the existing learning repository entry points and confirmed HTTP 200 for both deployed URLs. No Study OS/VocaBloom code was modified.
+- Exact feature-branch local tests: **204/204**. Proposed #14/#15/#16 integration snapshot: **224/224**, with clean three-way application of overlapping app/API/browser changes. No Git branch was merged.
+- Added seven API/SQLite tests and two client race/privacy tests; expanded Chromium/WebKit scenarios to cover the Study UI at 390/820/1280px, text escaping, stale/error/empty states and cleared data after logout.
+- Migration clean/upgrade 9/9, local recovery checks, static HTML/link checks, staging preflight and isolated Worker dry-run compilation passed. No schema changes or live cloud writes.
+- Local Chromium launch was attempted but blocked by `socket() failed: Operation not permitted`; use the actual GitHub Chromium/WebKit job evidence below. Local browser availability is not claimed.
+- Root documents continue on PR #13. Detailed feature contract: `docs/STUDY_HUB.md` on PR #16. Next product work is structured routines; Study follow-ups require explicit local-task/course metadata rather than guessed classification.
+- Final PR #16 head `16d90ff2892b5d8940011fe556264970839917ca`: all four workflows succeeded — [tests 43363813220](https://github.com/Cheetos9250/personal-life-os/actions/runs/43363813220), [staging preflight 43363813159](https://github.com/Cheetos9250/personal-life-os/actions/runs/43363813159), [Chromium/WebKit 43363813148](https://github.com/Cheetos9250/personal-life-os/actions/runs/43363813148), [synthetic profile 43363813247](https://github.com/Cheetos9250/personal-life-os/actions/runs/43363813247). The deploy job was skipped. Browser job logs confirm the Study scenarios executed successfully.
