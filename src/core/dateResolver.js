@@ -74,16 +74,18 @@ export function resolveTime(text) {
   let m = text.match(/(\d{1,2})[:.](\d{2})/);
   if (m && +m[1] < 24 && +m[2] < 60) return `${pad(+m[1])}:${m[2]}`;
   const half = /ครึ่ง/.test(text) ? "30" : "00";
-  if ((m = text.match(/เที่ยงคืน/))) return "00:00";
-  if ((m = text.match(/เที่ยง/))) return `12:${half}`;
+  const clock = (h) => Number.isInteger(h) && h >= 0 && h < 24 ? `${pad(h)}:${half}` : null;
+  if ((m = text.match(/เที่ยงคืน/))) return clock(0);
+  if ((m = text.match(/เที่ยง/))) return clock(12);
   if ((m = text.match(/บ่าย\s*(\d{1,2})?\s*(โมง)?/))) {
     const h = m[1] ? +m[1] : 1;
-    return `${pad(12 + h)}:${half}`;
+    // Do not construct 24:00 or 25:00 from out-of-range Thai phrases.
+    return h >= 1 && h <= 11 ? clock(12 + h) : null;
   }
-  if ((m = text.match(/(\d{1,2})\s*โมงเย็น/))) return `${pad(+m[1] + 12)}:${half}`;
-  if ((m = text.match(/(\d{1,2})\s*ทุ่ม/))) return `${pad(+m[1] + 18)}:${half}`;
-  if ((m = text.match(/ตี\s*(\d{1,2})/))) return `${pad(+m[1])}:${half}`;
-  if ((m = text.match(/(\d{1,2})\s*โมง(เช้า)?/))) return `${pad(+m[1])}:${half}`;
+  if ((m = text.match(/(\d{1,2})\s*โมงเย็น/))) return +m[1] >= 1 ? clock(+m[1] + 12) : null;
+  if ((m = text.match(/(\d{1,2})\s*ทุ่ม/))) return +m[1] >= 1 ? clock(+m[1] + 18) : null;
+  if ((m = text.match(/ตี\s*(\d{1,2})/))) return +m[1] >= 1 ? clock(+m[1]) : null;
+  if ((m = text.match(/(\d{1,2})\s*โมง(เช้า)?/))) return +m[1] >= 1 ? clock(+m[1]) : null;
   return null;
 }
 
