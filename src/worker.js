@@ -248,7 +248,18 @@ export async function handleApi(request, env, url, deps = {}) {
     if (row.status === "unauthorized") return err(403, "blocked", "รายการนี้ถูกบล็อกตามสิทธิ์ เปิดสิทธิ์ใน Settings ก่อน");
     if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "คำสั่งประเภทนี้ยังไม่รองรับใน Phase 1");
     const proposed = JSON.parse(row.proposed_json);
-    const data = { ...proposed.data, ...(body.data || {}) };
+    // Pending fields from the original capture must be explicitly resolved.
+    // Revalidating from scratch alone would silently drop an invalid task due:
+    // due is optional in a new manual task but not an unresolved AI proposal.
+    if (body.data != null && (typeof body.data !== "object" || Array.isArray(body.data)))
+      return err(400, "invalid_data", "ข้อมูลแก้ไขต้องเป็นรายการฟิลด์");
+    const corrections = body.data || {};
+    const pendingMissing = JSON.parse(row.missing_json || "[]");
+    if (!Array.isArray(pendingMissing)) return err(422, "invalid_data", "รายการรอแก้ไขมีข้อมูลไม่ถูกต้อง");
+    const unresolved = pendingMissing.filter((field) =>
+      typeof field !== "string" || !Object.prototype.hasOwnProperty.call(corrections, field));
+    if (unresolved.length) return err(422, "invalid_data", `ต้องระบุข้อมูลที่ขาดก่อนยืนยัน: ${unresolved.join(", ")}`);
+    const data = { ...proposed.data, ...corrections };
     const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "");
     const it = v.items[0];
     const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];

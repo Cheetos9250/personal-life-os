@@ -54,5 +54,40 @@ test('Invalid explicit deadline capture is retained in Inbox; no task is saved',
     {DB:db,AUTH_MODE:'dev',DEV_EMAIL:ME,EXTRACT_MODE:'rules'},confirmUrl);
   assert.equal(confirm.status,422);
   assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM tasks').get().n,0);
+  const corrected=await handleApi(new Request(confirmUrl,{method:'POST',headers:{
+    'content-type':'application/json','x-requested-with':'plos'},
+    body:JSON.stringify({action:'confirm',data:{due:'2026-11-14T09:30:00+07:00'}})}),
+    {DB:db,AUTH_MODE:'dev',DEV_EMAIL:ME,EXTRACT_MODE:'rules'},confirmUrl);
+  assert.equal(corrected.status,200);
+  const saved=db.raw.prepare('SELECT due,created_by FROM tasks').get();
+  assert.equal(saved.due,'2026-11-14T09:30:00+07:00');
+  assert.equal(saved.created_by,'ai_confirmed');
+  assert.equal(db.raw.prepare('SELECT status FROM capture_items').get().status,'confirmed');
+ }finally{db.raw.close();}
+});
+
+test('Original missing due can be cleared only by explicit user correction',async()=>{
+ const db=makeD1();
+ try{
+  const raw='ส่งงานพรุ่งนี้ 25:00';
+  const url=new URL('http://localhost/api/captures');
+  const env={DB:db,AUTH_MODE:'dev',DEV_EMAIL:ME,EXTRACT_MODE:'rules'};
+  const capture=await handleApi(new Request(url,{method:'POST',headers:{
+   'content-type':'application/json','x-requested-with':'plos'},
+   body:JSON.stringify({text:raw,client_time:NOW,idempotency_key:'invalid-due-explicit-clear-001'})}),env,url,{
+   extract:async()=>normalize({items:[{type:'task',confidence:0.99,evidence_span:raw,
+    data:{title:'Synthetic accounting task',due_phrase:'พรุ่งนี้ 25:00'}}]},{client_time:NOW})
+  });
+  assert.equal(capture.status,200);
+  const item=(await capture.json()).items[0];
+  assert.ok(item.missing_fields.includes('due'));
+  const u=new URL('http://localhost/api/inbox/'+item.pending_id);
+  const request=(data)=>handleApi(new Request(u,{method:'POST',headers:{
+   'content-type':'application/json','x-requested-with':'plos'},
+   body:JSON.stringify({action:'confirm',...data})}),env,u);
+  assert.equal((await request({data:{title:'Corrected title only'}})).status,422);
+  assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM tasks').get().n,0);
+  assert.equal((await request({data:{due:null}})).status,200);
+  assert.equal(db.raw.prepare('SELECT due FROM tasks').get().due,null);
  }finally{db.raw.close();}
 });

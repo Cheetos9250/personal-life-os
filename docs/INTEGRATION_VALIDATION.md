@@ -98,3 +98,8 @@ No production D1 changes, secrets edits, merge or deployment were performed as p
 - `normalize.js` distinguishes a **date-only** deadline (defaults to 23:59 Bangkok) from a deadline with an explicit but unparsable clock phrase. The latter is flagged as missing `due` and left in Inbox for user correction.
 - This avoids silently turning a request such as `พรุ่งนี้บ่าย12โมง` into a 23:59 deadline when the intended hour is invalid.
 - Added `test/task-due-time-integrity.test.js` with valid end-of-day and explicit-time cases, invalid hours and end-to-end capture/inbox no-write verification. Isolated synthetic tests only, not permission to merge/deploy.
+
+## Inbox confirmation requires explicit resolution of originally missing fields — 2026-11-13
+- Revalidation alone allowed AI-proposed task captures with invalid stated deadlines to be confirmed as undated, because `due` is optional on normal manually created tasks. `src/worker.js` now checks the pending item's stored `missing_json` field list against **explicit user corrections** before accepting an Inbox confirmation.
+- A valid due-date correction saves the task, while a user may explicitly choose `{due:null}` to remove the deadline; omitting the field entirely is rejected. This avoids silently changing the user's expressed deadline.
+- Synthetic API tests verify missing and corrected due, row and Inbox statuses, and explicit deadline clearing. Exact-head CI verification required. No live data, credentials, Notion write or deployment.
