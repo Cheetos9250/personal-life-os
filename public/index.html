@@ -75,7 +75,9 @@
           <details class="done-box"><summary id="doneSummary">Done today</summary><ul id="doneList" class="plain"></ul></details>
         </div>
       </div>
-      <div class="card stat"><span>Spent today</span><strong id="spendToday">–</strong></div>
+      <h2>Today at a glance <small><button type="button" class="btn small bezel" data-view="progress">This week ›</button></small></h2>
+      <div class="glance" id="glance"></div>
+      <span id="spendToday" hidden></span>
     </section>
 
     <section id="view-finance" class="view" hidden>
@@ -181,8 +183,99 @@
       <ul class="clips" id="clipList"></ul>
     </section>
 
+    <section id="view-life" class="view" hidden>
+      <div class="chips life-tabs" id="lifeTabs" role="tablist" aria-label="Life sections">
+        <button type="button" class="chip active" role="tab" aria-selected="true" data-life-tab="habits">Habits</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="journal">Journal</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="goals">Goals</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="skin">Skincare</button>
+      </div>
+
+      <div id="life-habits" class="life-panel">
+        <div class="card">
+          <h2 class="card-title">Habits</h2>
+          <form id="habitForm" class="quick-row">
+            <input type="text" id="habitName" maxlength="60" autocomplete="off" placeholder="New habit, e.g. drink 2L water" aria-label="New habit">
+            <button type="submit" class="btn">Add</button>
+          </form>
+          <p class="why">Tap a day to tick it. You can fix the last 7 days.</p>
+        </div>
+        <ul class="habits" id="habitList"></ul>
+      </div>
+
+      <div id="life-journal" class="life-panel" hidden>
+        <div class="card">
+          <h2 class="card-title">Journal</h2>
+          <form id="journalForm" class="journal-form">
+            <textarea id="journalText" rows="4" maxlength="5000" placeholder="What happened today? What are you thinking about?" aria-label="Journal entry"></textarea>
+            <div class="form-line"><span class="why">Mood</span><div class="chips" id="journalMood"></div></div>
+            <div class="form-line"><label class="why" for="journalDay">Date</label><input type="date" id="journalDay"></div>
+            <div class="acts"><button type="submit" class="btn" id="journalSave">Save entry</button><button type="button" class="btn quiet" id="journalCancel" hidden>Cancel edit</button></div>
+          </form>
+        </div>
+        <div class="clip-tools"><input type="search" id="journalSearch" placeholder="Search your journal…" aria-label="Search journal"></div>
+        <ul class="entries" id="journalList"></ul>
+      </div>
+
+      <div id="life-goals" class="life-panel" hidden>
+        <div class="card">
+          <h2 class="card-title">Long-term goals</h2>
+          <form id="goalForm" class="journal-form">
+            <input type="text" id="goalTitle" maxlength="120" autocomplete="off" placeholder="Goal, e.g. save 50,000 THB" aria-label="Goal" required>
+            <input type="text" id="goalWhy" maxlength="1000" autocomplete="off" placeholder="Why it matters (optional)" aria-label="Why it matters">
+            <div class="form-line"><label class="why" for="goalDate">Target date</label><input type="date" id="goalDate"></div>
+            <div class="acts"><button type="submit" class="btn">Add goal</button></div>
+          </form>
+        </div>
+        <ul class="goals" id="goalList"></ul>
+      </div>
+
+      <div id="life-skin" class="life-panel" hidden>
+        <div class="card">
+          <h2 class="card-title">Today's skincare</h2>
+          <div class="routines" id="skinRoutine"></div>
+          <div class="form-line"><span class="why">How does your skin look today?</span></div>
+          <div class="chips" id="skinRating"></div>
+          <div class="chips" id="skinConcerns" aria-label="Skin concerns today"></div>
+          <div class="quick-row"><input type="text" id="skinNote" maxlength="500" autocomplete="off" placeholder="Note, e.g. new breakout on chin" aria-label="Skin note"><button type="button" class="btn ghost" id="skinNoteSave">Save note</button></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Is my skin improving?</h2>
+          <div class="skin-trend" id="skinTrend"></div>
+          <div class="skin-chart" id="skinChart" aria-label="Skin rating, last 30 days"></div>
+          <div class="legend">Last 30 days · bar height = skin rating · dark bar = full routine that day</div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Progress photos</h2>
+          <div class="compare" id="skinCompare"></div>
+          <div class="quick-row">
+            <input type="text" id="skinPhotoNote" maxlength="200" autocomplete="off" placeholder="Photo note (optional), e.g. front, daylight" aria-label="Photo note">
+            <label class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> Add photo<input type="file" id="skinPhotoFile" accept="image/*" hidden></label>
+          </div>
+          <p class="why" id="skinPhotoMsg" role="status"></p>
+          <div class="photos" id="skinPhotos"></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">My products</h2>
+          <ul class="plain list products" id="productList"></ul>
+          <form id="productForm" class="product-form">
+            <input type="text" id="productName" maxlength="80" autocomplete="off" placeholder="Product name" aria-label="Product name" required>
+            <select id="productKind" aria-label="Type"></select>
+            <select id="productSlot" aria-label="When"><option value="both">Morning + night</option><option value="am">Morning</option><option value="pm">Night</option></select>
+            <label class="why">Opened <input type="date" id="productOpened"></label>
+            <button type="submit" class="btn">Add product</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-progress" class="view" hidden>
+      <div class="month-nav"><strong id="weekRange">This week</strong></div>
+      <div id="weekBody"></div>
+    </section>
+
     <section id="view-placeholder" class="view" hidden>
-      <div class="card empty"><p id="phText"></p></div>
+      <div class="card empty"><p id="phText"></p><a class="btn" id="phLink" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener" hidden>Open Study OS</a></div>
     </section>
 
     <section id="view-more" class="view" hidden>
@@ -242,7 +335,7 @@
     <button class="tab" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>Money</span></button>
     <button class="fab" id="openCapture" aria-label="Tell AI"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <button class="tab" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>Clips</span></button>
-    <button class="tab" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>Study</span></button>
+    <button class="tab" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>Life</span></button>
   </nav>
   <div class="scrim mobile-only" id="scrim" hidden></div>
 </div>
