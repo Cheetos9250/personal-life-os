@@ -61,3 +61,7 @@ npm run dev                   # http://localhost:8787 (โหมด dev ใช�
 - ลบ / แก้นัดล็อก / คำสั่งจากไฟล์ / โอนเงิน → ทำไม่ได้หรือต้องอนุมัติชัดเจน
 - Emergency Stop ในหน้าตั้งค่า → ทุกอย่างต้องกดยืนยัน
 - สำรอง/กู้คืน: D1 Time Travel (บันทึกจุดกู้คืนก่อน migrate ทุกครั้ง) + ปุ่มดาวน์โหลดข้อมูลทั้งหมด (JSON)
+
+## Gemini (read-only)
+
+Gemini can read your data and the app's code through Google Drive Docs, the same way as Study OS. Setup: [docs/gemini.md](docs/gemini.md).
