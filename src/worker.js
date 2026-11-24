@@ -13,8 +13,9 @@ import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
-import { cleanCategories, displayCategory, toUserCategory } from "./core/categories.js";
+import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
+import { handleGemini } from "./gemini.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -30,13 +31,17 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/gemini/")) {
+      try { return await handleGemini(request, env, url, ownerEmail(env)); }
+      catch (e) { console.error("gemini_error", e?.stack || e); return err(502, "gemini_read_failed", "Could not read Life OS."); }
+    }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {
       return await handleApi(request, env, url, { ctx });
     } catch (e) {
       console.error("api_error", e?.stack || e);
-      return err(500, "server_error", "เกิดข้อผิดพลาดในระบบ ข้อมูลที่ส่งมายังถูกเก็บไว้ (ถ้าส่งถึงระบบแล้ว)");
+      return err(500, "server_error", "Something went wrong on the server. Anything that reached the server is still saved.");
     }
   },
 };
@@ -45,28 +50,28 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Login / logout (passphrase mode) ----
   if (url.pathname === "/api/login" && request.method === "POST") {
     if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
-    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "ยังไม่ได้ตั้งรหัสผ่านของแอป");
+    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "The app passphrase has not been set up yet.");
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
-    if (await loginBlocked(env.DB, ip)) return err(429, "too_many_attempts", "ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 15 นาที");
+    if (await loginBlocked(env.DB, ip)) return err(429, "too_many_attempts", "Too many wrong attempts. Try again in 15 minutes.");
     const body = await request.json().catch(() => ({}));
     const ok = await passphraseMatches(env, body.passphrase);
     await recordAttempt(env.DB, ip, ok);
-    if (!ok) return err(401, "wrong_passphrase", "รหัสผ่านไม่ถูกต้อง");
+    if (!ok) return err(401, "wrong_passphrase", "Wrong passphrase.");
     // Fail safe: public computer mode unless explicitly opting into personal.
     const publicDevice = body.public_device !== false;
     const s = await makeSession(env, undefined, 30, { publicDevice });
     try { await registerSession(env.DB, s); }
-    catch { return err(503, "auth_store_unavailable", "ยังไม่สามารถเปิดเซสชันได้"); }
+    catch { return err(503, "auth_store_unavailable", "Could not start a session yet."); }
     return new Response(JSON.stringify({ ok: true, mode: s.mode }), { headers: {
       "content-type": "application/json", "cache-control": "no-store", "set-cookie": setCookie(s.value, s.maxAge),
     } });
   }
   if (url.pathname === "/api/logout" && request.method === "POST") {
     if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
-    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "ระบบล็อกอินยังไม่พร้อม");
+    if (!passphraseConfigured(env)) return err(503, "auth_not_configured", "Login is not ready yet.");
     const token = await readSession(request, env);
     try { if (token) await revokeSession(env.DB, token.sid); }
-    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากระบบไม่ได้"); }
+    catch { return err(503, "auth_store_unavailable", "Could not confirm the sign-out yet."); }
     return new Response(JSON.stringify({ ok: true }), { headers: {
       "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
     } });
@@ -74,16 +79,16 @@ export async function handleApi(request, env, url, deps = {}) {
   if (url.pathname === "/api/logout-all" && request.method === "POST") {
     if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
     const auth = await authenticate(request, env, deps.fetch);
-    if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
-    if (!auth.sessionId) return err(400, "auth_mode_not_supported", "ออกจากทุกเครื่องใช้ได้ในโหมดรหัสผ่าน");
+    if (!auth.ok) return err(auth.status, auth.why, "Not authorized.");
+    if (!auth.sessionId) return err(400, "auth_mode_not_supported", "Signing out everywhere only works in passphrase mode.");
     try { await revokeAllSessions(env.DB); }
-    catch { return err(503, "auth_store_unavailable", "ยังยืนยันการออกจากทุกเครื่องไม่ได้"); }
+    catch { return err(503, "auth_store_unavailable", "Could not confirm signing out everywhere yet."); }
     return new Response(JSON.stringify({ ok: true }), { headers: {
       "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
     } });
   }
   const auth = await authenticate(request, env, deps.fetch);
-  if (!auth.ok) return err(auth.status, auth.why, "ไม่ได้รับอนุญาต");
+  if (!auth.ok) return err(auth.status, auth.why, "Not authorized.");
   const method = request.method;
   // Cross-site request guard for state-changing calls.
   if (method !== "GET" && request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
@@ -97,13 +102,13 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Capture (CAP-01..05) ----
   if (p[1] === "captures" && !p[2] && method === "POST") {
     const text = String(body.text || "").trim();
-    if (!text || text.length > 2000) return err(400, "invalid_text", "ข้อความต้องมี 1–2000 ตัวอักษร");
+    if (!text || text.length > 2000) return err(400, "invalid_text", "Message must be 1–2000 characters.");
     const key = String(body.idempotency_key || "");
     if (!/^[\w.:-]{8,100}$/.test(key)) return err(400, "invalid_key", "missing idempotency_key");
     const useRules = env.EXTRACT_MODE === "rules" && env.AUTH_MODE === "dev";
     if (!useRules) {
       const used = await db.prepare("SELECT COUNT(*) AS n FROM captures WHERE user_email=? AND created_at >= ?").bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
-      if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 300)) return err(429, "daily_limit", "ส่งข้อความครบโควตาวันนี้แล้ว");
+      if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 300)) return err(429, "daily_limit", "You have reached today's message limit.");
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
@@ -122,7 +127,7 @@ export async function handleApi(request, env, url, deps = {}) {
     if (result.items?.some((i) => i.type === "question") && !result.answer) {
       const ctx = await chatContext(db, auth.email);
       result.answer = useRules ? null : await answerWithAI(text, ctx, env, deps.fetch);
-      if (!result.answer) result.answer = "ยังตอบคำถามนี้ไม่ได้ (AI ยังไม่พร้อม) — ดูข้อมูลได้ที่หน้า Today";
+      if (!result.answer) result.answer = "Can't answer this yet (AI not ready). Check the Today page for your data.";
     }
     if (result.overall !== "in_progress")
       await db.prepare("UPDATE captures SET ai_status=? WHERE id=? AND user_email=?").bind(useRules ? "ok" : aiStatusOf(result), req.capture_id, auth.email).run();
@@ -177,15 +182,15 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Tasks (PLAN-06) ----
   if (p[1] === "tasks" && method === "POST" && !p[2]) {
     const title = String(body.title || "").trim().slice(0, 200);
-    if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
+    if (!title) return err(400, "invalid_title", "A task needs a title.");
     const id = await store.insert("task", { title, due: body.due || null, priority: ["high", "medium", "low"].includes(body.priority) ? body.priority : "medium", created_by: "user" });
     return J(await store.get(id), 201);
   }
   if (p[1] === "tasks" && p[2] && method === "POST" && p[3] === "action") {
     const t = await store.get(p[2]);
-    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
+    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "Task not found.");
     const next = { start: "in_progress", pause: "paused", complete: "done", reopen: "todo" }[body.action];
-    if (!next) return err(400, "invalid_action", "action ไม่ถูกต้อง");
+    if (!next) return err(400, "invalid_action", "Invalid action.");
     const t2 = nowIso();
     await db.prepare("UPDATE tasks SET status=?, started_at=COALESCE(started_at, CASE WHEN ?='in_progress' THEN ? END), completed_at=CASE WHEN ?='done' THEN ? ELSE NULL END, updated_at=? WHERE id=? AND user_email=?")
       .bind(next, next, t2, next, t2, t2, p[2], auth.email).run();
@@ -194,9 +199,9 @@ export async function handleApi(request, env, url, deps = {}) {
   }
   if (p[1] === "tasks" && p[2] && method === "PATCH") {
     const t = await store.get(p[2]);
-    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "ไม่พบงาน");
+    if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "Task not found.");
     const title = body.title !== undefined ? String(body.title).trim().slice(0, 200) : t.title;
-    if (!title) return err(400, "invalid_title", "ต้องมีชื่องาน");
+    if (!title) return err(400, "invalid_title", "A task needs a title.");
     const due = body.due !== undefined ? body.due : t.due;
     const prio = ["high", "medium", "low"].includes(body.priority) ? body.priority : t.priority;
     await db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=?").bind(title, due, prio, nowIso(), p[2], auth.email).run();
@@ -211,25 +216,25 @@ export async function handleApi(request, env, url, deps = {}) {
   }
   if (p[1] === "inbox" && p[2] && method === "POST") {
     const row = await db.prepare("SELECT * FROM capture_items WHERE id=? AND user_email=?").bind(p[2], auth.email).first();
-    if (!row) return err(404, "not_found", "ไม่พบรายการ");
-    if (["confirmed", "discarded"].includes(row.status)) return err(409, "already_done", "รายการนี้จัดการไปแล้ว");
+    if (!row) return err(404, "not_found", "Item not found.");
+    if (["confirmed", "discarded"].includes(row.status)) return err(409, "already_done", "This item was already handled.");
     if (body.action === "discard") {
       await db.prepare("UPDATE capture_items SET status='discarded', updated_at=? WHERE id=?").bind(nowIso(), row.id).run();
       await store.logActivity("user", "discard_pending", row.type, row.id, row.capture_id, null);
       return J({ id: row.id, status: "discarded" });
     }
-    if (body.action !== "confirm") return err(400, "invalid_action", "action ไม่ถูกต้อง");
-    if (row.status === "unauthorized") return err(403, "blocked", "รายการนี้ถูกบล็อกตามสิทธิ์ เปิดสิทธิ์ใน Settings ก่อน");
-    if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "คำสั่งประเภทนี้ยังไม่รองรับใน Phase 1");
+    if (body.action !== "confirm") return err(400, "invalid_action", "Invalid action.");
+    if (row.status === "unauthorized") return err(403, "blocked", "This item is blocked by your permissions. Allow it in Settings first.");
+    if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "This kind of command isn't supported yet.");
     const proposed = JSON.parse(row.proposed_json);
     const data = { ...proposed.data, ...(body.data || {}) };
     const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "", settings.categories);
     const it = v.items[0];
     const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];
     if (row.type === "event" && !data.end) problems.push("end");
-    if (problems.length) return err(422, "invalid_data", `ข้อมูลยังไม่ครบ: ${problems.join(", ")}`);
+    if (problems.length) return err(422, "invalid_data", `Missing information: ${problems.join(", ")}`);
     const id = await store.insert(row.type, { ...it.data, source_capture_id: row.capture_id, created_by: "ai_confirmed", inferred_fields: proposed.inferred_fields || [] });
-    if (!(await store.get(id))) return err(500, "save_failed", "บันทึกไม่สำเร็จ");
+    if (!(await store.get(id))) return err(500, "save_failed", "Could not save.");
     await db.prepare("UPDATE capture_items SET status='confirmed', record_type=?, record_id=?, updated_at=? WHERE id=?").bind(row.type, id, nowIso(), row.id).run();
     await store.logActivity("user", "confirm_pending", row.type, id, row.capture_id, { pending_id: row.id });
     return J({ id: row.id, status: "confirmed", record_id: id });
@@ -238,17 +243,17 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Undo within window; explicit delete (AGT-04) ----
   if (p[1] === "undo" && method === "POST") {
     const rec = body.record_id && (await store.get(body.record_id));
-    if (!rec) return err(404, "not_found", "ไม่พบรายการ");
-    if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "ย้อนกลับได้เฉพาะรายการที่ AI บันทึก");
-    if (Date.now() - new Date(rec.created_at).getTime() > (settings.undoSeconds + 5) * 1000) return err(409, "undo_window_passed", "เลยเวลาย้อนกลับแล้ว ลบได้จากหน้ารายการ");
+    if (!rec) return err(404, "not_found", "Item not found.");
+    if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "Only items saved by AI can be undone.");
+    if (Date.now() - new Date(rec.created_at).getTime() > (settings.undoSeconds + 5) * 1000) return err(409, "undo_window_passed", "The undo window has passed. You can delete it from the list instead.");
     await softDelete(db, body.record_id, auth.email);
     await store.logActivity("user", "undo", tableFor(body.record_id), body.record_id, rec.source_capture_id, null);
     return J({ record_id: body.record_id, status: "undone" });
   }
   if (p[1] === "records" && p[2] && method === "DELETE") {
-    if (body.confirm !== true) return err(428, "confirmation_required", "ต้องยืนยันการลบ");
+    if (body.confirm !== true) return err(428, "confirmation_required", "Please confirm the delete.");
     const rec = await store.get(p[2]);
-    if (!rec) return err(404, "not_found", "ไม่พบรายการ");
+    if (!rec) return err(404, "not_found", "Item not found.");
     await softDelete(db, p[2], auth.email);
     await store.logActivity("user", "delete", tableFor(p[2]), p[2], null, { snapshot: rec });
     return J({ record_id: p[2], status: "deleted" });
@@ -284,16 +289,16 @@ export async function handleApi(request, env, url, deps = {}) {
     if (d.error) return err(400, "invalid_data", d.error);
     if (d.reference) {
       const dup = await db.prepare("SELECT id FROM transactions WHERE user_email=? AND reference=? AND deleted_at IS NULL").bind(auth.email, d.reference).first();
-      if (dup) return err(409, "duplicate_slip", "สลิปนี้ถูกบันทึกไปแล้ว");
+      if (dup) return err(409, "duplicate_slip", "This slip was already saved.");
     }
     const id = await store.insert("transaction", { ...d, created_by: body.source === "slip" ? "ai_confirmed" : "user" });
     const saved = await store.get(id);
-    if (!saved) return err(500, "save_failed", "บันทึกไม่สำเร็จ");
+    if (!saved) return err(500, "save_failed", "Could not save.");
     return J({ ...saved, amount_thb: saved.amount_satang / 100 }, 201);
   }
   if (p[1] === "transactions" && p[2] && method === "PATCH") {
     const t = await store.get(p[2]);
-    if (!t || tableFor(p[2]) !== "transactions") return err(404, "not_found", "ไม่พบรายการ");
+    if (!t || tableFor(p[2]) !== "transactions") return err(404, "not_found", "Item not found.");
     const category = body.category !== undefined ? toUserCategory(String(body.category), settings.categories) : t.category;
     const description = body.description !== undefined ? (String(body.description).trim().slice(0, 200) || null) : t.description;
     await db.prepare("UPDATE transactions SET category=?, description=?, updated_at=? WHERE id=? AND user_email=?").bind(category, description, nowIso(), p[2], auth.email).run();
@@ -303,15 +308,15 @@ export async function handleApi(request, env, url, deps = {}) {
   }
   if (p[1] === "slips" && p[2] === "read" && method === "POST") {
     const img = parseDataUrl(body.image);
-    if (!img) return err(400, "invalid_image", "รูปไม่ถูกต้อง (JPG/PNG/WebP ไม่เกิน 3MB)");
-    if (visionProviderOf(env) === "none") return err(503, "ai_not_configured", "ยังไม่ได้ตั้งค่า AI สำหรับอ่านสลิป");
+    if (!img) return err(400, "invalid_image", "Invalid image (JPG/PNG/WebP up to 3 MB).");
+    if (visionProviderOf(env) === "none") return err(503, "ai_not_configured", "AI for reading slips is not set up yet.");
     try {
       const proposal = await (deps.readSlip || readSlip)(env, img, settings.categories, deps.fetch);
       await store.logActivity("ai", "slip_read", "transaction", null, null, { amount: proposal.amount, missing: proposal.missing });
       return J(proposal);
     } catch (e) {
       console.error("slip_read_failed", e?.reason || e?.message);
-      return err(502, "slip_unreadable", "AI อ่านสลิปไม่สำเร็จ ลองถ่ายใหม่ให้ชัดขึ้น หรือกรอกเอง");
+      return err(502, "slip_unreadable", "AI couldn't read the slip. Try a sharper photo or enter it yourself.");
     }
   }
 
@@ -322,7 +327,7 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "notion" && p[2] === "status" && method === "GET")
     return J({ configured: notionConfigured(env), ...(await notionStatus(db, auth.email)) });
   if (p[1] === "notion" && p[2] === "sync" && method === "POST") {
-    if (!notionConfigured(env)) return err(503, "notion_not_configured", "ยังไม่ได้เชื่อม Notion");
+    if (!notionConfigured(env)) return err(503, "notion_not_configured", "Notion is not connected.");
     return J(await syncNotionTasks(env, auth.email, deps.fetch));
   }
 
@@ -348,7 +353,7 @@ export async function handleApi(request, env, url, deps = {}) {
       if (body.sensitive && typeof body.sensitive.health === "boolean") s.sensitive = { ...s.sensitive, health: body.sensitive.health };
       if (body.categories !== undefined) {
         const c = cleanCategories(body.categories);
-        if (!c) return err(400, "invalid_categories", "หมวดต้องมี 1–20 หมวด ชื่อละไม่เกิน 20 ตัวอักษร");
+        if (!c) return err(400, "invalid_categories", "Use 1–20 categories, each up to 20 characters.");
         s.categories = c;
       }
       await db.prepare("INSERT INTO settings (user_email,json,updated_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(auth.email, JSON.stringify(s), nowIso()).run();
@@ -356,13 +361,13 @@ export async function handleApi(request, env, url, deps = {}) {
       return J(s);
     }
   }
-  return err(404, "not_found", "ไม่พบ endpoint");
+  return err(404, "not_found", "Endpoint not found.");
 }
 
 async function loadSettings(db, email) {
   const r = await db.prepare("SELECT json FROM settings WHERE user_email=?").bind(email).first();
   const s = r ? JSON.parse(r.json) : {};
-  return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) } };
+  return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) }, categories: englishCategories(s.categories) };
 }
 async function softDelete(db, id, email) {
   await db.prepare(`UPDATE ${tableFor(id)} SET deleted_at=?, updated_at=? WHERE id=? AND user_email=?`).bind(nowIso(), nowIso(), id, email).run();
@@ -372,9 +377,9 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Validates a user-entered (or slip-confirmed) transaction. */
 function cleanTxn(b, categories) {
   const amount = typeof b.amount === "number" ? b.amount : Number(String(b.amount ?? "").replace(/,/g, ""));
-  if (!(amount > 0) || amount >= 1e6 || Math.round(amount * 100) !== Math.round(amount * 100 * 1e6) / 1e6) return { error: "จำนวนเงินไม่ถูกต้อง" };
+  if (!(amount > 0) || amount >= 1e6 || Math.round(amount * 100) !== Math.round(amount * 100 * 1e6) / 1e6) return { error: "Invalid amount." };
   const occurred_at = b.occurred_at || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-  if (!ISO_DAY.test(occurred_at) || Number.isNaN(Date.parse(`${occurred_at}T00:00:00Z`))) return { error: "วันที่ไม่ถูกต้อง" };
+  if (!ISO_DAY.test(occurred_at) || Number.isNaN(Date.parse(`${occurred_at}T00:00:00Z`))) return { error: "Invalid date." };
   const reference = b.reference ? String(b.reference).replace(/\s+/g, "").slice(0, 60) || null : null;
   return { direction: b.direction === "income" ? "income" : "expense", amount: Math.round(amount * 100) / 100, occurred_at, reference,
     category: toUserCategory(String(b.category || ""), categories), description: String(b.description || "").trim().slice(0, 200) || null };
@@ -385,14 +390,15 @@ function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(
 export function scoreTask(t, day) {
   let score = 0; const why = [];
   const dueDay = t.due ? t.due.slice(0, 10) : null;
-  if (t.status === "in_progress") { score += 40; why.push("กำลังทำอยู่"); }
-  if (dueDay && dueDay < day) { score += 100; why.push("เลยกำหนดแล้ว"); }
-  else if (dueDay === day) { score += 80; why.push("ครบกำหนดวันนี้"); }
-  else if (dueDay) { score += 50; why.push(`ครบกำหนด ${dueDay}`); }
-  else { score += 10; why.push("ไม่มีกำหนดส่ง"); }
-  if (t.priority === "high") { score += 30; why.push("ความสำคัญสูง"); }
+  if (t.status === "in_progress") { score += 40; why.push("in progress"); }
+  if (dueDay && dueDay < day) { score += 100; why.push("overdue"); }
+  else if (dueDay === day) { score += 80; why.push("due today"); }
+  else if (dueDay) { score += 50; why.push(`due ${dueDay}`); }
+  else { score += 10; why.push("no due date"); }
+  if (t.priority === "high") { score += 30; why.push("high priority"); }
   else if (t.priority === "medium") score += 10;
-  return { ...t, score, reason: why.join(" · ") };
+  const reason = why.join(" · ");
+  return { ...t, score, reason: reason.charAt(0).toUpperCase() + reason.slice(1) };
 }
 
 async function chatContext(db, email) {

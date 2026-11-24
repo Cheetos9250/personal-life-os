@@ -26,7 +26,7 @@ test("AC-05 end-to-end: multi-intent text → expense in DB (satang), event in i
   assert.equal(tx.status, "saved");
   const row = db.raw.prepare("SELECT * FROM transactions WHERE id=?").get(tx.record_id);
   assert.equal(row.amount_satang, 6500);
-  assert.equal(row.category, "อาหาร"); // mapped onto the default Thai categories
+  assert.equal(row.category, "Food"); // mapped onto the default categories
   assert.equal(row.user_email, ME);
   assert.equal(ev.status, "needs_confirmation");
   assert.match(ev.proposed.start, /T13:00:00\+07:00$/);
@@ -115,7 +115,7 @@ test("tasks: create, start, complete; priority order puts overdue first with rea
   const t = (await call(e, "POST", "/api/tasks", { title: "อ่านบท 3", priority: "high" })).body;
   const today = await call(e, "GET", "/api/today");
   assert.equal(today.body.next_action.id, late.id);
-  assert.match(today.body.next_action.reason, /เลยกำหนด/);
+  assert.match(today.body.next_action.reason, /Overdue/);
   assert.equal((await call(e, "POST", `/api/tasks/${t.id}/action`, { action: "start" })).body.status, "in_progress");
   assert.equal((await call(e, "POST", `/api/tasks/${t.id}/action`, { action: "complete" })).body.status, "done");
   const t2 = await call(e, "GET", "/api/today");
@@ -378,7 +378,7 @@ test("Notion sync is read-only, paginates, maps fields, closes finished tasks, a
   assert.match((await call(e, "GET", "/api/notion/status")).body.last_error, /401/);
   const staleToday = await call(e, "GET", "/api/today");
   assert.match(staleToday.body.notion_sync.last_error, /401/);
-  assert.equal(mapPage(page("p9", "", null)).title, "(ไม่มีชื่อ)");
+  assert.equal(mapPage(page("p9", "", null)).title, "(untitled)");
 });
 
 test("R3/R5: Today exposes fresh import and 24-hour local-hidden audit, without raw error leaks",async()=>{

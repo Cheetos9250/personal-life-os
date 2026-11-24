@@ -41,6 +41,8 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
       NOTION_READ_TOKEN: ${{ secrets.NOTION_READ_TOKEN }}
+      GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -100,6 +102,10 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         run: npx wrangler d1 migrations apply plos-db --remote
 
+      - name: Bundle source code for Gemini (read-only /gemini/code; not committed)
+        if: steps.creds.outputs.ready == 'true'
+        run: node scripts/build-gemini-code.mjs
+
       - name: Deploy Worker
         if: steps.creds.outputs.ready == 'true'
         run: |
@@ -117,6 +123,11 @@ jobs:
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
           if [ -n "$NOTION_READ_TOKEN" ]; then printf '%s' "$NOTION_READ_TOKEN" | npx wrangler secret put NOTION_READ_TOKEN; fi
+          if [ -n "$GEMINI_READ_TOKEN" ]; then
+            printf '%s' "$GEMINI_READ_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GEMINI_READ_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
+          fi
+          if [ -n "$GEMINI_API_KEY" ]; then printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY; fi
 
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
@@ -128,3 +139,10 @@ jobs:
           CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/today")
           echo "Unauthenticated /api/today → $CODE"
           case "$CODE" in 200) echo "::error::API answered without authentication"; exit 1;; esac
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/gemini/summary")
+          echo "Gemini summary without token → $CODE"
+          case "$CODE" in 401|503) ;; *) echo "::error::Gemini endpoint must refuse requests without the token"; exit 1;; esac
+          if [ -n "$GEMINI_READ_TOKEN" ]; then
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GEMINI_READ_TOKEN" "$URL/gemini/summary")
+            echo "Gemini summary with token → $CODE"; test "$CODE" = 200
+          fi

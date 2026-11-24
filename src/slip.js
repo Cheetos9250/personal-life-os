@@ -82,7 +82,7 @@ export async function readSlip(env, img, categories, fetchImpl = fetch, now = ne
     amount: okAmount ? amount : null,
     occurred_at: date,
     time: /^\d{1,2}:\d{2}$/.test(String(raw.time || "")) ? raw.time : null,
-    description: [to ? `โอนให้ ${to}` : null, memo].filter(Boolean).join(" · ") || "รายการจากสลิป",
+    description: [to ? `Transfer to ${to}` : null, memo].filter(Boolean).join(" · ") || "From slip",
     category: toUserCategory(raw.category, categories),
     reference: str(raw.reference, 60)?.replace(/\s+/g, "") || null,
     from_name: str(raw.from_name), to_name: to, bank: str(raw.bank, 40),

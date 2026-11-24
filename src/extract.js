@@ -7,7 +7,7 @@ export const systemPrompt = (cats = CATEGORIES) => `You convert one message from
 Return ONLY a JSON object: {"items":[...]} — no prose, no code fences.
 Each item: {"type", "confidence" (0-1), "evidence_span" (exact substring of the message), "data"}.
 Types and their data:
-- transaction: {"direction":"expense"|"income","amount":number exactly as written in digits,"category":one of ${cats.join("|")} (the user's own categories; pick the closest, e.g. fuel/gas station → น้ำมัน if listed, skincare/cosmetics → สกินแคร์, medicine/pharmacy/doctor → ยา; otherwise the last one),"description","date_phrase":exact words about the date or null,"reference":slip reference number or null}
+- transaction: {"direction":"expense"|"income","amount":number exactly as written in digits,"category":one of ${cats.join("|")} (the user's own categories; pick the closest, e.g. fuel/gas station → Fuel if listed, skincare/cosmetics → Skincare, medicine/pharmacy/doctor → Medicine; otherwise the last one),"description","date_phrase":exact words about the date or null,"reference":slip reference number or null}
 - event (has a start time, e.g. meeting, class, exam, appointment): {"title","date_phrase","time_phrase":exact words about the start time,"time_hint":"HH:MM" only if the time is spelled in words,"end_time_phrase","end_time_hint","location","schedule_type":"fixed"|"flexible"}
 - task (something to do, maybe a deadline, no fixed start time): {"title","due_phrase":exact words about the deadline or null,"priority":"high"|"medium"|"low"|null,"estimated_minutes":number|null}
 - routine_log (something already done for self-care, sleep, food, exercise): {"text"}
@@ -112,8 +112,8 @@ export async function extractWithAI(req, env, fetchImpl = fetch) {
 
 export async function answerWithAI(question, context, env, fetchImpl = fetch) {
   try {
-    const t = await complete(env, "ตอบเป็นภาษาไทยสั้นๆ จากข้อมูลใน <data> เท่านั้น ถ้าข้อมูลไม่พอให้บอกตรงๆ ว่าไม่มีข้อมูล ห้ามเดาตัวเลข",
-      `<data>${JSON.stringify(context)}</data>\n\nคำถาม: ${question}`, { maxTokens: 600, fetchImpl });
+    const t = await complete(env, "Answer briefly in English using only the data in <data>. If the data is not enough, say plainly that there is no data. Never guess numbers.",
+      `<data>${JSON.stringify(context)}</data>\n\nQuestion: ${question}`, { maxTokens: 600, fetchImpl });
     return t.trim() || null;
   } catch { return null; }
 }
@@ -174,20 +174,20 @@ export function extractWithRules(req) {
     if (isIdea) { items.push({ type: "idea", confidence: 0.95, evidence_span: p, data: { text: p.replace(/^(ไอเดีย|idea|จดไว้)[:：]?\s*/i, "") } }); continue; }
     if (isDone) { items.push({ type: "routine_log", confidence: 0.9, evidence_span: p, data: { text: p } }); continue; }
     if (time && resolveTime(time) && !isTask) {
-      const title = p.replace(/\d{1,2}[:.]\d{2}(\s*-\s*\d{1,2}[:.]\d{2})?/g, "").replace(datePhrase || "\u0000", "").replace(/มี|ตอน|เวลา/g, "").trim() || "นัดหมาย";
+      const title = p.replace(/\d{1,2}[:.]\d{2}(\s*-\s*\d{1,2}[:.]\d{2})?/g, "").replace(datePhrase || "\u0000", "").replace(/มี|ตอน|เวลา/g, "").trim() || "Appointment";
       items.push({ type: "event", confidence: 0.9, evidence_span: p, data: { title, date_phrase: datePhrase, time_phrase: time } });
       continue;
     }
     if (money && !isTask && /\D/.test(p.replace(money[0], "").trim() || "x")) {
       const desc = p.replace(money[0], "").replace(/^จ่าย/, "").trim();
-      const income = /(ได้รับเงิน|รับเงิน|โอนเข้ามา|โอนมา|โอนเข้า|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา)/.test(desc);
-      const category = income ? (/เงินเดือน|พาร์ทไทม์/.test(desc) ? "Salary" : "Other")
-        : /น้ำมัน|ปตท|บางจาก|เชลล์|เติมแก๊ส/.test(desc) ? "Fuel"
-        : /สกินแคร์|ครีม|เซรั่ม|โทนเนอร์|กันแดด|โฟมล้างหน้า|มาสก์/.test(desc) ? "Skincare"
-        : /ข้าว|กิน|กาแฟ|ชา|น้ำ|หมู|สลัด|อาหาร|เซเว่น|ขนม/.test(desc) ? "Food"
-        : /วิน|แท็กซี่|รถ|BTS|MRT|จักรยาน|แกร็บ|Grab/i.test(desc) ? "Transport"
+      const income = /(ได้รับเงิน|รับเงิน|โอนเข้ามา|โอนมา|โอนเข้า|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา|\bsalary\b|\bincome\b|\breceived\b|\bgot paid\b)/i.test(desc);
+      const category = income ? (/เงินเดือน|พาร์ทไทม์|salary|part-?time/i.test(desc) ? "Salary" : "Other")
+        : /น้ำมัน|ปตท|บางจาก|เชลล์|เติมแก๊ส|\b(fuel|gas|petrol)\b/i.test(desc) ? "Fuel"
+        : /สกินแคร์|ครีม|เซรั่ม|โทนเนอร์|กันแดด|โฟมล้างหน้า|มาสก์|skincare|serum|cream|toner|sunscreen|cleanser/i.test(desc) ? "Skincare"
+        : /ข้าว|กิน|กาแฟ|ชา|น้ำ|หมู|สลัด|อาหาร|เซเว่น|ขนม|\b(food|lunch|dinner|breakfast|coffee|tea|snack|meal)\b/i.test(desc) ? "Food"
+        : /วิน|แท็กซี่|รถ|BTS|MRT|จักรยาน|แกร็บ|Grab|taxi|bus|train/i.test(desc) ? "Transport"
         : /หนังสือ|เรียน|ถ่ายเอกสาร|ปริ้น/.test(desc) ? "Education"
-        : /ยา|หมอ|คลินิก|โรงพยาบาล/.test(desc) ? "Health" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
+        : /ยา|หมอ|คลินิก|โรงพยาบาล|medicine|pharmacy|doctor|clinic|hospital/i.test(desc) ? "Medicine" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
       items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc } });
       continue;
     }

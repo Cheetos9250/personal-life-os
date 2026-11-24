@@ -96,7 +96,7 @@ test("P3: expired session keeps unsent messages and requires explicit retry afte
   await h.app.flushPendingQueue();
   assert.equal(h.app.state().loginLocked, true);
   assert.equal(h.app.pendingQueue.size, 2);
-  assert.match(h.get("loginPending").textContent, /2 รายการ/);
+  assert.match(h.get("loginPending").textContent, /2 unsent messages/);
   assert.equal(h.get("login").hidden, false);
   h.get("pass").value = "demo";
   await h.get("loginForm").emit("submit");
@@ -140,7 +140,7 @@ test("P2: offline logout warns, blocks UI, then retries and reloads on reconnect
   h.nav.onLine = false;
   await h.get("logout").emit("click");
   assert.equal(h.app.state().logoutPending, true);
-  assert.match(h.get("loginErr").textContent, /ยังยืนยันการออกจากระบบไม่ได้/);
+  assert.match(h.get("loginErr").textContent, /Could not confirm sign-out yet/);
   h.nav.onLine = true; online = true;
   await h.app.finishPendingLogout();
   assert.equal(h.app.state().logoutPending, false);
@@ -177,8 +177,8 @@ test("INTEGRATION: Notion warning is localized and disappears when session is lo
   });
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(h.get("notionWarning").hidden,false);
-  assert.match(h.get("notionWarning").textContent,/Notion ลดลงมาก/);
-  assert.match(h.get("notionWarning").textContent,/3 รายการ/);
+  assert.match(h.get("notionWarning").textContent,/Notion tasks dropped sharply/);
+  assert.match(h.get("notionWarning").textContent,/Hid 3 tasks/);
   await h.get("logout").emit("click");
   assert.equal(h.get("notionWarning").hidden,true);
   assert.equal(h.get("notionWarning").textContent,"");

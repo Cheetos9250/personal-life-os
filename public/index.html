@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -29,33 +29,33 @@
   </defs>
 </svg>
 <div class="shell">
-  <nav class="sidebar" aria-label="เมนูหลัก">
+  <nav class="sidebar" aria-label="Main menu">
     <div class="brand">Life <b>OS</b></div>
-    <button class="nav-item active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>วันนี้</span></button>
-    <button class="nav-item" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>การเงิน</span></button>
-    <button class="nav-item" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>คลังคลิป</span></button>
-    <button class="nav-item" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>เรียน</span></button>
-    <button class="nav-item" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>ชีวิต</span></button>
-    <button class="nav-item" data-view="progress"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg><span>ความคืบหน้า</span></button>
+    <button class="nav-item active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span></button>
+    <button class="nav-item" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>Money</span></button>
+    <button class="nav-item" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>Clips</span></button>
+    <button class="nav-item" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>Study</span></button>
+    <button class="nav-item" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>Life</span></button>
+    <button class="nav-item" data-view="progress"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg><span>Progress</span></button>
     <div class="nav-sep"></div>
-    <button class="nav-item" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>ตั้งค่า &amp; ข้อมูล</span></button>
+    <button class="nav-item" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>Settings &amp; data</span></button>
   </nav>
 
   <main id="main">
     <header class="topbar">
       <div>
-        <h1 id="viewTitle">วันนี้</h1>
-        <div class="date" id="dateLabel">วันนี้</div>
+        <h1 id="viewTitle">Today</h1>
+        <div class="date" id="dateLabel">Today</div>
       </div>
       <div class="topbar-right">
-        <span id="netBadge" class="badge warn" hidden>ออฟไลน์</span>
+        <span id="netBadge" class="badge warn" hidden>Offline</span>
         <span id="stopBadge" class="badge danger" hidden>Emergency Stop</span>
-        <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
+        <button class="icon-btn mobile-only" data-view="more" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
       </div>
     </header>
     <div id="pendingCapture" class="inbox-banner" role="status" hidden>
       <span id="pendingCaptureText"></span>
-      <button type="button" class="btn small" id="retryPending">ลองส่งอีกครั้ง</button>
+      <button type="button" class="btn small" id="retryPending">Send again</button>
     </div>
 
     <section id="view-today" class="view">
@@ -66,95 +66,95 @@
       <div class="card next" id="nextCard"></div>
       <div class="grid">
         <div>
-          <h2>ตารางวันนี้</h2>
+          <h2>Today's schedule</h2>
           <ol class="timeline" id="timeline"></ol>
         </div>
         <div>
-          <h2>งานที่ควรทำ <small id="taskCount"></small></h2>
+          <h2>Tasks to do <small id="taskCount"></small></h2>
           <ul class="tasks" id="tasks"></ul>
-          <details class="done-box"><summary id="doneSummary">ทำเสร็จวันนี้</summary><ul id="doneList" class="plain"></ul></details>
+          <details class="done-box"><summary id="doneSummary">Done today</summary><ul id="doneList" class="plain"></ul></details>
         </div>
       </div>
-      <div class="card stat"><span>ใช้จ่ายวันนี้</span><strong id="spendToday">–</strong></div>
+      <div class="card stat"><span>Spent today</span><strong id="spendToday">–</strong></div>
     </section>
 
     <section id="view-finance" class="view" hidden>
       <div class="month-nav">
-        <button type="button" class="icon-btn" id="finPrev" aria-label="เดือนก่อน">‹</button>
+        <button type="button" class="icon-btn" id="finPrev" aria-label="Previous month">‹</button>
         <strong id="finMonth">–</strong>
-        <button type="button" class="icon-btn" id="finNext" aria-label="เดือนถัดไป">›</button>
+        <button type="button" class="icon-btn" id="finNext" aria-label="Next month">›</button>
       </div>
       <div class="stat-row three">
-        <div class="stat"><span>รายจ่าย</span><strong id="finExpense">–</strong></div>
-        <div class="stat"><span>รายรับ</span><strong id="finIncome">–</strong></div>
-        <div class="stat inv"><span>คงเหลือ</span><strong id="finNet">–</strong></div>
+        <div class="stat"><span>Spent</span><strong id="finExpense">–</strong></div>
+        <div class="stat"><span>Received</span><strong id="finIncome">–</strong></div>
+        <div class="stat inv"><span>Left over</span><strong id="finNet">–</strong></div>
       </div>
 
       <div class="card quick-money">
-        <h2 class="card-title">จดรายการ</h2>
+        <h2 class="card-title">Add an entry</h2>
         <form id="quickMoney" class="quick-row">
-          <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="เช่น กินข้าว 50 · เติมน้ำมัน 500 · เงินเดือน 15000" aria-label="จดรายการเงิน">
-          <button type="submit" class="btn">บันทึก</button>
+          <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="e.g. lunch 50 · fuel 500 · salary 15000" aria-label="Money entry">
+          <button type="submit" class="btn">Save</button>
         </form>
         <p class="why" id="quickMoneyMsg" role="status"></p>
-        <label class="btn ghost slip-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> อัปสลิปให้ AI อ่าน
+        <label class="btn ghost slip-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> Upload a slip for AI to read
           <input type="file" id="slipFile" accept="image/*" hidden>
         </label>
         <form id="slipForm" class="slip-form" hidden>
           <p class="why" id="slipNote"></p>
-          <div class="seg" role="radiogroup" aria-label="ประเภท">
-            <label><input type="radio" name="slipDir" value="expense" checked> รายจ่าย</label>
-            <label><input type="radio" name="slipDir" value="income"> รายรับ</label>
+          <div class="seg" role="radiogroup" aria-label="Type">
+            <label><input type="radio" name="slipDir" value="expense" checked> Expense</label>
+            <label><input type="radio" name="slipDir" value="income"> Income</label>
           </div>
-          <label>จำนวนเงิน (บาท) <input type="text" inputmode="decimal" id="slipAmount" required></label>
-          <label>วันที่ <input type="date" id="slipDate" required></label>
-          <label>หมวด <select id="slipCategory"></select></label>
-          <label>รายละเอียด <input type="text" id="slipDesc" maxlength="200"></label>
+          <label>Amount (THB) <input type="text" inputmode="decimal" id="slipAmount" required></label>
+          <label>Date <input type="date" id="slipDate" required></label>
+          <label>Category <select id="slipCategory"></select></label>
+          <label>Details <input type="text" id="slipDesc" maxlength="200"></label>
           <input type="hidden" id="slipRef">
-          <div class="acts"><button type="submit" class="btn">ยืนยันบันทึก</button><button type="button" class="btn quiet" id="slipCancel">ยกเลิก</button></div>
+          <div class="acts"><button type="submit" class="btn">Confirm and save</button><button type="button" class="btn quiet" id="slipCancel">Cancel</button></div>
         </form>
       </div>
 
       <div class="card">
-        <h2 class="card-title">เงินไปไหนเดือนนี้</h2>
+        <h2 class="card-title">Where the money went</h2>
         <ul class="bars" id="finCats"></ul>
       </div>
       <div class="card">
-        <h2 class="card-title">6 เดือนล่าสุด</h2>
+        <h2 class="card-title">Last 6 months</h2>
         <div class="trend" id="finTrend"></div>
-        <div class="legend"><span class="key out"></span>รายจ่าย <span class="key in"></span>รายรับ</div>
+        <div class="legend"><span class="key out"></span>Spent <span class="key in"></span>Received</div>
       </div>
       <div class="card">
-        <h2 class="card-title">รายการ</h2>
+        <h2 class="card-title">Entries</h2>
         <ul class="plain list txn-list" id="finList"></ul>
       </div>
 
       <div class="card balance-section">
-        <h2 class="card-title">บัญชีและยอดเงินคงเหลือ</h2>
-        <p class="why">ยอดที่บันทึกล่าสุด ไม่ใช่ยอดปัจจุบันของธนาคาร และไม่ถูกปรับตามรายรับรายจ่ายอัตโนมัติ</p>
+        <h2 class="card-title">Accounts and balances</h2>
+        <p class="why">These are the last balances you recorded, not live bank balances. They are not adjusted by income or expenses.</p>
         <div class="stat-row">
-          <div><span>รวมยอดที่บันทึกล่าสุด (บาท)</span><strong id="balanceKnownTotal">–</strong></div>
-          <div><span>บัญชีที่มียอด</span><strong id="balanceKnownCount">–</strong></div>
+          <div><span>Total last recorded (THB)</span><strong id="balanceKnownTotal">–</strong></div>
+          <div><span>Accounts with a balance</span><strong id="balanceKnownCount">–</strong></div>
         </div>
         <ul id="balanceAccountList" class="plain list"></ul>
         <form id="balanceAccountForm" class="balance-form">
-          <h3>เพิ่มบัญชี</h3>
-          <label>ชื่อบัญชี <input type="text" id="balanceAccountName" maxlength="60" autocomplete="off" placeholder="เช่น เงินสด, บัญชีออมทรัพย์" required></label>
-          <label>ประเภท <select id="balanceAccountKind" required>
-            <option value="cash">เงินสด</option><option value="bank">ธนาคาร</option>
-            <option value="ewallet">กระเป๋าเงินอิเล็กทรอนิกส์</option>
+          <h3>Add an account</h3>
+          <label>Account name <input type="text" id="balanceAccountName" maxlength="60" autocomplete="off" placeholder="e.g. Cash, Savings" required></label>
+          <label>Type <select id="balanceAccountKind" required>
+            <option value="cash">Cash</option><option value="bank">Bank</option>
+            <option value="ewallet">E-wallet</option>
           </select></label>
-          <button type="submit" class="btn">เพิ่มบัญชี</button>
+          <button type="submit" class="btn">Add account</button>
         </form>
         <form id="balanceSnapshotForm" class="balance-form">
-          <h3>บันทึกยอดคงเหลือ (ไม่ใช่รายรับ)</h3>
-          <label>เลือกบัญชี <select id="balanceAccount" required><option value="">เลือกบัญชีก่อน</option></select></label>
-          <label>ยอดคงเหลือ ณ เวลาที่บันทึก (บาท)
+          <h3>Record a balance (not income)</h3>
+          <label>Account <select id="balanceAccount" required><option value="">Choose an account first</option></select></label>
+          <label>Balance right now (THB)
             <input type="text" inputmode="decimal" id="balanceAmount" maxlength="12" autocomplete="off" placeholder="749.11" required>
           </label>
-          <button type="submit" class="btn">ตรวจและยืนยันยอด</button>
+          <button type="submit" class="btn">Check and confirm</button>
         </form>
-        <h3>ประวัติยอดคงเหลือของบัญชีที่เลือก</h3>
+        <h3>Balance history for this account</h3>
         <ul id="balanceHistory" class="plain list"></ul>
         <p id="balanceMessage" role="status" class="why"></p>
       </div>
@@ -162,20 +162,20 @@
 
     <section id="view-clips" class="view" hidden>
       <div class="card">
-        <h2 class="card-title">เซฟคลิปใหม่</h2>
+        <h2 class="card-title">Save a clip</h2>
         <form id="clipForm" class="clip-form">
-          <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="วางลิงก์ TikTok / YouTube / IG / Facebook" aria-label="ลิงก์คลิป" required>
-          <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="โน้ตสั้นๆ (ไม่ใส่ก็ได้) ช่วยให้ AI สรุปแม่นขึ้น" aria-label="โน้ต">
-          <button type="submit" class="btn">เซฟ + ให้ AI สรุป</button>
+          <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="Paste a TikTok / YouTube / IG / Facebook link" aria-label="Clip link" required>
+          <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="Short note (optional) to help the AI summary" aria-label="Note">
+          <button type="submit" class="btn">Save + summarise</button>
         </form>
         <p class="why" id="clipMsg" role="status"></p>
       </div>
       <div class="clip-tools">
-        <input type="search" id="clipSearch" placeholder="ค้นหาคลิป…" aria-label="ค้นหาคลิป">
+        <input type="search" id="clipSearch" placeholder="Search clips…" aria-label="Search clips">
         <div class="chips" id="clipFilters">
-          <button type="button" class="chip active" data-clip-status="">ทั้งหมด</button>
-          <button type="button" class="chip" data-clip-status="new">ยังไม่ดู</button>
-          <button type="button" class="chip" data-clip-status="done">ดูแล้ว</button>
+          <button type="button" class="chip active" data-clip-status="">All</button>
+          <button type="button" class="chip" data-clip-status="new">Unwatched</button>
+          <button type="button" class="chip" data-clip-status="done">Watched</button>
         </div>
       </div>
       <ul class="clips" id="clipList"></ul>
@@ -187,32 +187,32 @@
 
     <section id="view-more" class="view" hidden>
       <div class="card">
-        <h2>สิทธิ์ของ AI</h2>
-        <label class="row"><span>Emergency Stop<br><small>ทุกอย่างต้องกดยืนยันก่อนบันทึก</small></span><input type="checkbox" id="setStop"></label>
-        <label class="row"><span>บันทึกรายจ่ายอัตโนมัติถ้าต่ำกว่า (บาท)</span><input type="number" id="setLimit" min="0" max="100000" step="50"></label>
-        <label class="row"><span>เวลากดย้อนกลับ (วินาที)</span><input type="number" id="setUndo" min="5" max="60"></label>
-        <label class="row"><span>ความยาวนัดหมายเมื่อไม่ระบุเวลาจบ (นาที)</span><input type="number" id="setEvMin" min="15" max="240" step="15"></label>
-        <button class="btn" id="saveSettings">บันทึกการตั้งค่า</button>
+        <h2>AI permissions</h2>
+        <label class="row"><span>Emergency Stop<br><small>Everything needs your confirmation before saving</small></span><input type="checkbox" id="setStop"></label>
+        <label class="row"><span>Auto-save expenses below (THB)</span><input type="number" id="setLimit" min="0" max="100000" step="50"></label>
+        <label class="row"><span>Undo window (seconds)</span><input type="number" id="setUndo" min="5" max="60"></label>
+        <label class="row"><span>Event length when no end time is given (minutes)</span><input type="number" id="setEvMin" min="15" max="240" step="15"></label>
+        <button class="btn" id="saveSettings">Save settings</button>
       </div>
       <div class="card">
-        <h2>หมวดรายจ่าย/รายรับ</h2>
-        <p class="why">AI จะจัดหมวดจากรายการนี้ให้อัตโนมัติ รายการเก่าไม่เปลี่ยนหมวดเมื่อแก้ชื่อ</p>
+        <h2>Categories</h2>
+        <p class="why">AI sorts entries into these categories. Renaming does not change old entries.</p>
         <div class="chips" id="catChips"></div>
         <form id="catForm" class="quick-row">
-          <input type="text" id="catNew" maxlength="20" autocomplete="off" placeholder="เพิ่มหมวด เช่น ชานม" aria-label="หมวดใหม่">
-          <button type="submit" class="btn ghost">เพิ่ม</button>
+          <input type="text" id="catNew" maxlength="20" autocomplete="off" placeholder="New category, e.g. Bubble tea" aria-label="New category">
+          <button type="submit" class="btn ghost">Add</button>
         </form>
       </div>
       <div class="card">
-        <h2>Notion (อ่านอย่างเดียว)</h2>
+        <h2>Notion (read-only)</h2>
         <p class="why" id="notionStatus">–</p>
-        <button class="btn ghost" id="notionSync" hidden>ซิงก์ตอนนี้</button>
+        <button class="btn ghost" id="notionSync" hidden>Sync now</button>
       </div>
       <div class="card">
-        <h2>ข้อมูลของฉัน</h2>
-        <a class="btn ghost" href="/api/export" download>ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a>
-        <button class="btn quiet" id="logout">ออกจากระบบเครื่องนี้</button>
-        <button class="btn quiet" id="logoutAll">ออกจากระบบทุกเครื่อง</button>
+        <h2>My data</h2>
+        <a class="btn ghost" href="/api/export" download>Download all data (JSON)</a>
+        <button class="btn quiet" id="logout">Sign out on this device</button>
+        <button class="btn quiet" id="logoutAll">Sign out everywhere</button>
       </div>
       <div class="card">
         <h2>Activity Log</h2>
@@ -224,35 +224,35 @@
   <aside class="capture-panel" id="capturePanel" aria-label="Quick Capture">
     <div class="sheet-handle mobile-only"></div>
     <div class="capture-head">
-      <h2>บอก AI</h2>
-      <button class="icon-btn mobile-only" id="closeCapture" aria-label="ปิด"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <h2>Tell AI</h2>
+      <button class="icon-btn mobile-only" id="closeCapture" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="feed" id="feed">
-      <p class="hint">พิมพ์ได้เลย เช่น <em>กินข้าว 65 วันนี้มีประชุมตอน 13:00</em><br>หรือถาม <em>เดือนนี้ใช้เงินไปเท่าไหร่</em></p>
+      <p class="hint">Just type, e.g. <em>lunch 65, meeting today at 13:00</em><br>or ask <em>how much did I spend this month?</em></p>
     </div>
     <form class="composer" id="composer">
-      <textarea id="input" rows="2" maxlength="2000" autocomplete="off" autocorrect="off" placeholder="พิมพ์สิ่งที่อยากบันทึก หรือถามอะไรก็ได้" aria-label="ข้อความ"></textarea>
-      <button class="send" type="submit" aria-label="ส่ง">ส่ง</button>
+      <textarea id="input" rows="2" maxlength="2000" autocomplete="off" autocorrect="off" placeholder="Type something to save, or ask anything" aria-label="Message"></textarea>
+      <button class="send" type="submit" aria-label="Send">Send</button>
     </form>
-    <div class="kbd-hint desktop-only">Ctrl/⌘ + K เพื่อเปิดจากทุกหน้า</div>
+    <div class="kbd-hint desktop-only">Ctrl/⌘ + K opens this from any page</div>
   </aside>
 
-  <nav class="bottombar mobile-only" aria-label="เมนูหลัก">
-    <button class="tab active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>วันนี้</span></button>
-    <button class="tab" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>การเงิน</span></button>
-    <button class="fab" id="openCapture" aria-label="บอก AI"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
-    <button class="tab" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>คลิป</span></button>
-    <button class="tab" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>เรียน</span></button>
+  <nav class="bottombar mobile-only" aria-label="Main menu">
+    <button class="tab active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>Today</span></button>
+    <button class="tab" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>Money</span></button>
+    <button class="fab" id="openCapture" aria-label="Tell AI"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button class="tab" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>Clips</span></button>
+    <button class="tab" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>Study</span></button>
   </nav>
   <div class="scrim mobile-only" id="scrim" hidden></div>
 </div>
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm">
     <div class="brand-big">Life <b>OS</b></div>
-    <p>ใส่รหัสผ่านของแอป</p>
-    <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
-    <label class="row"><span>ใช้คอมสาธารณะ (แนะนำ)<small>เซสชันหมดอายุใน 2 ชั่วโมง และไม่สร้างคุกกี้ถาวร</small></span><input type="checkbox" id="publicDevice" checked></label>
-    <button class="btn" type="submit">เข้าสู่ระบบ</button>
+    <p>Enter the app passphrase</p>
+    <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="Passphrase">
+    <label class="row"><span>Public computer (recommended)<small>Session ends after 2 hours and no lasting cookie is stored</small></span><input type="checkbox" id="publicDevice" checked></label>
+    <button class="btn" type="submit">Sign in</button>
     <div class="login-err" id="loginErr" role="alert"></div>
     <p id="loginPending" role="status" hidden></p>
   </form>

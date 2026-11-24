@@ -1,12 +1,17 @@
-// User-editable spending categories (Thai). Older records may still hold the English
-// keys from the Notion import; they are mapped for display and AI fallback, never rewritten.
-export const DEFAULT_CATEGORIES = Object.freeze(["อาหาร", "เดินทาง", "น้ำมัน", "สกินแคร์", "ยา", "เงินเดือน", "อื่นๆ"]);
+// User-editable spending categories (English UI). Older records may hold Thai names from v1 or
+// English keys from the Notion import; both are mapped for display and AI fallback, never rewritten.
+export const DEFAULT_CATEGORIES = Object.freeze(["Food", "Transport", "Fuel", "Skincare", "Medicine", "Salary", "Other"]);
 export const LEGACY_LABEL = Object.freeze({
-  Food: "อาหาร", Drink: "อาหาร", Transport: "เดินทาง", Fuel: "น้ำมัน", Skincare: "สกินแคร์",
-  Health: "ยา", Shopping: "ช้อปปิ้ง", Bills: "ค่าบิล", Education: "การเรียน", Salary: "เงินเดือน", Other: "อื่นๆ",
+  Drink: "Food", Health: "Medicine",
+  "อาหาร": "Food", "เดินทาง": "Transport", "น้ำมัน": "Fuel", "สกินแคร์": "Skincare", "ยา": "Medicine",
+  "เงินเดือน": "Salary", "อื่นๆ": "Other", "ช้อปปิ้ง": "Shopping", "ค่าบิล": "Bills", "การเรียน": "Education",
 });
-export const displayCategory = (c) => LEGACY_LABEL[c] || c || "อื่นๆ";
-export const fallbackCategory = (list) => (list.includes("อื่นๆ") ? "อื่นๆ" : list[list.length - 1]);
+export const displayCategory = (c) => LEGACY_LABEL[c] || c || "Other";
+export const fallbackCategory = (list) => (list.includes("Other") ? "Other" : list[list.length - 1]);
+
+/** A stored category list with old Thai default names shown in English. */
+export const englishCategories = (list) =>
+  Array.isArray(list) && list.length ? [...new Set(list.map((c) => displayCategory(String(c))))] : [...DEFAULT_CATEGORIES];
 
 /** Maps any model/rule output onto the user's own list. */
 export function toUserCategory(c, list) {

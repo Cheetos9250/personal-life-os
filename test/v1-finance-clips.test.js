@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
-import { toUserCategory, cleanCategories } from "../src/core/categories.js";
+import { toUserCategory, cleanCategories, englishCategories } from "../src/core/categories.js";
 import { slipDate, parseDataUrl, readSlip } from "../src/slip.js";
 import { cleanUrl, platformOf, firstUrl } from "../src/clips.js";
 import { extractWithRules } from "../src/extract.js";
@@ -20,14 +20,15 @@ async function call(e, method, path, body, deps) {
 const aiReturning = (obj) => ({ run: async () => ({ response: JSON.stringify(obj) }) });
 const noNet = async () => { throw new Error("offline"); };
 
-test("categories: legacy keys map onto the user's Thai list; unknown falls back to อื่นๆ", () => {
-  const list = ["อาหาร", "เดินทาง", "น้ำมัน", "สกินแคร์", "ยา", "อื่นๆ"];
-  assert.equal(toUserCategory("Food", list), "อาหาร");
-  assert.equal(toUserCategory("Fuel", list), "น้ำมัน");
-  assert.equal(toUserCategory("Health", list), "ยา");
-  assert.equal(toUserCategory("Bills", list), "อื่นๆ");
-  assert.equal(toUserCategory("สกินแคร์", list), "สกินแคร์");
-  assert.equal(cleanCategories(["  อาหาร ", "อาหาร", "ชานม"]).join(), "อาหาร,ชานม");
+test("categories: legacy and old Thai names map onto the user's list; unknown falls back to Other", () => {
+  const list = ["Food", "Transport", "Fuel", "Skincare", "Medicine", "Other"];
+  assert.equal(toUserCategory("Food", list), "Food");
+  assert.equal(toUserCategory("น้ำมัน", list), "Fuel");
+  assert.equal(toUserCategory("Health", list), "Medicine");
+  assert.equal(toUserCategory("Bills", list), "Other");
+  assert.equal(toUserCategory("สกินแคร์", list), "Skincare");
+  assert.equal(cleanCategories(["  Food ", "Food", "Bubble tea"]).join(), "Food,Bubble tea");
+  assert.deepEqual(englishCategories(["อาหาร", "ชานม", "อื่นๆ"]), ["Food", "ชานม", "Other"]);
   assert.equal(cleanCategories([]), null);
   assert.equal(cleanCategories(["x".repeat(21)]), null);
 });
@@ -38,23 +39,23 @@ test("rules: fuel and skincare are not mistaken for food", () => {
   assert.equal(cat("ซื้อกันแดด 390"), "Skincare");
 });
 
-test("quick entry 'เติมน้ำมัน 500' is saved under น้ำมัน", async () => {
+test("quick entry 'เติมน้ำมัน 500' is saved under Fuel", async () => {
   const db = makeD1(); const e = env(db);
   const r = await call(e, "POST", "/api/captures", { text: "เติมน้ำมัน 500", idempotency_key: "key-fuel-0001" });
   assert.equal(r.body.items[0].status, "saved");
-  assert.equal(db.raw.prepare("SELECT category FROM transactions").get().category, "น้ำมัน");
+  assert.equal(db.raw.prepare("SELECT category FROM transactions").get().category, "Fuel");
 });
 
 test("settings: categories are editable and validated; AI prompt uses them", async () => {
   const db = makeD1(); const e = env(db);
   const bad = await call(e, "PUT", "/api/settings", { categories: [] });
   assert.equal(bad.status, 400);
-  const ok = await call(e, "PUT", "/api/settings", { categories: ["อาหาร", "ชานม", "อื่นๆ"] });
-  assert.deepEqual(ok.body.categories, ["อาหาร", "ชานม", "อื่นๆ"]);
+  const ok = await call(e, "PUT", "/api/settings", { categories: ["Food", "Bubble tea", "Other"] });
+  assert.deepEqual(ok.body.categories, ["Food", "Bubble tea", "Other"]);
   let seen = null;
   await call(e, "POST", "/api/captures", { text: "ชานม 45", idempotency_key: "key-tea-00001" },
     { extract: async (req) => { seen = req.categories; return { schema_version: "cap.v1", items: [] }; } });
-  assert.deepEqual(seen, ["อาหาร", "ชานม", "อื่นๆ"]);
+  assert.deepEqual(seen, ["Food", "Bubble tea", "Other"]);
 });
 
 test("manual transaction + slip reference dedupe + month summary with trend", async () => {
@@ -63,7 +64,7 @@ test("manual transaction + slip reference dedupe + month summary with trend", as
   const a = await call(e, "POST", "/api/transactions", { amount: 120, category: "สกินแคร์", description: "โทนเนอร์", occurred_at: day });
   assert.equal(a.status, 201); assert.equal(a.body.amount_satang, 12000);
   const s1 = await call(e, "POST", "/api/transactions", { amount: "1,250.50", category: "Food", reference: "REF 001", source: "slip", occurred_at: day });
-  assert.equal(s1.status, 201); assert.equal(s1.body.category, "อาหาร"); assert.equal(s1.body.created_by, "ai_confirmed");
+  assert.equal(s1.status, 201); assert.equal(s1.body.category, "Food"); assert.equal(s1.body.created_by, "ai_confirmed");
   const s2 = await call(e, "POST", "/api/transactions", { amount: 1250.5, reference: "REF001", source: "slip", occurred_at: day });
   assert.equal(s2.status, 409);
   await call(e, "POST", "/api/transactions", { amount: 15000, direction: "income", category: "เงินเดือน", occurred_at: day });
@@ -73,20 +74,20 @@ test("manual transaction + slip reference dedupe + month summary with trend", as
   assert.equal(m.body.expense_thb, 1370.5);
   assert.equal(m.body.income_thb, 15000);
   assert.equal(m.body.net_thb, 13629.5);
-  assert.deepEqual(Object.keys(m.body.by_category_thb), ["อาหาร", "สกินแคร์"], "sorted, largest first");
+  assert.deepEqual(Object.keys(m.body.by_category_thb), ["Food", "Skincare"], "sorted, largest first");
   assert.equal(m.body.trend.length, 6);
   assert.equal(m.body.trend[5].expense_thb, 1370.5);
-  const edit = await call(e, "PATCH", `/api/transactions/${a.body.id}`, { category: "ยา" });
-  assert.equal(edit.body.category, "ยา");
+  const edit = await call(e, "PATCH", `/api/transactions/${a.body.id}`, { category: "Medicine" });
+  assert.equal(edit.body.category, "Medicine");
 });
 
-test("legacy English categories are shown in Thai and merged", async () => {
+test("old Thai v1 categories are shown in English and merged", async () => {
   const db = makeD1(); const e = env(db);
   const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  db.raw.prepare("INSERT INTO transactions (id,user_email,direction,amount_satang,category,occurred_at,created_by,created_at,updated_at) VALUES ('txn_old',?, 'expense', 5000, 'Food', ?, 'user', ?, ?)").run(ME, day, day, day);
-  await call(e, "POST", "/api/transactions", { amount: 20, category: "อาหาร", occurred_at: day });
+  db.raw.prepare("INSERT INTO transactions (id,user_email,direction,amount_satang,category,occurred_at,created_by,created_at,updated_at) VALUES ('txn_old',?, 'expense', 5000, 'อาหาร', ?, 'user', ?, ?)").run(ME, day, day, day);
+  await call(e, "POST", "/api/transactions", { amount: 20, category: "Food", occurred_at: day });
   const m = await call(e, "GET", `/api/transactions?month=${day.slice(0, 7)}`);
-  assert.deepEqual(m.body.by_category_thb, { "อาหาร": 70 });
+  assert.deepEqual(m.body.by_category_thb, { "Food": 70 });
 });
 
 test("slip: Buddhist-era dates, image validation, proposal never saves", async () => {
@@ -96,8 +97,8 @@ test("slip: Buddhist-era dates, image validation, proposal never saves", async (
   assert.equal(parseDataUrl("data:image/gif;base64,AAAA"), null);
   assert.ok(parseDataUrl("data:image/jpeg;base64,/9j/AAAA"));
   const e = { AI: aiReturning({ is_slip: true, amount: "1,250.00", day: 24, month: 11, year: 69, time: "13:05", to_name: "ร้านข้าวมันไก่", reference: "0123 ABC", category: "Food" }) };
-  const p = await readSlip(e, { mediaType: "image/jpeg", data: "AAAA" }, ["อาหาร", "อื่นๆ"]);
-  assert.equal(p.amount, 1250); assert.equal(p.occurred_at, "2026-11-24"); assert.equal(p.category, "อาหาร");
+  const p = await readSlip(e, { mediaType: "image/jpeg", data: "AAAA" }, ["Food", "Other"]);
+  assert.equal(p.amount, 1250); assert.equal(p.occurred_at, "2026-11-24"); assert.equal(p.category, "Food");
   assert.equal(p.reference, "0123ABC"); assert.deepEqual(p.missing, []);
   const db = makeD1();
   const r = await call(env(db, { AI: e.AI }), "POST", "/api/slips/read", { image: "data:image/jpeg;base64,/9j/AAAA" });
@@ -125,7 +126,7 @@ test("clips: save summarises immediately; duplicate, search, mark done, retry, d
     if (String(u).startsWith("https://www.tiktok.com/oembed")) return new Response(JSON.stringify({ title: "3 วิธีทาเซรั่มให้ซึม #skincare", author_name: "nana" }), { headers: { "content-type": "application/json" } });
     throw new Error("offline");
   };
-  const e = env(db, { AI: aiReturning({ summary: "สอนทาเซรั่ม 3 ขั้นตอน", key_points: ["ล้างหน้า", "ตบเบาๆ"], tags: ["#skincare"], topic: "สกินแคร์" }) });
+  const e = env(db, { AI: aiReturning({ summary: "สอนทาเซรั่ม 3 ขั้นตอน", key_points: ["ล้างหน้า", "ตบเบาๆ"], tags: ["#skincare"], topic: "Skincare" }) });
   const r = await call(e, "POST", "/api/clips", { url: "แชร์ https://www.tiktok.com/@nana/video/1?is_from_webapp=1", note: "ลองทำคืนนี้" }, { fetch: fetchImpl });
   assert.equal(r.status, 201);
   assert.equal(r.body.clip.platform, "tiktok");
@@ -133,7 +134,7 @@ test("clips: save summarises immediately; duplicate, search, mark done, retry, d
   assert.equal(r.body.clip.caption, "3 วิธีทาเซรั่มให้ซึม #skincare");
   assert.equal(r.body.clip.ai_status, "ok");
   assert.deepEqual(r.body.clip.tags, ["skincare"]);
-  assert.equal(r.body.clip.topic, "สกินแคร์");
+  assert.equal(r.body.clip.topic, "Skincare");
   const dup = await call(e, "POST", "/api/clips", { url: "https://www.tiktok.com/@nana/video/1" }, { fetch: fetchImpl });
   assert.equal(dup.status, 409); assert.equal(dup.body.duplicate, true);
   assert.equal((await call(e, "POST", "/api/clips", { url: "not a link" })).status, 400);

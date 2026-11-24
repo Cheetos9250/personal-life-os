@@ -2,7 +2,7 @@
 // A slip is only read by AI; the user checks the form and taps confirm before anything is saved.
 const bkkMonth = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
 const shiftMonth = (m, n) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
-const monthLabel = (m, style = "long") => new Date(`${m}-15T00:00:00Z`).toLocaleDateString("th-TH", { month: style, year: style === "long" ? "numeric" : undefined });
+const monthLabel = (m, style = "long") => new Date(`${m}-15T00:00:00Z`).toLocaleDateString("en-GB", { month: style, year: style === "long" ? "numeric" : undefined });
 
 export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
   const $ = (s) => document.querySelector(s);
@@ -24,17 +24,17 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
       return `<li><span class="cat">${esc(k)}</span>
         <span class="track"><span class="bar" style="width:${pct}%"></span></span>
         <span class="v">${thb(v)} <small>${pct}%</small></span></li>`;
-    }).join("") : `<li class="empty-row">ยังไม่มีรายจ่ายเดือนนี้</li>`;
+    }).join("") : `<li class="empty-row">No spending this month yet</li>`;
     const trend = d.trend || [];
     const max = Math.max(1, ...trend.flatMap((t) => [t.expense_thb, t.income_thb]));
-    $("#finTrend").innerHTML = trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: จ่าย ${thb(t.expense_thb)} · รับ ${thb(t.income_thb)}">
+    $("#finTrend").innerHTML = trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: spent ${thb(t.expense_thb)} · received ${thb(t.income_thb)}">
       <div class="pair"><span class="b out" style="height:${(t.expense_thb / max) * 100}%"></span><span class="b in" style="height:${(t.income_thb / max) * 100}%"></span></div>
       <small>${esc(monthLabel(t.month, "short"))}</small></div>`).join("");
     $("#finList").innerHTML = d.transactions.map((t) => `<li><span><b class="desc">${esc(t.description || t.category)}</b>
-        <small>${esc(t.occurred_at.slice(8))}/${esc(t.occurred_at.slice(5, 7))} · <button type="button" class="chip mini" data-edit-cat="${esc(t.id)}" aria-label="เปลี่ยนหมวด">${esc(t.category)} ▾</button>${t.reference ? " · สลิป" : ""}</small></span>
+        <small>${esc(t.occurred_at.slice(8))}/${esc(t.occurred_at.slice(5, 7))} · <button type="button" class="chip mini" data-edit-cat="${esc(t.id)}" aria-label="Change category">${esc(t.category)} ▾</button>${t.reference ? " · slip" : ""}</small></span>
       <b class="amt ${t.direction}">${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b>
-      <button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="ลบรายการ ${esc(t.description || t.category)} ${thb(t.amount_thb)}">ลบ</button></li>`).join("")
-      || `<li class="empty-row">ยังไม่มีรายการ ลองพิมพ์ “กินข้าว 50” ด้านบน</li>`;
+      <button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="Delete ${esc(t.description || t.category)} ${thb(t.amount_thb)}">Delete</button></li>`).join("")
+      || `<li class="empty-row">No entries yet. Try typing “lunch 50” above.</li>`;
     fillCategorySelect($("#slipCategory"));
   }
   function fillCategorySelect(sel, value) {
@@ -53,24 +53,24 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     fillCategorySelect(sel, b.textContent.replace(" ▾", ""));
     b.replaceWith(sel); sel.focus();
     sel.addEventListener("change", async () => {
-      try { await api(`/api/transactions/${encodeURIComponent(b.dataset.editCat)}`, { method: "PATCH", body: { category: sel.value } }); toast("เปลี่ยนหมวดแล้ว"); }
+      try { await api(`/api/transactions/${encodeURIComponent(b.dataset.editCat)}`, { method: "PATCH", body: { category: sel.value } }); toast("Category changed"); }
       catch (err) { toast(err.message); }
       load().catch(() => {});
     });
     sel.addEventListener("blur", () => setTimeout(() => load().catch(() => {}), 150));
   });
 
-  // Quick entry goes through the same AI capture pipeline as "บอก AI".
+  // Quick entry goes through the same AI capture pipeline as "Tell AI".
   $("#quickMoney").addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = $("#quickMoneyText").value.trim(); if (!text) return;
-    const msg = $("#quickMoneyMsg"); msg.textContent = "กำลังบันทึก…";
+    const msg = $("#quickMoneyMsg"); msg.textContent = "Saving…";
     try {
       const r = await api("/api/captures", { method: "POST", body: { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString(), source: "finance_quick" } });
       const saved = (r.items || []).filter((i) => i.status === "saved" && i.type === "transaction");
       const pending = (r.items || []).filter((i) => ["needs_confirmation", "needs_info", "needs_approval"].includes(i.status));
-      msg.textContent = saved.length ? `บันทึกแล้ว ✓ ${saved.map((i) => `${i.data.description || i.data.category} ${thb(i.data.amount)} (${i.data.category})`).join(", ")}`
-        : pending.length ? "รอคุณยืนยัน — กด + แล้วดูรายการรอตรวจ" : r.items?.[0]?.status === "not_recorded" ? "นี่คือยอดคงเหลือ ไม่ได้บันทึกเป็นรายรับ/รายจ่าย" : "ไม่พบจำนวนเงินในข้อความ";
+      msg.textContent = saved.length ? `Saved ✓ ${saved.map((i) => `${i.data.description || i.data.category} ${thb(i.data.amount)} (${i.data.category})`).join(", ")}`
+        : pending.length ? "Waiting for you to confirm. Tap + to see items to review." : r.items?.[0]?.status === "not_recorded" ? "That is a balance, so it was not saved as income or expense." : "No amount found in the text";
       if (saved.length || pending.length) $("#quickMoneyText").value = "";
       load().catch(() => {});
     } catch (err) { msg.textContent = err.message; }
@@ -91,7 +91,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     const file = e.target.files?.[0]; e.target.value = "";
     if (!file) return;
     const form = $("#slipForm"), note = $("#slipNote");
-    form.hidden = false; note.textContent = "AI กำลังอ่านสลิป…";
+    form.hidden = false; note.textContent = "AI is reading the slip…";
     form.querySelectorAll("input,select,button").forEach((x) => (x.disabled = true));
     try {
       const p = await api("/api/slips/read", { method: "POST", body: { image: await shrink(file) } });
@@ -101,12 +101,12 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
       $("#slipDesc").value = p.description || ""; $("#slipRef").value = p.reference || "";
       fillCategorySelect($("#slipCategory"), p.category);
       form.querySelector(`input[name=slipDir][value=${p.direction === "income" ? "income" : "expense"}]`).checked = true;
-      note.textContent = !p.is_slip ? "รูปนี้อาจไม่ใช่สลิป ตรวจข้อมูลให้ดีก่อนบันทึก"
-        : p.missing.length ? "AI อ่านบางช่องไม่ออก กรอกเพิ่มแล้วกดยืนยัน" : "ตรวจข้อมูลที่ AI อ่าน แล้วกดยืนยัน";
+      note.textContent = !p.is_slip ? "This may not be a slip. Check carefully before saving."
+        : p.missing.length ? "AI could not read some fields. Fill them in and confirm." : "Check what AI read, then confirm.";
     } catch (err) {
       form.querySelectorAll("input,select,button").forEach((x) => (x.disabled = false));
       fillCategorySelect($("#slipCategory"));
-      note.textContent = `${err.message} — กรอกเองได้ด้านล่าง`;
+      note.textContent = `${err.message} You can fill it in below.`;
     }
   });
   $("#slipCancel").addEventListener("click", () => { $("#slipForm").hidden = true; });
@@ -117,7 +117,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
         category: $("#slipCategory").value, description: $("#slipDesc").value, reference: $("#slipRef").value || null,
         direction: document.querySelector("input[name=slipDir]:checked")?.value } });
       if (r?.error) throw new Error(r.message);
-      $("#slipForm").hidden = true; toast("บันทึกจากสลิปแล้ว ✓");
+      $("#slipForm").hidden = true; toast("Saved from slip ✓");
       month = (r.occurred_at || "").slice(0, 7) || month;
       load().catch(() => {});
     } catch (err) { toast(err.message); }
@@ -130,7 +130,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
   }
   function renderCategories(list) {
     categories = list;
-    $("#catChips").innerHTML = list.map((c) => `<span class="chip">${esc(c)} <button type="button" data-cat-del="${esc(c)}" aria-label="ลบหมวด ${esc(c)}">×</button></span>`).join("");
+    $("#catChips").innerHTML = list.map((c) => `<span class="chip">${esc(c)} <button type="button" data-cat-del="${esc(c)}" aria-label="Remove category ${esc(c)}">×</button></span>`).join("");
   }
   $("#catChips").addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-cat-del]");
@@ -140,9 +140,9 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
   $("#catForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const v = $("#catNew").value.trim(); if (!v) return;
-    const list = categories.filter((c) => c !== "อื่นๆ"); list.push(v);
-    if (categories.includes("อื่นๆ")) list.push("อื่นๆ"); // keep the fallback last
-    saveCategories(list).then(() => { $("#catNew").value = ""; toast("เพิ่มหมวดแล้ว"); }).catch((err) => toast(err.message));
+    const list = categories.filter((c) => c !== "Other"); list.push(v);
+    if (categories.includes("Other")) list.push("Other"); // keep the fallback last
+    saveCategories(list).then(() => { $("#catNew").value = ""; toast("Category added"); }).catch((err) => toast(err.message));
   });
 
   function clear() {

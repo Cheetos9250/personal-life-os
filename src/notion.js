@@ -32,7 +32,7 @@ export function mapPage(page) {
   const pr = plain(p.Priority).toLowerCase();
   return {
     source_id: page.id,
-    title: plain(p.Name).trim().slice(0, 200) || "(ไม่มีชื่อ)",
+    title: plain(p.Name).trim().slice(0, 200) || "(untitled)",
     due: toBkkDue(p.Date),
     priority: ["high", "medium", "low"].includes(pr) ? pr : "medium",
     study_type: plain(p["Study Type"]) || null,
