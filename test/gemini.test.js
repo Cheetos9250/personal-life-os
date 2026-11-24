@@ -83,3 +83,22 @@ test("code endpoint serves the deploy-time bundle; the build script picks source
   for (const p of ["src/worker.js", "src/core/categories.js", "public/index.html", "migrations/0010_clips.sql", "README.md", "tools/gemini/life-os-doc.gs"]) assert.ok(re.test(p), p);
   for (const p of [".dev.vars", "package-lock.json", "node_modules/x/index.js", "eval/cases.json"]) assert.ok(!re.test(p), p);
 });
+
+test("clip summary: Gemini watches YouTube links when GEMINI_API_KEY is set, else falls back", async () => {
+  const { watchWithGemini, summarizeClip } = await import("../src/clips.js");
+  const clip = { platform: "youtube", url: "https://www.youtube.com/watch?v=abc", title: "Save 3000 a month" };
+  const calls = [];
+  const ok = async (u, init) => { calls.push({ u, init }); return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"summary":"Three pots for money.","key_points":["50/30/20"],"tags":["#money"],"topic":"Money"}' }] } }] }), { status: 200 }); };
+  const s = await summarizeClip({ GEMINI_API_KEY: "k" }, clip, ok);
+  assert.equal(s.summary, "Three pots for money.");
+  assert.deepEqual(s.tags, ["money"]);
+  assert.match(calls[0].u, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent/);
+  assert.equal(calls[0].init.headers["x-goog-api-key"], "k");
+  assert.equal(JSON.parse(calls[0].init.body).contents[0].parts[0].fileData.fileUri, clip.url);
+  let n = 0; const never = async () => { n++; throw new Error("should not call"); };
+  assert.equal(await watchWithGemini({}, clip, never), null);
+  assert.equal(await watchWithGemini({ GEMINI_API_KEY: "k" }, { ...clip, platform: "tiktok" }, never), null);
+  assert.equal(n, 0);
+  assert.equal(await watchWithGemini({ GEMINI_API_KEY: "k" }, clip, async () => new Response("no", { status: 500 })), null);
+  assert.equal(await watchWithGemini({ GEMINI_API_KEY: "k" }, clip, async () => new Response('{"candidates":[]}', { status: 200 })), null);
+});

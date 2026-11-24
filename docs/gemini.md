@@ -26,6 +26,10 @@ The Doc and the Sheet refresh every 15 minutes. The code Docs refresh daily at 0
 
 To stop, run **stop** and **stopCode**. To revoke access, change `GEMINI_READ_TOKEN` and redeploy.
 
+## Clip summaries by Gemini (optional)
+
+Add a second secret, `GEMINI_API_KEY` (from Google AI Studio), and redeploy. YouTube clips are then summarised by Gemini, which watches the video itself, instead of from the title and caption only. Other platforms, or any Gemini error, fall back to the usual summary. `GEMINI_MODEL` (default `gemini-2.5-flash`) can be set as a Worker variable.
+
 ## MCP (Gemini CLI or other MCP clients)
 
 Server URL: `https://personal-life-os.kasidit09022550.workers.dev/gemini/mcp/<token>`
