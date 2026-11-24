@@ -1,8 +1,8 @@
 // Offline shell ONLY. Never cache API data, arbitrary pages, external origins,
 // personal URLs or responses marked private/no-store.
-const CACHE = "plos-shell-v7";
+const CACHE = "plos-shell-v9";
 const PREFIX = "plos-shell-";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
 const ALLOWED = new Set(SHELL);
 
 self.addEventListener("install", (event) => event.waitUntil(

@@ -39,7 +39,7 @@ export async function processExtraction(req, extraction, { store, settings = DEF
       reason: "balance_not_cashflow", data: { amount: balanceAmount(req.text) },
     }], ...(fallback ? { fallback } : {}) };
   }
-  const v = validateExtraction(extraction, req.text);
+  const v = validateExtraction(extraction, req.text, settings.categories);
   if (!v.ok && v.items.length === 0) return { capture_id: req.capture_id, overall: "failed", reason: "schema_invalid", items: [] };
 
   const results = [];

@@ -6,7 +6,10 @@ const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/;
 const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Returns {ok, errors[], items[] (with per-item `issues`)} — never throws. */
-export function validateExtraction(x, rawText = "") {
+import { toUserCategory } from "./categories.js";
+
+/** categories: the user's own list (optional); unknown categories fall back into it. */
+export function validateExtraction(x, rawText = "", categories = null) {
   const errors = [];
   if (!x || typeof x !== "object") return { ok: false, errors: ["not an object"], items: [] };
   if (x.schema_version !== "cap.v1") errors.push("schema_version must be cap.v1");
@@ -26,7 +29,8 @@ export function validateExtraction(x, rawText = "") {
       else if (typeof d.amount !== "number" || !(d.amount > 0) || d.amount >= 1e6 || Math.round(d.amount * 100) !== d.amount * 100) issues.push("amount invalid");
       else if (!amountInEvidence(d.amount, it.evidence_span, rawText)) issues.push("amount_not_in_source");
       if (d.currency && d.currency !== "THB") issues.push("currency must be THB");
-      if (d.category && !CATEGORIES.includes(d.category)) d.category = "Other";
+      if (categories?.length) d.category = toUserCategory(d.category, categories);
+      else if (d.category && !CATEGORIES.includes(d.category)) d.category = "Other";
       if (d.occurred_at && !ISO_D.test(d.occurred_at)) issues.push("occurred_at format");
     }
     if (it.type === "event") {

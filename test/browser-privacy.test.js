@@ -61,13 +61,15 @@ function harness(fetchImpl) {
     .replace('import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";',
       'const { createEphemeralQueue, purgeLegacyPersistentQueue } = globalThis.__queue;')
     .replace('import { initBalanceUI } from "./balances.js";',
-      'const { initBalanceUI } = globalThis.__balanceUI;') +
+      'const { initBalanceUI } = globalThis.__balanceUI;')
+    .replace('import { initMoneyUI } from "./money.js";', 'const initMoneyUI = () => ({ load: async () => {}, clear() {}, renderCategories() {} });')
+    .replace('import { initClipsUI } from "./clips.js";', 'const initClipsUI = () => ({ load: async () => {}, save: async () => {}, clear() {} });') +
     '\nglobalThis.__testing = { flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
   const context = {
     document: doc, window: win, navigator: nav, fetch: fetchImpl,
     crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
     __balanceUI: { initBalanceUI: () => ({ load:async()=>{}, clear(){}, prefill(){} }) },
-    setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, Date,
+    setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, URLSearchParams, Date, history: { replaceState() {} },
   };
   runInNewContext(source, context, { filename: "app.js" });
   return { get, win, nav, app: context.__testing };

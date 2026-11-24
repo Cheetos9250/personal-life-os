@@ -26,7 +26,7 @@ test("AC-05 end-to-end: multi-intent text → expense in DB (satang), event in i
   assert.equal(tx.status, "saved");
   const row = db.raw.prepare("SELECT * FROM transactions WHERE id=?").get(tx.record_id);
   assert.equal(row.amount_satang, 6500);
-  assert.equal(row.category, "Food");
+  assert.equal(row.category, "อาหาร"); // mapped onto the default Thai categories
   assert.equal(row.user_email, ME);
   assert.equal(ev.status, "needs_confirmation");
   assert.match(ev.proposed.start, /T13:00:00\+07:00$/);
