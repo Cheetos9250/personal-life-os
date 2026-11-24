@@ -1,6 +1,5 @@
 // Finance view: month summary, where money goes, quick entry, slip reading, category editor.
 // A slip is only read by AI; the user checks the form and taps confirm before anything is saved.
-const COLORS = ["#f4a6b8", "#a8d8c9", "#c3b5f2", "#ffd59e", "#9ecbf2", "#f7c4a5", "#d5e6a5", "#e2b6dc"];
 const bkkMonth = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
 const shiftMonth = (m, n) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 const monthLabel = (m, style = "long") => new Date(`${m}-15T00:00:00Z`).toLocaleDateString("th-TH", { month: style, year: style === "long" ? "numeric" : undefined });
@@ -20,16 +19,16 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     const net = d.net_thb ?? (d.income_thb - d.expense_thb);
     $("#finNet").textContent = (net < 0 ? "−" : "") + thb(Math.abs(net));
     const cats = Object.entries(d.by_category_thb || {});
-    $("#finCats").innerHTML = cats.length ? cats.map(([k, v], i) => {
+    $("#finCats").innerHTML = cats.length ? cats.map(([k, v]) => {
       const pct = d.expense_thb ? Math.round((v / d.expense_thb) * 100) : 0;
-      return `<li><span class="cat"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>${esc(k)}</span>
-        <span class="track"><span class="bar" style="width:${pct}%;background:${COLORS[i % COLORS.length]}"></span></span>
+      return `<li><span class="cat">${esc(k)}</span>
+        <span class="track"><span class="bar" style="width:${pct}%"></span></span>
         <span class="v">${thb(v)} <small>${pct}%</small></span></li>`;
-    }).join("") : `<li class="empty-row">ยังไม่มีรายจ่ายเดือนนี้ ✨</li>`;
+    }).join("") : `<li class="empty-row">ยังไม่มีรายจ่ายเดือนนี้</li>`;
     const trend = d.trend || [];
     const max = Math.max(1, ...trend.flatMap((t) => [t.expense_thb, t.income_thb]));
     $("#finTrend").innerHTML = trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: จ่าย ${thb(t.expense_thb)} · รับ ${thb(t.income_thb)}">
-      <div class="pair"><span class="b pink" style="height:${(t.expense_thb / max) * 100}%"></span><span class="b mint" style="height:${(t.income_thb / max) * 100}%"></span></div>
+      <div class="pair"><span class="b out" style="height:${(t.expense_thb / max) * 100}%"></span><span class="b in" style="height:${(t.income_thb / max) * 100}%"></span></div>
       <small>${esc(monthLabel(t.month, "short"))}</small></div>`).join("");
     $("#finList").innerHTML = d.transactions.map((t) => `<li><span><b class="desc">${esc(t.description || t.category)}</b>
         <small>${esc(t.occurred_at.slice(8))}/${esc(t.occurred_at.slice(5, 7))} · <button type="button" class="chip mini" data-edit-cat="${esc(t.id)}" aria-label="เปลี่ยนหมวด">${esc(t.category)} ▾</button>${t.reference ? " · สลิป" : ""}</small></span>

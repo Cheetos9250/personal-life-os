@@ -7,7 +7,7 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
 
   const card = (c) => `<li class="clip ${c.status === "done" ? "done" : ""}" data-clip="${esc(c.id)}">
     <div class="clip-head">
-      ${c.thumbnail_url ? `<img src="${esc(c.thumbnail_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="thumb-ph">🎬</div>`}
+      ${c.thumbnail_url ? `<img src="${esc(c.thumbnail_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="thumb-ph" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg></div>`}
       <div class="clip-meta">
         <span class="pill p-${esc(c.platform)}">${esc(PLATFORM[c.platform] || "ลิงก์")}</span>${c.topic ? `<span class="pill ai">${esc(c.topic)}</span>` : ""}
         <div class="clip-title">${esc(c.title || c.url)}</div>
@@ -18,11 +18,11 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
       ${c.key_points.length ? `<ul class="points">${c.key_points.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : ""}`
       : c.ai_status === "failed" ? `<p class="why">AI ยังสรุปไม่ได้ <button type="button" class="btn small ghost" data-clip-act="summarize">ลองสรุปอีกครั้ง</button></p>`
       : `<p class="why">AI กำลังสรุป…</p>`}
-    ${c.note ? `<p class="clip-note">📝 ${esc(c.note)}</p>` : ""}
+    ${c.note ? `<p class="clip-note"><b>โน้ต</b> ${esc(c.note)}</p>` : ""}
     ${c.tags.length ? `<div class="tags">${c.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
     <div class="acts">
       <a class="btn small" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">เปิดคลิป</a>
-      <button type="button" class="btn small ${c.status === "done" ? "quiet" : "good"}" data-clip-act="${c.status === "done" ? "new" : "done"}">${c.status === "done" ? "ทำเป็นยังไม่ดู" : "ดูแล้ว ✓"}</button>
+      <button type="button" class="btn small ${c.status === "done" ? "quiet" : "good"}" data-clip-act="${c.status === "done" ? "new" : "done"}">${c.status === "done" ? "ทำเป็นยังไม่ดู" : "ดูแล้ว"}</button>
       <button type="button" class="btn small quiet" data-clip-act="delete">ลบ</button>
     </div></li>`;
 
@@ -32,7 +32,7 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
     const d = await api(`/api/clips?${new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}) })}`);
     if (t !== ticket || isLocked()) return;
     $("#clipList").innerHTML = d.clips.map(card).join("") ||
-      `<li class="empty card">${q || status ? "ไม่พบคลิปที่ตรงกัน" : "ยังไม่มีคลิป วางลิงก์ด้านบนได้เลย 🌱"}</li>`;
+      `<li class="empty card">${q || status ? "ไม่พบคลิปที่ตรงกัน" : "ยังไม่มีคลิป วางลิงก์ด้านบนได้เลย"}</li>`;
     const n = d.counts?.new || 0;
     $("#clipFilters").querySelector('[data-clip-status="new"]').textContent = n ? `ยังไม่ดู (${n})` : "ยังไม่ดู";
   }

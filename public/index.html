@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf7f4">
+<meta name="theme-color" content="#1d1b26">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Mali:wght@500;600;700&display=swap">
 <title>Life OS</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -11,29 +14,43 @@
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-finance" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></symbol>
+    <symbol id="i-clips" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+    <symbol id="i-study" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+    <symbol id="i-life" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
 <div class="shell">
   <nav class="sidebar" aria-label="เมนูหลัก">
-    <div class="brand">🌷 Life OS</div>
-    <button class="nav-item active" data-view="today"><span aria-hidden="true">☀️</span> วันนี้</button>
-    <button class="nav-item" data-view="finance"><span aria-hidden="true">💸</span> การเงิน</button>
-    <button class="nav-item" data-view="clips"><span aria-hidden="true">🎬</span> คลังคลิป</button>
-    <button class="nav-item" data-view="study"><span aria-hidden="true">📚</span> เรียน</button>
-    <button class="nav-item" data-view="life"><span aria-hidden="true">🌿</span> ชีวิต</button>
-    <button class="nav-item" data-view="progress"><span aria-hidden="true">📈</span> ความคืบหน้า</button>
+    <div class="brand">Life <b>OS</b></div>
+    <button class="nav-item active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>วันนี้</span></button>
+    <button class="nav-item" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>การเงิน</span></button>
+    <button class="nav-item" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>คลังคลิป</span></button>
+    <button class="nav-item" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>เรียน</span></button>
+    <button class="nav-item" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>ชีวิต</span></button>
+    <button class="nav-item" data-view="progress"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg><span>ความคืบหน้า</span></button>
     <div class="nav-sep"></div>
-    <button class="nav-item" data-view="more"><span aria-hidden="true">⚙️</span> ตั้งค่า &amp; ข้อมูล</button>
+    <button class="nav-item" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>ตั้งค่า &amp; ข้อมูล</span></button>
   </nav>
 
   <main id="main">
     <header class="topbar">
       <div>
-        <div class="eyebrow" id="dateLabel">วันนี้</div>
         <h1 id="viewTitle">วันนี้</h1>
+        <div class="date" id="dateLabel">วันนี้</div>
       </div>
       <div class="topbar-right">
         <span id="netBadge" class="badge warn" hidden>ออฟไลน์</span>
         <span id="stopBadge" class="badge danger" hidden>Emergency Stop</span>
-        <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า">⋯</button>
+        <button class="icon-btn mobile-only" data-view="more" aria-label="ตั้งค่า"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
       </div>
     </header>
     <div id="pendingCapture" class="inbox-banner" role="status" hidden>
@@ -67,20 +84,20 @@
         <strong id="finMonth">–</strong>
         <button type="button" class="icon-btn" id="finNext" aria-label="เดือนถัดไป">›</button>
       </div>
-      <div class="card stat-row three">
-        <div class="tint-pink"><span>รายจ่าย</span><strong id="finExpense">–</strong></div>
-        <div class="tint-mint"><span>รายรับ</span><strong id="finIncome">–</strong></div>
-        <div class="tint-lav"><span>คงเหลือ</span><strong id="finNet">–</strong></div>
+      <div class="stat-row three">
+        <div class="stat"><span>รายจ่าย</span><strong id="finExpense">–</strong></div>
+        <div class="stat"><span>รายรับ</span><strong id="finIncome">–</strong></div>
+        <div class="stat inv"><span>คงเหลือ</span><strong id="finNet">–</strong></div>
       </div>
 
       <div class="card quick-money">
-        <h2 class="card-title">✏️ จดรายการ</h2>
+        <h2 class="card-title">จดรายการ</h2>
         <form id="quickMoney" class="quick-row">
           <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="เช่น กินข้าว 50 · เติมน้ำมัน 500 · เงินเดือน 15000" aria-label="จดรายการเงิน">
           <button type="submit" class="btn">บันทึก</button>
         </form>
         <p class="why" id="quickMoneyMsg" role="status"></p>
-        <label class="btn ghost slip-btn">📷 อัปสลิปให้ AI อ่าน
+        <label class="btn ghost slip-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> อัปสลิปให้ AI อ่าน
           <input type="file" id="slipFile" accept="image/*" hidden>
         </label>
         <form id="slipForm" class="slip-form" hidden>
@@ -99,21 +116,21 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">🍩 เงินไปไหนเดือนนี้</h2>
+        <h2 class="card-title">เงินไปไหนเดือนนี้</h2>
         <ul class="bars" id="finCats"></ul>
       </div>
       <div class="card">
-        <h2 class="card-title">📊 6 เดือนล่าสุด</h2>
+        <h2 class="card-title">6 เดือนล่าสุด</h2>
         <div class="trend" id="finTrend"></div>
-        <div class="legend"><span class="dot pink"></span>รายจ่าย <span class="dot mint"></span>รายรับ</div>
+        <div class="legend"><span class="key out"></span>รายจ่าย <span class="key in"></span>รายรับ</div>
       </div>
       <div class="card">
-        <h2 class="card-title">🧾 รายการ</h2>
+        <h2 class="card-title">รายการ</h2>
         <ul class="plain list txn-list" id="finList"></ul>
       </div>
 
       <div class="card balance-section">
-        <h2 class="card-title">🏦 บัญชีและยอดเงินคงเหลือ</h2>
+        <h2 class="card-title">บัญชีและยอดเงินคงเหลือ</h2>
         <p class="why">ยอดที่บันทึกล่าสุด ไม่ใช่ยอดปัจจุบันของธนาคาร และไม่ถูกปรับตามรายรับรายจ่ายอัตโนมัติ</p>
         <div class="stat-row">
           <div><span>รวมยอดที่บันทึกล่าสุด (บาท)</span><strong id="balanceKnownTotal">–</strong></div>
@@ -145,7 +162,7 @@
 
     <section id="view-clips" class="view" hidden>
       <div class="card">
-        <h2 class="card-title">🔖 เซฟคลิปใหม่</h2>
+        <h2 class="card-title">เซฟคลิปใหม่</h2>
         <form id="clipForm" class="clip-form">
           <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="วางลิงก์ TikTok / YouTube / IG / Facebook" aria-label="ลิงก์คลิป" required>
           <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="โน้ตสั้นๆ (ไม่ใส่ก็ได้) ช่วยให้ AI สรุปแม่นขึ้น" aria-label="โน้ต">
@@ -208,7 +225,7 @@
     <div class="sheet-handle mobile-only"></div>
     <div class="capture-head">
       <h2>บอก AI</h2>
-      <button class="icon-btn mobile-only" id="closeCapture" aria-label="ปิด">✕</button>
+      <button class="icon-btn mobile-only" id="closeCapture" aria-label="ปิด"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="feed" id="feed">
       <p class="hint">พิมพ์ได้เลย เช่น <em>กินข้าว 65 วันนี้มีประชุมตอน 13:00</em><br>หรือถาม <em>เดือนนี้ใช้เงินไปเท่าไหร่</em></p>
@@ -221,17 +238,17 @@
   </aside>
 
   <nav class="bottombar mobile-only" aria-label="เมนูหลัก">
-    <button class="tab active" data-view="today"><span aria-hidden="true">☀️</span>วันนี้</button>
-    <button class="tab" data-view="finance"><span aria-hidden="true">💸</span>การเงิน</button>
-    <button class="fab" id="openCapture" aria-label="บอก AI">+</button>
-    <button class="tab" data-view="clips"><span aria-hidden="true">🎬</span>คลิป</button>
-    <button class="tab" data-view="study"><span aria-hidden="true">📚</span>เรียน</button>
+    <button class="tab active" data-view="today"><svg class="ic" aria-hidden="true"><use href="#i-today"/></svg><span>วันนี้</span></button>
+    <button class="tab" data-view="finance"><svg class="ic" aria-hidden="true"><use href="#i-finance"/></svg><span>การเงิน</span></button>
+    <button class="fab" id="openCapture" aria-label="บอก AI"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button class="tab" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>คลิป</span></button>
+    <button class="tab" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>เรียน</span></button>
   </nav>
   <div class="scrim mobile-only" id="scrim" hidden></div>
 </div>
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm">
-    <div class="brand-big">🌷 Life OS</div>
+    <div class="brand-big">Life <b>OS</b></div>
     <p>ใส่รหัสผ่านของแอป</p>
     <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
     <label class="row"><span>ใช้คอมสาธารณะ (แนะนำ)<small>เซสชันหมดอายุใน 2 ชั่วโมง และไม่สร้างคุกกี้ถาวร</small></span><input type="checkbox" id="publicDevice" checked></label>

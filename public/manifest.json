@@ -4,8 +4,8 @@
   "lang": "th",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbf7f4",
-  "theme_color": "#fbf7f4",
+  "background_color": "#1d1b26",
+  "theme_color": "#1d1b26",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
   "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }
