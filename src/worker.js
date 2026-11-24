@@ -11,6 +11,9 @@ import { resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
+import { handleClipsApi } from "./clips.js";
+import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
+import { cleanCategories, displayCategory, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
@@ -104,7 +107,7 @@ export async function handleApi(request, env, url, deps = {}) {
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
-      model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}` };
+      model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}`, categories: settings.categories };
     const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : async (r) => {
       try { return await extractWithAI(r, env, deps.fetch); }
       catch (e) {
@@ -220,7 +223,7 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!["transaction", "task", "event", "idea"].includes(row.type)) return err(422, "not_supported_phase1", "คำสั่งประเภทนี้ยังไม่รองรับใน Phase 1");
     const proposed = JSON.parse(row.proposed_json);
     const data = { ...proposed.data, ...(body.data || {}) };
-    const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "");
+    const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "", settings.categories);
     const it = v.items[0];
     const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];
     if (row.type === "event" && !data.end) problems.push("end");
@@ -254,16 +257,66 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Accounts and balance snapshots (separate from income/expense) ----
   if (p[1] === "accounts") return handleAccountsApi(db, auth.email, method, p, body);
 
-  // ---- Finance (FIN-02/05 basic) ----
-  if (p[1] === "transactions" && method === "GET") {
+  // ---- Finance: month view, where money goes, manual entry, slips ----
+  if (p[1] === "transactions" && !p[2] && method === "GET") {
     const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
-    const rows = (await db.prepare("SELECT id,direction,amount_satang,category,description,occurred_at,created_by FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at LIKE ? ORDER BY occurred_at DESC, created_at DESC").bind(auth.email, `${month}-%`).all()).results;
-    const byCat = {};
+    const rows = (await db.prepare("SELECT id,direction,amount_satang,category,description,occurred_at,created_by,reference FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at LIKE ? ORDER BY occurred_at DESC, created_at DESC").bind(auth.email, `${month}-%`).all()).results;
+    const byCat = {}, incomeByCat = {};
     let expense = 0, income = 0;
-    for (const r of rows) { if (r.direction === "expense") { expense += r.amount_satang; byCat[r.category] = (byCat[r.category] || 0) + r.amount_satang; } else income += r.amount_satang; }
-    return J({ month, expense_thb: expense / 100, income_thb: income / 100, by_category_thb: Object.fromEntries(Object.entries(byCat).map(([k, v]) => [k, v / 100])),
-      transactions: rows.map((r) => ({ ...r, amount_thb: r.amount_satang / 100 })), categories: CATEGORIES });
+    for (const r of rows) {
+      const c = displayCategory(r.category);
+      if (r.direction === "expense") { expense += r.amount_satang; byCat[c] = (byCat[c] || 0) + r.amount_satang; }
+      else { income += r.amount_satang; incomeByCat[c] = (incomeByCat[c] || 0) + r.amount_satang; }
+    }
+    const first = `${addMonths(month, -5)}-01`;
+    const trend = (await db.prepare("SELECT substr(occurred_at,1,7) AS m, direction, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at >= ? AND occurred_at <= ? GROUP BY m, direction").bind(auth.email, first, `${month}-31`).all()).results;
+    const months = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5));
+    const thbMap = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v / 100]));
+    return J({ month, expense_thb: expense / 100, income_thb: income / 100, net_thb: (income - expense) / 100,
+      by_category_thb: thbMap(byCat), income_by_category_thb: thbMap(incomeByCat),
+      trend: months.map((m) => ({ month: m, expense_thb: (trend.find((t) => t.m === m && t.direction === "expense")?.s || 0) / 100,
+        income_thb: (trend.find((t) => t.m === m && t.direction === "income")?.s || 0) / 100 })),
+      transactions: rows.map((r) => ({ ...r, category: displayCategory(r.category), amount_thb: r.amount_satang / 100 })),
+      categories: settings.categories });
   }
+  if (p[1] === "transactions" && !p[2] && method === "POST") {
+    const d = cleanTxn(body, settings.categories);
+    if (d.error) return err(400, "invalid_data", d.error);
+    if (d.reference) {
+      const dup = await db.prepare("SELECT id FROM transactions WHERE user_email=? AND reference=? AND deleted_at IS NULL").bind(auth.email, d.reference).first();
+      if (dup) return err(409, "duplicate_slip", "สลิปนี้ถูกบันทึกไปแล้ว");
+    }
+    const id = await store.insert("transaction", { ...d, created_by: body.source === "slip" ? "ai_confirmed" : "user" });
+    const saved = await store.get(id);
+    if (!saved) return err(500, "save_failed", "บันทึกไม่สำเร็จ");
+    return J({ ...saved, amount_thb: saved.amount_satang / 100 }, 201);
+  }
+  if (p[1] === "transactions" && p[2] && method === "PATCH") {
+    const t = await store.get(p[2]);
+    if (!t || tableFor(p[2]) !== "transactions") return err(404, "not_found", "ไม่พบรายการ");
+    const category = body.category !== undefined ? toUserCategory(String(body.category), settings.categories) : t.category;
+    const description = body.description !== undefined ? (String(body.description).trim().slice(0, 200) || null) : t.description;
+    await db.prepare("UPDATE transactions SET category=?, description=?, updated_at=? WHERE id=? AND user_email=?").bind(category, description, nowIso(), p[2], auth.email).run();
+    await store.logActivity("user", "transaction_edit", "transaction", p[2], null, { before: { category: t.category, description: t.description }, after: { category, description } });
+    const saved = await store.get(p[2]);
+    return J({ ...saved, category: displayCategory(saved.category), amount_thb: saved.amount_satang / 100 });
+  }
+  if (p[1] === "slips" && p[2] === "read" && method === "POST") {
+    const img = parseDataUrl(body.image);
+    if (!img) return err(400, "invalid_image", "รูปไม่ถูกต้อง (JPG/PNG/WebP ไม่เกิน 3MB)");
+    if (visionProviderOf(env) === "none") return err(503, "ai_not_configured", "ยังไม่ได้ตั้งค่า AI สำหรับอ่านสลิป");
+    try {
+      const proposal = await (deps.readSlip || readSlip)(env, img, settings.categories, deps.fetch);
+      await store.logActivity("ai", "slip_read", "transaction", null, null, { amount: proposal.amount, missing: proposal.missing });
+      return J(proposal);
+    } catch (e) {
+      console.error("slip_read_failed", e?.reason || e?.message);
+      return err(502, "slip_unreadable", "AI อ่านสลิปไม่สำเร็จ ลองถ่ายใหม่ให้ชัดขึ้น หรือกรอกเอง");
+    }
+  }
+
+  // ---- Clip library ----
+  if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
 
   // ---- Notion (read-only) ----
   if (p[1] === "notion" && p[2] === "status" && method === "GET")
@@ -279,7 +332,7 @@ export async function handleApi(request, env, url, deps = {}) {
   }
   if (p[1] === "export" && method === "GET") {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
-    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots"])
+    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
@@ -293,6 +346,11 @@ export async function handleApi(request, env, url, deps = {}) {
       if (Number.isInteger(body.undoSeconds) && body.undoSeconds >= 5 && body.undoSeconds <= 60) s.undoSeconds = body.undoSeconds;
       if (Number.isInteger(body.defaultEventMinutes) && body.defaultEventMinutes >= 15 && body.defaultEventMinutes <= 240) s.defaultEventMinutes = body.defaultEventMinutes;
       if (body.sensitive && typeof body.sensitive.health === "boolean") s.sensitive = { ...s.sensitive, health: body.sensitive.health };
+      if (body.categories !== undefined) {
+        const c = cleanCategories(body.categories);
+        if (!c) return err(400, "invalid_categories", "หมวดต้องมี 1–20 หมวด ชื่อละไม่เกิน 20 ตัวอักษร");
+        s.categories = c;
+      }
       await db.prepare("INSERT INTO settings (user_email,json,updated_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at").bind(auth.email, JSON.stringify(s), nowIso()).run();
       await store.logActivity("user", "settings_change", "settings", null, null, { before: settings, after: s });
       return J(s);
@@ -308,6 +366,18 @@ async function loadSettings(db, email) {
 }
 async function softDelete(db, id, email) {
   await db.prepare(`UPDATE ${tableFor(id)} SET deleted_at=?, updated_at=? WHERE id=? AND user_email=?`).bind(nowIso(), nowIso(), id, email).run();
+}
+function addMonths(month, n) { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Validates a user-entered (or slip-confirmed) transaction. */
+function cleanTxn(b, categories) {
+  const amount = typeof b.amount === "number" ? b.amount : Number(String(b.amount ?? "").replace(/,/g, ""));
+  if (!(amount > 0) || amount >= 1e6 || Math.round(amount * 100) !== Math.round(amount * 100 * 1e6) / 1e6) return { error: "จำนวนเงินไม่ถูกต้อง" };
+  const occurred_at = b.occurred_at || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  if (!ISO_DAY.test(occurred_at) || Number.isNaN(Date.parse(`${occurred_at}T00:00:00Z`))) return { error: "วันที่ไม่ถูกต้อง" };
+  const reference = b.reference ? String(b.reference).replace(/\s+/g, "").slice(0, 60) || null : null;
+  return { direction: b.direction === "income" ? "income" : "expense", amount: Math.round(amount * 100) / 100, occurred_at, reference,
+    category: toUserCategory(String(b.category || ""), categories), description: String(b.description || "").trim().slice(0, 200) || null };
 }
 function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 

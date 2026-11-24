@@ -1,9 +1,11 @@
 {
-  "name": "Personal Life OS",
+  "name": "Life OS",
   "short_name": "Life OS",
+  "lang": "th",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f5fb",
-  "theme_color": "#5b4bdb",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "background_color": "#fbf7f4",
+  "theme_color": "#fbf7f4",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
+  "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }

@@ -3,11 +3,11 @@ import { normalize } from "./core/normalize.js";
 import { resolveTime } from "./core/dateResolver.js";
 import { CATEGORIES } from "./core/validate.js";
 
-export const SYSTEM_PROMPT = `You convert one message from a Thai university student into JSON for a personal life app.
+export const systemPrompt = (cats = CATEGORIES) => `You convert one message from a Thai university student into JSON for a personal life app.
 Return ONLY a JSON object: {"items":[...]} — no prose, no code fences.
 Each item: {"type", "confidence" (0-1), "evidence_span" (exact substring of the message), "data"}.
 Types and their data:
-- transaction: {"direction":"expense"|"income","amount":number exactly as written in digits,"category":one of ${CATEGORIES.join("|")},"description","date_phrase":exact words about the date or null,"reference":slip reference number or null}
+- transaction: {"direction":"expense"|"income","amount":number exactly as written in digits,"category":one of ${cats.join("|")} (the user's own categories; pick the closest, e.g. fuel/gas station → น้ำมัน if listed, skincare/cosmetics → สกินแคร์, medicine/pharmacy/doctor → ยา; otherwise the last one),"description","date_phrase":exact words about the date or null,"reference":slip reference number or null}
 - event (has a start time, e.g. meeting, class, exam, appointment): {"title","date_phrase","time_phrase":exact words about the start time,"time_hint":"HH:MM" only if the time is spelled in words,"end_time_phrase","end_time_hint","location","schedule_type":"fixed"|"flexible"}
 - task (something to do, maybe a deadline, no fixed start time): {"title","due_phrase":exact words about the deadline or null,"priority":"high"|"medium"|"low"|null,"estimated_minutes":number|null}
 - routine_log (something already done for self-care, sleep, food, exercise): {"text"}
@@ -25,12 +25,13 @@ Rules:
 - Money only counts as a transaction when it was ALREADY paid or received. Plans, reminders and wishes about money are tasks or ideas.\n- A balance snapshot (เงินคงเหลือ, ยอดคงเหลือ, เงินในบัญชี, account balance) is NOT an income or expense transaction. Do not assign a cash-flow direction to it. Do NOT invent an income event from a balance.
 - Things already done for health, sleep, food, exercise, grooming → routine_log. Study done or scores → study_update.
 Examples:
-"กินข้าว 65" → {"items":[{"type":"transaction","confidence":0.95,"evidence_span":"กินข้าว 65","data":{"direction":"expense","amount":65,"category":"Food","description":"กินข้าว","date_phrase":null,"reference":null}}]}
+"กินข้าว 65" → {"items":[{"type":"transaction","confidence":0.95,"evidence_span":"กินข้าว 65","data":{"direction":"expense","amount":65,"category":"${cats[0]}","description":"กินข้าว","date_phrase":null,"reference":null}}]}
 "อย่าลืมจ่ายค่าเน็ตก่อนวันที่ 10" → {"items":[{"type":"task","confidence":0.9,"evidence_span":"อย่าลืมจ่ายค่าเน็ตก่อนวันที่ 10","data":{"title":"จ่ายค่าเน็ต","due_phrase":"ก่อนวันที่ 10","priority":null,"estimated_minutes":null}}]}
 "อยากเก็บเงินเดือนละ 500" → {"items":[{"type":"idea","confidence":0.85,"evidence_span":"อยากเก็บเงินเดือนละ 500","data":{"text":"อยากเก็บเงินเดือนละ 500","tags":["finance"]}}]}
 "ว่ายน้ำไป 40 นาที" → {"items":[{"type":"routine_log","confidence":0.9,"evidence_span":"ว่ายน้ำไป 40 นาที","data":{"text":"ว่ายน้ำไป 40 นาที"}}]}
 "ล้างจาน" → {"items":[{"type":"task","confidence":0.85,"evidence_span":"ล้างจาน","data":{"title":"ล้างจาน","due_phrase":null,"priority":null,"estimated_minutes":null}}]}
 "แก้รายการค่าข้าวเมื่อเช้าเป็น 55" → {"items":[{"type":"command","confidence":0.9,"evidence_span":"แก้รายการค่าข้าวเมื่อเช้าเป็น 55","data":{"text":"แก้รายการค่าข้าวเมื่อเช้าเป็น 55"}}]}`;
+export const SYSTEM_PROMPT = systemPrompt();
 
 // ---- Provider selection: Workers AI (free tier, default) | Claude | OpenAI ----
 export const DEFAULT_WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -103,7 +104,7 @@ export async function complete(env, system, user, { json = false, maxTokens = 10
 }
 
 export async function extractWithAI(req, env, fetchImpl = fetch) {
-  const text = await complete(env, SYSTEM_PROMPT, req.text, { json: true, fetchImpl });
+  const text = await complete(env, req.categories?.length ? systemPrompt(req.categories) : SYSTEM_PROMPT, req.text, { json: true, fetchImpl });
   const raw = parseJsonLoose(text);
   if (!raw) throw Object.assign(new Error("bad json"), { reason: "schema_invalid" });
   return normalize(raw, req);
@@ -181,10 +182,12 @@ export function extractWithRules(req) {
       const desc = p.replace(money[0], "").replace(/^จ่าย/, "").trim();
       const income = /(ได้รับเงิน|รับเงิน|โอนเข้ามา|โอนมา|โอนเข้า|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา)/.test(desc);
       const category = income ? (/เงินเดือน|พาร์ทไทม์/.test(desc) ? "Salary" : "Other")
+        : /น้ำมัน|ปตท|บางจาก|เชลล์|เติมแก๊ส/.test(desc) ? "Fuel"
+        : /สกินแคร์|ครีม|เซรั่ม|โทนเนอร์|กันแดด|โฟมล้างหน้า|มาสก์/.test(desc) ? "Skincare"
         : /ข้าว|กิน|กาแฟ|ชา|น้ำ|หมู|สลัด|อาหาร|เซเว่น|ขนม/.test(desc) ? "Food"
-        : /วิน|แท็กซี่|รถ|BTS|น้ำมัน|จักรยาน/.test(desc) ? "Transport"
+        : /วิน|แท็กซี่|รถ|BTS|MRT|จักรยาน|แกร็บ|Grab/i.test(desc) ? "Transport"
         : /หนังสือ|เรียน|ถ่ายเอกสาร|ปริ้น/.test(desc) ? "Education"
-        : /ยา|หมอ/.test(desc) ? "Health" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
+        : /ยา|หมอ|คลินิก|โรงพยาบาล/.test(desc) ? "Health" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
       items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc } });
       continue;
     }

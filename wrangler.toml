@@ -27,6 +27,8 @@ NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"
+# Slip reading: Claude is used when ANTHROPIC_API_KEY is set, otherwise this Workers AI vision model.
+WORKERS_AI_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 DAILY_CAPTURE_LIMIT = "300"
 # Set at deploy time from GitHub repository variables (never committed):
 # ALLOWED_EMAIL, ACCESS_TEAM_DOMAIN, ACCESS_AUD
@@ -59,6 +61,7 @@ binding = "AI"
 APP_VERSION = "staging"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"
+WORKERS_AI_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 DAILY_CAPTURE_LIMIT = "50"
 # Intentionally no NOTION_TASK_DATA_SOURCE: Notion sync must remain unconfigured
 # until a separate TEST data-source and TEST token are explicitly approved.

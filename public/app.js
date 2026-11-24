@@ -1,6 +1,8 @@
 // Personal Life OS — Phase 1 client. No framework; all text inserted via textContent/escape (no HTML injection).
 import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queue.js";
 import { initBalanceUI } from "./balances.js";
+import { initMoneyUI } from "./money.js";
+import { initClipsUI } from "./clips.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -36,9 +38,9 @@ function toast(text, action) {
 }
 
 // ---------- Navigation ----------
-const TITLES = { today: "Today", study: "Study", finance: "Finance", life: "My Life", progress: "Progress", more: "ตั้งค่า & ข้อมูล" };
-const PH = { study: "Study จะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
-  life: "My Life (กิจวัตร การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "Progress มาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
+const TITLES = { today: "วันนี้", study: "เรียน", finance: "การเงิน", clips: "คลังคลิป", life: "ชีวิต", progress: "ความคืบหน้า", more: "ตั้งค่า & ข้อมูล" };
+const PH = { study: "หน้าเรียนจะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
+  life: "ชีวิต (กิจวัตร สกินแคร์ สุขภาพ การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "ความคืบหน้ามาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
 let view = "today";
 function show(v) {
   if (loginLocked) return;
@@ -47,7 +49,8 @@ function show(v) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch(() => {}); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
 }
@@ -126,14 +129,7 @@ document.addEventListener("click", async (e) => {
 $("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
 
 // ---------- Finance ----------
-async function loadFinance() {
-  const d = await api("/api/transactions");
-  $("#finExpense").textContent = thb(d.expense_thb); $("#finIncome").textContent = thb(d.income_thb);
-  const max = Math.max(1, ...Object.values(d.by_category_thb));
-  $("#finCats").innerHTML = Object.entries(d.by_category_thb).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
-    `<li><span>${esc(k)}</span><span class="bar" style="width:${(v / max) * 100}%"></span><span class="v">${thb(v)}</span></li>`).join("") || "<li><span>ยังไม่มีรายจ่าย</span></li>";
-  $("#finList").innerHTML = d.transactions.map((t) => `<li><span>${esc(t.occurred_at.slice(5))} · ${esc(t.description || t.category)} <small>${esc(t.category)}</small></span><b>${t.direction === "income" ? "+" : "−"}${thb(t.amount_thb)}</b><button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="ลบรายการ ${esc(t.description || t.category)} ${thb(t.amount_thb)}">ลบ</button></li>`).join("");
-}
+const loadFinance = () => moneyUI.load();
 $("#finList").addEventListener("click", async (event) => {
   const button = event.target.closest?.("[data-delete-txn]");
   if (!button || button.disabled) return;
@@ -155,6 +151,7 @@ $("#finList").addEventListener("click", async (event) => {
 // ---------- More ----------
 async function loadMore() {
   const s = await api("/api/settings");
+  moneyUI.renderCategories(s.categories || []);
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
   const ns = await api("/api/notion/status").catch(() => null);
   $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" :
@@ -206,6 +203,8 @@ function clearCaptureSession({ discardPending = true } = {}) {
     if (node) node.value = "";
   }
   balanceUI.clear();
+  moneyUI.clear();
+  clipsUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -496,5 +495,15 @@ $("#logoutAll").addEventListener("click", async () => {
 });
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
+const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
+const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-show("today");
+// Android "Share → Life OS" (Web Share Target) lands on /?url=…&text=…: open the clip library prefilled.
+const shared = new URLSearchParams(window.location.search || "");
+const sharedLink = shared.get("url") || (String(shared.get("text") || "").match(/https?:\/\/\S+/) || [""])[0];
+if (sharedLink) {
+  history.replaceState(null, "", "/");
+  show("clips");
+  $("#clipUrl").value = sharedLink;
+  $("#clipMsg").textContent = "กด “เซฟ + ให้ AI สรุป” เพื่อเก็บคลิปที่แชร์มา";
+} else show("today");

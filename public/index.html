@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f5fb">
-<title>Personal Life OS</title>
+<meta name="theme-color" content="#fbf7f4">
+<title>Life OS</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
@@ -13,21 +13,22 @@
 <body>
 <div class="shell">
   <nav class="sidebar" aria-label="เมนูหลัก">
-    <div class="brand">Life OS</div>
-    <button class="nav-item active" data-view="today">Today</button>
-    <button class="nav-item" data-view="study">Study</button>
-    <button class="nav-item" data-view="finance">Finance</button>
-    <button class="nav-item" data-view="life">My Life</button>
-    <button class="nav-item" data-view="progress">Progress</button>
+    <div class="brand">🌷 Life OS</div>
+    <button class="nav-item active" data-view="today"><span aria-hidden="true">☀️</span> วันนี้</button>
+    <button class="nav-item" data-view="finance"><span aria-hidden="true">💸</span> การเงิน</button>
+    <button class="nav-item" data-view="clips"><span aria-hidden="true">🎬</span> คลังคลิป</button>
+    <button class="nav-item" data-view="study"><span aria-hidden="true">📚</span> เรียน</button>
+    <button class="nav-item" data-view="life"><span aria-hidden="true">🌿</span> ชีวิต</button>
+    <button class="nav-item" data-view="progress"><span aria-hidden="true">📈</span> ความคืบหน้า</button>
     <div class="nav-sep"></div>
-    <button class="nav-item" data-view="more">ตั้งค่า &amp; ข้อมูล</button>
+    <button class="nav-item" data-view="more"><span aria-hidden="true">⚙️</span> ตั้งค่า &amp; ข้อมูล</button>
   </nav>
 
   <main id="main">
     <header class="topbar">
       <div>
         <div class="eyebrow" id="dateLabel">วันนี้</div>
-        <h1 id="viewTitle">Today</h1>
+        <h1 id="viewTitle">วันนี้</h1>
       </div>
       <div class="topbar-right">
         <span id="netBadge" class="badge warn" hidden>ออฟไลน์</span>
@@ -61,12 +62,58 @@
     </section>
 
     <section id="view-finance" class="view" hidden>
-      <div class="card stat-row">
-        <div><span>รายจ่ายเดือนนี้</span><strong id="finExpense">–</strong></div>
-        <div><span>รายรับเดือนนี้</span><strong id="finIncome">–</strong></div>
+      <div class="month-nav">
+        <button type="button" class="icon-btn" id="finPrev" aria-label="เดือนก่อน">‹</button>
+        <strong id="finMonth">–</strong>
+        <button type="button" class="icon-btn" id="finNext" aria-label="เดือนถัดไป">›</button>
       </div>
-      <div class="card balance-section">
-        <h2>บัญชีและยอดเงินคงเหลือ</h2>
+      <div class="card stat-row three">
+        <div class="tint-pink"><span>รายจ่าย</span><strong id="finExpense">–</strong></div>
+        <div class="tint-mint"><span>รายรับ</span><strong id="finIncome">–</strong></div>
+        <div class="tint-lav"><span>คงเหลือ</span><strong id="finNet">–</strong></div>
+      </div>
+
+      <div class="card quick-money">
+        <h2 class="card-title">✏️ จดรายการ</h2>
+        <form id="quickMoney" class="quick-row">
+          <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="เช่น กินข้าว 50 · เติมน้ำมัน 500 · เงินเดือน 15000" aria-label="จดรายการเงิน">
+          <button type="submit" class="btn">บันทึก</button>
+        </form>
+        <p class="why" id="quickMoneyMsg" role="status"></p>
+        <label class="btn ghost slip-btn">📷 อัปสลิปให้ AI อ่าน
+          <input type="file" id="slipFile" accept="image/*" hidden>
+        </label>
+        <form id="slipForm" class="slip-form" hidden>
+          <p class="why" id="slipNote"></p>
+          <div class="seg" role="radiogroup" aria-label="ประเภท">
+            <label><input type="radio" name="slipDir" value="expense" checked> รายจ่าย</label>
+            <label><input type="radio" name="slipDir" value="income"> รายรับ</label>
+          </div>
+          <label>จำนวนเงิน (บาท) <input type="text" inputmode="decimal" id="slipAmount" required></label>
+          <label>วันที่ <input type="date" id="slipDate" required></label>
+          <label>หมวด <select id="slipCategory"></select></label>
+          <label>รายละเอียด <input type="text" id="slipDesc" maxlength="200"></label>
+          <input type="hidden" id="slipRef">
+          <div class="acts"><button type="submit" class="btn">ยืนยันบันทึก</button><button type="button" class="btn quiet" id="slipCancel">ยกเลิก</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">🍩 เงินไปไหนเดือนนี้</h2>
+        <ul class="bars" id="finCats"></ul>
+      </div>
+      <div class="card">
+        <h2 class="card-title">📊 6 เดือนล่าสุด</h2>
+        <div class="trend" id="finTrend"></div>
+        <div class="legend"><span class="dot pink"></span>รายจ่าย <span class="dot mint"></span>รายรับ</div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">🧾 รายการ</h2>
+        <ul class="plain list txn-list" id="finList"></ul>
+      </div>
+
+      <details class="card balance-section">
+        <summary><h2 class="card-title">🏦 บัญชีและยอดเงินคงเหลือ</h2></summary>
         <p class="why">ยอดที่บันทึกล่าสุด ไม่ใช่ยอดปัจจุบันของธนาคาร และไม่ถูกปรับตามรายรับรายจ่ายอัตโนมัติ</p>
         <div class="stat-row">
           <div><span>รวมยอดที่บันทึกล่าสุด (บาท)</span><strong id="balanceKnownTotal">–</strong></div>
@@ -93,11 +140,28 @@
         <h3>ประวัติยอดคงเหลือของบัญชีที่เลือก</h3>
         <ul id="balanceHistory" class="plain list"></ul>
         <p id="balanceMessage" role="status" class="why"></p>
+      </details>
+    </section>
+
+    <section id="view-clips" class="view" hidden>
+      <div class="card">
+        <h2 class="card-title">🔖 เซฟคลิปใหม่</h2>
+        <form id="clipForm" class="clip-form">
+          <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="วางลิงก์ TikTok / YouTube / IG / Facebook" aria-label="ลิงก์คลิป" required>
+          <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="โน้ตสั้นๆ (ไม่ใส่ก็ได้) ช่วยให้ AI สรุปแม่นขึ้น" aria-label="โน้ต">
+          <button type="submit" class="btn">เซฟ + ให้ AI สรุป</button>
+        </form>
+        <p class="why" id="clipMsg" role="status"></p>
       </div>
-      <h2>ตามหมวด</h2>
-      <ul class="bars" id="finCats"></ul>
-      <h2>รายการ</h2>
-      <ul class="plain list" id="finList"></ul>
+      <div class="clip-tools">
+        <input type="search" id="clipSearch" placeholder="ค้นหาคลิป…" aria-label="ค้นหาคลิป">
+        <div class="chips" id="clipFilters">
+          <button type="button" class="chip active" data-clip-status="">ทั้งหมด</button>
+          <button type="button" class="chip" data-clip-status="new">ยังไม่ดู</button>
+          <button type="button" class="chip" data-clip-status="done">ดูแล้ว</button>
+        </div>
+      </div>
+      <ul class="clips" id="clipList"></ul>
     </section>
 
     <section id="view-placeholder" class="view" hidden>
@@ -112,6 +176,15 @@
         <label class="row"><span>เวลากดย้อนกลับ (วินาที)</span><input type="number" id="setUndo" min="5" max="60"></label>
         <label class="row"><span>ความยาวนัดหมายเมื่อไม่ระบุเวลาจบ (นาที)</span><input type="number" id="setEvMin" min="15" max="240" step="15"></label>
         <button class="btn" id="saveSettings">บันทึกการตั้งค่า</button>
+      </div>
+      <div class="card">
+        <h2>หมวดรายจ่าย/รายรับ</h2>
+        <p class="why">AI จะจัดหมวดจากรายการนี้ให้อัตโนมัติ รายการเก่าไม่เปลี่ยนหมวดเมื่อแก้ชื่อ</p>
+        <div class="chips" id="catChips"></div>
+        <form id="catForm" class="quick-row">
+          <input type="text" id="catNew" maxlength="20" autocomplete="off" placeholder="เพิ่มหมวด เช่น ชานม" aria-label="หมวดใหม่">
+          <button type="submit" class="btn ghost">เพิ่ม</button>
+        </form>
       </div>
       <div class="card">
         <h2>Notion (อ่านอย่างเดียว)</h2>
@@ -148,17 +221,17 @@
   </aside>
 
   <nav class="bottombar mobile-only" aria-label="เมนูหลัก">
-    <button class="tab active" data-view="today">Today</button>
-    <button class="tab" data-view="study">Study</button>
+    <button class="tab active" data-view="today"><span aria-hidden="true">☀️</span>วันนี้</button>
+    <button class="tab" data-view="finance"><span aria-hidden="true">💸</span>การเงิน</button>
     <button class="fab" id="openCapture" aria-label="บอก AI">+</button>
-    <button class="tab" data-view="finance">Finance</button>
-    <button class="tab" data-view="life">My Life</button>
+    <button class="tab" data-view="clips"><span aria-hidden="true">🎬</span>คลิป</button>
+    <button class="tab" data-view="study"><span aria-hidden="true">📚</span>เรียน</button>
   </nav>
   <div class="scrim mobile-only" id="scrim" hidden></div>
 </div>
 <div id="login" class="login" hidden>
   <form class="login-card" id="loginForm">
-    <div class="brand-big">Life OS</div>
+    <div class="brand-big">🌷 Life OS</div>
     <p>ใส่รหัสผ่านของแอป</p>
     <input type="password" id="pass" autocomplete="current-password" minlength="12" required aria-label="รหัสผ่าน">
     <label class="row"><span>ใช้คอมสาธารณะ (แนะนำ)<small>เซสชันหมดอายุใน 2 ชั่วโมง และไม่สร้างคุกกี้ถาวร</small></span><input type="checkbox" id="publicDevice" checked></label>

@@ -1,3 +1,4 @@
+import { DEFAULT_CATEGORIES } from "./categories.js";
 // Permission engine (AGT-01 / CAP-01 §6). Deterministic; the LLM cannot override it.
 // Levels: L0 auto-save, L1 ask for info, L2 confirm, L3 explicit approval, BLOCKED.
 export const DEFAULTS = Object.freeze({
@@ -6,6 +7,7 @@ export const DEFAULTS = Object.freeze({
   defaultEventMinutes: 60,
   emergencyStop: false,
   sensitive: { health: false },
+  categories: DEFAULT_CATEGORIES,
 });
 const RANK = { L0: 0, L1: 1, L2: 2, L3: 3, BLOCKED: 4 };
 const max = (a, b) => (RANK[a] >= RANK[b] ? a : b);
