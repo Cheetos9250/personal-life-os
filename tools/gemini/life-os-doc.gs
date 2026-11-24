@@ -3,7 +3,7 @@
  * Runs in YOUR Google account (script.google.com). Every 15 minutes it reads your Life OS data from the
  * read-only endpoints of the Life OS Worker and writes:
  *   - a Google Doc "Life OS live" (money this month and last 6 months, balances, schedule, tasks, clips, ideas)
- *   - a Google Sheet "Life OS data" with tabs Summary, Transactions, Clips, Tasks, Events, Balances, Ideas.
+ *   - a Google Sheet "Life OS data" with tabs Summary, Transactions, Clips, Tasks, Events, Balances, Ideas, Habits, Journal, Goals, Skincare, Products.
  * Once a day it also copies the app's source code (from the Worker, because the repo is private) into Docs
  * "Life OS code – <part>" plus "Life OS code – index". Everything lands in one Drive folder "Life OS for Gemini".
  * In Gemini: "@Google Drive read my Life OS live doc, where did my money go this month?"
