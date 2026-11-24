@@ -5,15 +5,15 @@ import { initMoneyUI } from "./money.js";
 import { initClipsUI } from "./clips.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const thb = (n) => `฿${Number(n).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+const thb = (n) => `฿${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const hhmm = (iso) => (iso ? iso.slice(11, 16) : "");
-const TYPE = { transaction: "รายจ่าย/รายรับ", event: "นัดหมาย", task: "งาน", idea: "ไอเดีย", question: "คำถาม", command: "คำสั่ง", balance_snapshot: "ยอดเงินคงเหลือ", routine_log: "กิจวัตร", study_update: "การเรียน" };
-const STATUS = { saved: "บันทึกแล้ว", needs_confirmation: "รอยืนยัน", needs_info: "ข้อมูลไม่ครบ", needs_approval: "ต้องอนุมัติ", unauthorized: "ไม่ได้รับอนุญาต",
-  failed: "บันทึกไม่สำเร็จ", discarded: "ซ้ำ — ไม่บันทึก", answer_only: "คำถาม", queued: "รอส่ง (ออฟไลน์)", undone: "ย้อนกลับแล้ว", confirmed: "บันทึกแล้ว", not_recorded: "ยังไม่บันทึกเป็นธุรกรรม" };
-const REASON = { default_applied: "ใช้เวลาจบเริ่มต้น", conflict: "ชนกับนัดหมายที่ล็อกไว้", possible_duplicate: "อาจซ้ำกับรายการก่อนหน้า", amount_over_limit: "ยอดเกินเพดานบันทึกอัตโนมัติ",
-  income: "รายรับต้องยืนยัน", medium_confidence: "AI ไม่แน่ใจนัก", low_confidence: "AI ไม่แน่ใจ", missing_fields: "ข้อมูลไม่ครบ", validation_issue: "ข้อมูลไม่ผ่านการตรวจ",
-  emergency_stop: "Emergency Stop เปิดอยู่", type_not_in_phase1: "ประเภทนี้ต้องยืนยัน", unresolved_command: "คำสั่งแก้/ลบผ่านแชทยังไม่รองรับใน Phase 1", from_file: "มาจากไฟล์", ai_fallback: "โหมดสำรอง: ตรวจก่อนบันทึก" };
-const FIELD = { amount: "จำนวนเงิน", start: "วันเวลาเริ่ม", end: "เวลาจบ", due: "กำหนดส่ง", title: "ชื่อ", occurred_at: "วันที่" };
+const TYPE = { transaction: "Expense/income", event: "Event", task: "Task", idea: "Idea", question: "Question", command: "Command", balance_snapshot: "Balance", routine_log: "Routine", study_update: "Study" };
+const STATUS = { saved: "Saved", needs_confirmation: "Confirm", needs_info: "Needs info", needs_approval: "Needs approval", unauthorized: "Not allowed",
+  failed: "Not saved", discarded: "Duplicate, not saved", answer_only: "Question", queued: "Waiting (offline)", undone: "Undone", confirmed: "Saved", not_recorded: "Not saved as a transaction" };
+const REASON = { default_applied: "default end time used", conflict: "clashes with a fixed event", possible_duplicate: "may duplicate an earlier item", amount_over_limit: "over the auto-save limit",
+  income: "income needs confirming", medium_confidence: "AI is not very sure", low_confidence: "AI is unsure", missing_fields: "missing information", validation_issue: "failed validation",
+  emergency_stop: "Emergency Stop is on", type_not_in_phase1: "this type needs confirming", unresolved_command: "edit/delete by chat is not supported yet", from_file: "came from a file", ai_fallback: "backup mode: check before saving" };
+const FIELD = { amount: "Amount", start: "Start", end: "End", due: "Due", title: "Title", occurred_at: "Date" };
 
 // Ignore responses from prior authenticated views after a logout or expiry.
 let authEpoch = 0, loginLocked = false, logoutPending = false, logoutAllPending = false, manualRetryRequired = false;
@@ -26,7 +26,7 @@ async function api(path, opts = {}) {
   if (epoch !== authEpoch || loginLocked) throw staleSession();
   if (res.status === 401 && data?.error === "login_required") {
     showLogin("expired");
-    throw Object.assign(new Error("ต้องเข้าสู่ระบบ"), { status: 401, data });
+    throw Object.assign(new Error("Please sign in"), { status: 401, data });
   }
   if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
   return data;
@@ -38,9 +38,9 @@ function toast(text, action) {
 }
 
 // ---------- Navigation ----------
-const TITLES = { today: "วันนี้", study: "เรียน", finance: "การเงิน", clips: "คลังคลิป", life: "ชีวิต", progress: "ความคืบหน้า", more: "ตั้งค่า & ข้อมูล" };
-const PH = { study: "หน้าเรียนจะเชื่อมกับ Study OS และ Notion ที่มีอยู่ใน Phase 2 (STU-01…04) — ระหว่างนี้เปิดเว็บเรียนเดิมได้ตามปกติ",
-  life: "ชีวิต (กิจวัตร สกินแคร์ สุขภาพ การนอน อาหาร) มาใน Phase 2 — ตอนนี้พิมพ์บอก AI ได้ ระบบเก็บเป็นโน้ตไว้ไม่หาย", progress: "ความคืบหน้ามาใน Phase 3 เมื่อมีข้อมูลจริงพอจะวัดผลโดยไม่เดา" };
+const TITLES = { today: "Today", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
+const PH = { study: "Study will connect to your Study OS and Notion in Phase 2. Until then, keep using Study OS as usual.",
+  life: "Life (routines, skincare, health, sleep, food) arrives in Phase 2. You can already tell the AI; it is kept as a note.", progress: "Progress arrives in Phase 3, once there is enough real data to measure without guessing." };
 let view = "today";
 function show(v) {
   if (loginLocked) return;
@@ -61,35 +61,35 @@ function notionWarningText(s) {
   if (!s) return "";
   const parts = [];
   if (s.last_error === "notion_suspicious_drop") {
-    parts.push("งานใน Notion ลดลงมาก ระบบนำเข้างานใหม่แล้ว แต่กำลังตรวจซ้ำก่อนซ่อนงานเก่า");
+    parts.push("Notion tasks dropped sharply. New tasks are imported; old ones are re-checked before hiding.");
   } else if (s.stale) {
     const error = s.last_error;
-    const why = error === "notion_http_429" ? "Notion จำกัดการเรียกข้อมูลชั่วคราว"
-      : error === "notion_http_401" || error === "notion_http_403" ? "สิทธิ์เชื่อมต่อ Notion มีปัญหา"
-      : error === "notion_incomplete_page_limit" ? "มีงานมากกว่าขีดจำกัดการซิงก์"
-      : error ? "การเชื่อมต่อ Notion ขัดข้อง" : "ยังไม่เคยซิงก์สำเร็จหรือข้อมูลเกิน 30 นาที";
-    parts.push("ข้อมูล Notion อาจไม่ครบ: " + why);
+    const why = error === "notion_http_429" ? "Notion is rate-limiting requests"
+      : error === "notion_http_401" || error === "notion_http_403" ? "Notion access has a permission problem"
+      : error === "notion_incomplete_page_limit" ? "More tasks than the sync limit"
+      : error ? "Notion connection failed" : "Never synced, or data is over 30 minutes old";
+    parts.push("Notion data may be incomplete: " + why);
   }
   if (s.recent_hidden_count > 0) {
-    parts.push("ระบบซ่อนงานที่ไม่พบใน Notion " + s.recent_hidden_count + " รายการใน 24 ชม.ที่ผ่านมา โปรดตรวจสอบใน Notion");
+    parts.push("Hid " + s.recent_hidden_count + " tasks not found in Notion in the last 24 hours. Please check Notion.");
   }
   return parts.join(" · ");
 }
 function notionLastImport(s) {
-  if (!s?.last_import_at && !s?.last_ok_at) return "ยังไม่เคยนำเข้าข้อมูลสำเร็จ";
+  if (!s?.last_import_at && !s?.last_ok_at) return "Never imported successfully";
   const date = new Date(s.last_import_at || s.last_ok_at);
-  return Number.isNaN(date.getTime()) ? "ไม่ทราบเวลานำเข้าล่าสุด"
-    : "นำเข้าล่าสุด " + date.toLocaleString("th-TH", { dateStyle:"short", timeStyle:"short" });
+  return Number.isNaN(date.getTime()) ? "Last import time unknown"
+    : "Last import " + date.toLocaleString("en-GB", { dateStyle:"short", timeStyle:"short" });
 }
 
 async function loadToday() {
   let d;
   try { d = await api("/api/today"); } catch (e) {
-    if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`;
+    if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">Could not load: ${esc(e.message)}</div>`;
     return;
   }
   const dt = new Date(`${d.date}T12:00:00+07:00`);
-  $("#dateLabel").textContent = dt.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
+  $("#dateLabel").textContent = dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
   const notionWarn = $("#notionWarning");
   if (notionWarn) {
@@ -98,33 +98,33 @@ async function loadToday() {
     notionWarn.textContent = message ? message + " · " + notionLastImport(d.notion_sync) : "";
   }
   $("#inboxBanner").hidden = !d.inbox_count;
-  $("#inboxText").textContent = `${d.inbox_count} รายการรอคุณตรวจ`;
+  $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
-    ? `<div class="label">ทำอันนี้ก่อน</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">เปิดใน Notion</a><span class="why" style="align-self:center">ติ๊ก Done ใน Notion เมื่อเสร็จ</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">เสร็จแล้ว</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">พัก</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">เริ่มทำ</button>`}</div>
-       ${ev ? `<div class="why" style="margin-top:10px">ถัดไปในตาราง: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
-    : ev ? `<div class="label">ถัดไป</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">ไม่มีงานค้าง</div>`
-    : `<div class="label">วันนี้</div><div class="title">ยังไม่มีงานหรือนัด</div><div class="why">กด + แล้วพิมพ์สิ่งที่ต้องทำได้เลย</div>`;
+    ? `<div class="label">Do this first</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
+       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in Notion</a><span class="why" style="align-self:center">Tick Done in Notion when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
+       ${ev ? `<div class="why" style="margin-top:10px">Next on schedule: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
+    : ev ? `<div class="label">Next</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">No open tasks</div>`
+    : `<div class="label">Today</div><div class="title">No tasks or events yet</div><div class="why">Tap + and type what you need to do</div>`;
   const nowStr = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 19);
   $("#timeline").innerHTML = d.events.length ? d.events.map((e) => `<li class="${e.end.slice(0, 19) < nowStr ? "past" : ""}"><span class="t">${esc(hhmm(e.start))}<br>${esc(hhmm(e.end))}</span>
-      <span><span class="ev">${esc(e.title)}</span>${e.schedule_type === "fixed" ? '<span class="pill">ล็อก</span>' : '<span class="pill flex">ยืดหยุ่น</span>'}
-      ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">เวลาจบตั้งอัตโนมัติ</div>' : ""}</span></li>`).join("")
-    : `<li><span class="t">—</span><span class="meta">ไม่มีนัดวันนี้</span></li>`;
+      <span><span class="ev">${esc(e.title)}</span>${e.schedule_type === "fixed" ? '<span class="pill">Fixed</span>' : '<span class="pill flex">Flexible</span>'}
+      ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">End time set automatically</div>' : ""}</span></li>`).join("")
+    : `<li><span class="t">—</span><span class="meta">No events today</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">เปิดใน Notion</a>`;
+  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">Open in Notion</a>`;
   $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
-      ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">เสร็จ</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">เริ่ม</button>`}</li>`).join("")
-    || `<li><div class="body"><div class="why">ไม่มีงานค้าง</div></div></li>`;
-  $("#doneSummary").textContent = `ทำเสร็จวันนี้ (${d.done_today.length})`;
+      ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">Done</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">Start</button>`}</li>`).join("")
+    || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
+  $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
-  $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} รายการ`;
+  $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   b.disabled = true;
   try { await api(`/api/tasks/${b.dataset.id}/action`, { method: "POST", body: { action: b.dataset.act } }); loadToday(); }
-  catch (err) { toast(`ทำไม่สำเร็จ: ${err.message}`); b.disabled = false; }
+  catch (err) { toast(`Failed: ${err.message}`); b.disabled = false; }
 });
 $("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
 
@@ -134,17 +134,17 @@ $("#finList").addEventListener("click", async (event) => {
   const button = event.target.closest?.("[data-delete-txn]");
   if (!button || button.disabled) return;
   const record = button.closest("li");
-  const description = record?.querySelector("span")?.textContent || "รายการนี้";
-  if (!confirm(`ยืนยันลบ${description} ออกจากประวัติการเงิน?\nระบบจะเก็บประวัติการลบไว้ และการลบนี้ไม่เกี่ยวกับยอดเงินจริงในธนาคาร`)) return;
+  const description = record?.querySelector("span")?.textContent || "this item";
+  if (!confirm(`Delete ${description} from your money history?\nA record of the delete is kept. This does not touch your real bank balance.`)) return;
   button.disabled = true;
   try {
     await api(`/api/records/${encodeURIComponent(button.dataset.deleteTxn)}`, { method: "DELETE", body: { confirm: true } });
     await loadFinance();
     if (view === "today") loadToday();
-    toast("ลบรายการจากบันทึกการเงินแล้ว");
+    toast("Deleted from your money records");
   } catch (e) {
     button.disabled = false;
-    toast(e?.message || "ลบไม่สำเร็จ");
+    toast(e?.message || "Could not delete");
   }
 });
 
@@ -154,18 +154,18 @@ async function loadMore() {
   moneyUI.renderCategories(s.categories || []);
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
   const ns = await api("/api/notion/status").catch(() => null);
-  $("#notionStatus").textContent = !ns?.configured ? "ยังไม่ได้เชื่อม" :
+  $("#notionStatus").textContent = !ns?.configured ? "Not connected" :
     notionLastImport(ns) + (ns.last_error === "notion_suspicious_drop" ?
-      " · งานลดลงมาก ระบบกำลังตรวจซ้ำก่อนซ่อนงานเก่า" :
-      ns.last_error ? " · การซิงก์มีปัญหา กรุณาตรวจสอบสิทธิ์หรือการเชื่อมต่อ" : "") +
-      (ns.open_count != null ? " · จำนวนงานอ้างอิงล่าสุด " + ns.open_count : "");
+      " · tasks dropped sharply; re-checking before hiding old ones" :
+      ns.last_error ? " · sync problem; check permissions or the connection" : "") +
+      (ns.open_count != null ? " · latest task count " + ns.open_count : "");
   $("#notionSync").hidden = !ns?.configured;
   const a = await api("/api/activity");
-  $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("th-TH"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
+  $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("en-GB"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
 }
 $("#saveSettings").addEventListener("click", async () => {
   const s = await api("/api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
-  $("#stopBadge").hidden = !s.emergencyStop; toast("บันทึกการตั้งค่าแล้ว"); loadMore();
+  $("#stopBadge").hidden = !s.emergencyStop; toast("Settings saved"); loadMore();
 });
 
 // ---------- Capture ----------
@@ -189,7 +189,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   feed.replaceChildren();
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = "พิมพ์บันทึกใหม่ได้ที่นี่";
+  hint.textContent = "Type a new entry here";
   feed.append(hint);
   for (const id of ["nextCard","timeline","tasks","doneList","finCats","finList",
     "activity","inboxText","spendToday","finExpense","finIncome","notionStatus","notionWarning",
@@ -219,11 +219,11 @@ function updatePendingUI() {
   const banner = document.getElementById("pendingCapture");
   if (banner) banner.hidden = loginLocked || !count;
   const label = document.getElementById("pendingCaptureText");
-  if (label) label.textContent = `มีข้อความยังไม่ได้ส่ง ${count} รายการ (ค้างเฉพาะในแท็บนี้)`;
+  if (label) label.textContent = `${count} unsent message${count === 1 ? "" : "s"} (kept in this tab only)`;
   const loginNotice = document.getElementById("loginPending");
   if (loginNotice) {
     loginNotice.hidden = !loginLocked || !count;
-    loginNotice.textContent = count ? `มีข้อความยังไม่ได้ส่ง ${count} รายการ ค้างเฉพาะในแท็บนี้ กรุณาเข้าสู่ระบบแล้วกดส่งอีกครั้ง ปิดแท็บแล้วข้อความจะหาย` : "";
+    loginNotice.textContent = count ? `${count} unsent message${count === 1 ? "" : "s"} kept in this tab only. Sign in and send again. Closing the tab loses them.` : "";
   }
 }
 let flushingQueue = false;
@@ -244,12 +244,12 @@ async function send(job, box) {
   if (!navigator.onLine) {
     const queued = pendingQueue.add(job);
     box.innerHTML = resultCard({ type: "", status: queued ? "queued" : "failed" },
-      queued ? "ยังไม่ได้ส่ง — ค้างเฉพาะในแท็บนี้ จะลองส่งเมื่อออนไลน์ (ปิดแท็บแล้วข้อความจะหาย)" :
-        "คิวเต็ม — โปรดคัดลอกข้อความไว้และส่งใหม่เมื่อออนไลน์");
+      queued ? "Not sent yet. Kept in this tab only and retried when online (closing the tab loses it)." :
+        "Queue is full. Copy your message and send it again when online.");
     updatePendingUI();
     return false;
   }
-  box.innerHTML = `<div class="msg-ai">กำลังอ่านข้อความ…</div>`;
+  box.innerHTML = `<div class="msg-ai">Reading your message…</div>`;
   try {
     const r = await api("/api/captures", { method: "POST", body: job });
     renderResult(r, box);
@@ -266,7 +266,7 @@ async function send(job, box) {
     if (!retryable && err.code !== "stale_session") pendingQueue.remove(job.idempotency_key);
     if (expired) showLogin("expired");
     updatePendingUI();
-    if (!loginLocked) box.innerHTML = `<div class="result"><div class="top"><span class="kind">ส่งไม่สำเร็จ</span><span class="status s-failed">ผิดพลาด</span></div><div class="detail">${esc(err.message)}${queued ? " — เก็บในแท็บนี้ กดส่งอีกครั้งเมื่อพร้อม" : ""}</div></div>`;
+    if (!loginLocked) box.innerHTML = `<div class="result"><div class="top"><span class="kind">Not sent</span><span class="status s-failed">Error</span></div><div class="detail">${esc(err.message)}${queued ? " (kept in this tab; send again when ready)" : ""}</div></div>`;
     return false;
   }
   feed.scrollTop = feed.scrollHeight;
@@ -277,7 +277,7 @@ async function flushPendingQueue() {
   flushingQueue = true;
   try {
     const jobs = pendingQueue.list();
-    toast(`กำลังลองส่งข้อความที่ค้างในแท็บนี้ ${jobs.length} รายการ`);
+    toast(`Retrying ${jobs.length} unsent message${jobs.length === 1 ? "" : "s"} from this tab`);
     for (const job of jobs) {
       if (!navigator.onLine) break;
       if (!pendingQueue.has(job.idempotency_key)) continue;
@@ -301,7 +301,7 @@ async function finishPendingLogout() {
       return;
     }
   } catch { /* Keep warning visible until the server confirms. */ }
-  $("#loginErr").textContent = "ยังออกจากระบบฝั่งเซิร์ฟเวอร์ไม่ได้ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+  $("#loginErr").textContent = "Could not sign out on the server. Clear site data before leaving a public computer.";
 }
 window.addEventListener("online", () => {
   $("#netBadge").hidden = true;
@@ -310,27 +310,27 @@ window.addEventListener("online", () => {
 });
 window.addEventListener("offline", () => ($("#netBadge").hidden = false));
 $("#netBadge").hidden = navigator.onLine;
-if (removedLegacyQueue) toast("เพื่อความปลอดภัย ลบข้อความออฟไลน์แบบเก่าที่เคยค้างในเบราว์เซอร์แล้ว หากยังไม่ได้ส่ง โปรดพิมพ์ใหม่");
+if (removedLegacyQueue) toast("For safety, old offline messages stored in the browser were removed. If one was unsent, please type it again.");
 
 function describe(it) {
   const d = it.proposed || it.data || {};
-  if (it.type === "balance_snapshot") return `${d.amount != null ? thb(d.amount) : "?"} · ยอดคงเหลือ ไม่ใช่รายรับหรือรายจ่าย`;
-  if (it.type === "transaction") return `${d.direction === "income" ? "รายรับ" : "รายจ่าย"} ${d.amount != null ? thb(d.amount) : "?"} · ${d.category || ""}${d.description ? ` · ${d.description}` : ""}`;
-  if (it.type === "event") return `${d.title || "?"} · ${d.start ? `${d.start.slice(0, 10)} ${hhmm(d.start)}–${hhmm(d.end)}` : "ยังไม่รู้วันเวลา"}`;
-  if (it.type === "task") return `${d.title || "?"}${d.due ? ` · ส่ง ${d.due.slice(0, 10)}` : ""}`;
+  if (it.type === "balance_snapshot") return `${d.amount != null ? thb(d.amount) : "?"} · balance, not income or expense`;
+  if (it.type === "transaction") return `${d.direction === "income" ? "Income" : "Expense"} ${d.amount != null ? thb(d.amount) : "?"} · ${d.category || ""}${d.description ? ` · ${d.description}` : ""}`;
+  if (it.type === "event") return `${d.title || "?"} · ${d.start ? `${d.start.slice(0, 10)} ${hhmm(d.start)}–${hhmm(d.end)}` : "date/time unknown"}`;
+  if (it.type === "task") return `${d.title || "?"}${d.due ? ` · due ${d.due.slice(0, 10)}` : ""}`;
   if (it.type === "idea") return d.text || "";
   return d.text || "";
 }
 function resultCard(it, extra = "") {
   return `<div class="result" data-item><div class="top"><span class="kind">${esc(TYPE[it.type] || "")}</span><span class="status s-${esc(it.status)}">${esc(STATUS[it.status] || it.status)}</span></div>
-    <div class="detail">${esc(extra || describe(it))}</div>${(it.reasons || []).filter((r) => REASON[r]).length ? `<div class="detail">เหตุผล: ${esc(it.reasons.filter((r) => REASON[r]).map((r) => REASON[r]).join(", "))}</div>` : ""}</div>`;
+    <div class="detail">${esc(extra || describe(it))}</div>${(it.reasons || []).filter((r) => REASON[r]).length ? `<div class="detail">Why: ${esc(it.reasons.filter((r) => REASON[r]).map((r) => REASON[r]).join(", "))}</div>` : ""}</div>`;
 }
 function renderResult(r, box) {
   const balanceOnly = r.items?.length && r.items.every((it) => it.type === "balance_snapshot");
-  const head = balanceOnly ? "ตรวจพบยอดคงเหลือ ไม่ได้นับเป็นรายรับหรือรายจ่าย — เลือกบัญชีเพื่อบันทึกยอดได้ใน Finance" : { success: "เรียบร้อย", partial_success: `บันทึก ${r.items.filter((i) => i.status === "saved").length} จาก ${r.items.length} รายการ`, needs_action: "รอคุณตรวจ", failed: "ยังบันทึกไม่ได้", in_progress: "ข้อความนี้กำลังประมวลผลอยู่" }[r.overall] || "";
-  const reasonText = { ai_not_configured: "ยังไม่ได้ตั้งค่า AI", ai_unreachable: "ติดต่อ AI ไม่ได้", ai_error: "AI ขัดข้องชั่วคราว", schema_invalid: "AI ตอบรูปแบบผิด", nothing_extracted: "ไม่พบสิ่งที่ต้องบันทึก" }[r.reason];
-  const fb = r.fallback ? `<div class="msg-ai">AI ใช้ไม่ได้ชั่วคราว${r.fallback === "ai_error" ? " (อาจหมดโควตาฟรีวันนี้ — รีเซ็ต 07:00 น.)" : ""} จึงใช้โหมดสำรองอ่านแบบง่าย ตรวจแล้วกดยืนยันได้เลย หรือรอให้ AI อ่านใหม่อัตโนมัติ 07:15 น. (รายการที่คุณกดยืนยัน/ทิ้งแล้วจะไม่ถูกอ่านซ้ำ)</div>` : "";
-  box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? ` — ${esc(reasonText)} (ข้อความถูกเก็บไว้แล้ว)` : ""}</div>` +
+  const head = balanceOnly ? "Found a balance. It is not counted as income or expense. Pick an account to record it in Money." : { success: "Done", partial_success: `Saved ${r.items.filter((i) => i.status === "saved").length} of ${r.items.length}`, needs_action: "Waiting for your review", failed: "Could not save yet", in_progress: "This message is still being processed" }[r.overall] || "";
+  const reasonText = { ai_not_configured: "AI is not set up", ai_unreachable: "AI unreachable", ai_error: "AI is temporarily failing", schema_invalid: "AI replied in the wrong format", nothing_extracted: "nothing to save found" }[r.reason];
+  const fb = r.fallback ? `<div class="msg-ai">AI is unavailable for now${r.fallback === "ai_error" ? " (the free daily quota may be used up; it resets at 07:00)" : ""}, so a simple backup reader was used. Check and confirm, or wait for AI to re-read automatically at 07:15 (items you already confirmed or discarded are not re-read).</div>` : "";
+  box.innerHTML = fb + `<div class="msg-ai">${esc(head)}${reasonText ? `: ${esc(reasonText)} (your message is saved)` : ""}</div>` +
     (r.answer ? `<div class="msg-ai">${esc(r.answer)}</div>` : "");
   for (const it of r.items.filter((i) => i.type !== "question")) {
     const el = document.createElement("div"); el.innerHTML = resultCard(it); const card = el.firstElementChild; box.append(card);
@@ -338,7 +338,7 @@ function renderResult(r, box) {
     if (it.pending_id) addPendingControls(card, { id: it.pending_id, type: it.type, status: it.status, data: it.proposed, missing: it.missing_fields || [], options: it.options });
     if (it.type === "balance_snapshot" && it.status === "not_recorded" && Number.isFinite(it.data?.amount)) {
       const b = document.createElement("button"); b.className = "btn small ghost"; b.type = "button";
-      b.textContent = "เลือกบัญชีแล้วบันทึกยอดนี้";
+      b.textContent = "Pick an account and record this balance";
       b.onclick = () => balanceUI.prefill(it.data.amount);
       card.append(b);
     }
@@ -350,7 +350,7 @@ function addUndo(card, it) {
   const tick = () => {
     const left = Math.ceil((new Date(it.undo_until) - Date.now()) / 1000);
     if (left <= 0) { acts.remove(); return; }
-    b.textContent = `ย้อนกลับ (${left})`; setTimeout(tick, 500);
+    b.textContent = `Undo (${left})`; setTimeout(tick, 500);
   };
   b.onclick = async () => {
     try { await api("/api/undo", { method: "POST", body: { record_id: it.record_id } }); card.querySelector(".status").className = "status s-undone"; card.querySelector(".status").textContent = STATUS.undone; acts.remove(); if (view === "today") loadToday(); }
@@ -359,7 +359,7 @@ function addUndo(card, it) {
   tick();
 }
 function addPendingControls(card, p) {
-  if (p.status === "unauthorized") { card.insertAdjacentHTML("beforeend", `<div class="acts"><button class="btn small quiet" data-go-settings>เปิดการตั้งค่าสิทธิ์</button></div>`); card.querySelector("[data-go-settings]").onclick = () => { closeCapture(); show("more"); }; return; }
+  if (p.status === "unauthorized") { card.insertAdjacentHTML("beforeend", `<div class="acts"><button class="btn small quiet" data-go-settings>Open permission settings</button></div>`); card.querySelector("[data-go-settings]").onclick = () => { closeCapture(); show("more"); }; return; }
   const acts = document.createElement("div");
   const editable = { transaction: ["amount"], event: ["title", "start", "end"], task: ["title", "due"], idea: [] }[p.type] || [];
   const fields = [...new Set([...(p.missing || []), ...editable.filter((f) => p.status === "needs_info" || (p.missing || []).includes(f))])];
@@ -376,9 +376,9 @@ function addPendingControls(card, p) {
     card.append(row);
   }
   acts.className = "acts";
-  const ok = document.createElement("button"); ok.className = "btn small"; ok.textContent = p.status === "needs_approval" ? "ยังทำไม่ได้ใน Phase 1" : "ยืนยัน";
+  const ok = document.createElement("button"); ok.className = "btn small"; ok.textContent = p.status === "needs_approval" ? "Not available yet" : "Confirm";
   ok.disabled = p.status === "needs_approval" || !["transaction", "task", "event", "idea"].includes(p.type);
-  const no = document.createElement("button"); no.className = "btn small quiet"; no.textContent = "ทิ้ง";
+  const no = document.createElement("button"); no.className = "btn small quiet"; no.textContent = "Discard";
   acts.append(ok, no); card.append(acts);
   const finish = (label, cls) => { const s = card.querySelector(".status"); s.textContent = label; s.className = `status ${cls}`; acts.remove(); card.querySelectorAll(".field").forEach((x) => x.remove()); if (view === "today") loadToday(); };
   ok.onclick = async () => {
@@ -394,16 +394,16 @@ function addPendingControls(card, p) {
     try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "confirm", data } }); finish(STATUS.confirmed, "s-saved"); }
     catch (e) { toast(e.message); }
   };
-  no.onclick = async () => { try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("ทิ้งแล้ว", "s-discarded"); } catch (e) { toast(e.message); } };
+  no.onclick = async () => { try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("Discarded", "s-discarded"); } catch (e) { toast(e.message); } };
 }
 function addRereadButton(anchor, n) {
   const b = document.createElement("button"); b.className = "btn small ghost"; b.style.marginLeft = "8px";
-  b.textContent = `ให้ AI อ่านใหม่ (${n} ข้อความ)`;
+  b.textContent = `Let AI re-read (${n} message${n === 1 ? "" : "s"})`;
   b.onclick = async () => {
-    b.disabled = true; b.textContent = "AI กำลังอ่านใหม่…";
+    b.disabled = true; b.textContent = "AI is re-reading…";
     try {
       const s = await api("/api/captures/reprocess", { method: "POST", body: {} });
-      toast(s.reread ? `AI อ่านใหม่ ${s.reread} ข้อความ: บันทึก ${s.saved}, รอตรวจ ${s.needs_review}` : s.still_failing ? "AI ยังใช้ไม่ได้ ระบบจะลองเองอีกครั้ง 07:15 น." : "ไม่มีข้อความให้อ่านใหม่");
+      toast(s.reread ? `AI re-read ${s.reread} message${s.reread === 1 ? "" : "s"}: saved ${s.saved}, to review ${s.needs_review}` : s.still_failing ? "AI is still unavailable. It will retry at 07:15." : "Nothing to re-read");
       feed.innerHTML = ""; loadInbox(); if (view === "today") loadToday();
     } catch (e) { toast(e.message); b.disabled = false; }
   };
@@ -412,7 +412,7 @@ function addRereadButton(anchor, n) {
 async function loadInbox() {
   const d = await api("/api/inbox");
   feed.querySelector(".hint")?.remove();
-  const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `รายการรอตรวจ ${d.items.length} รายการ` : "ไม่มีรายการรอตรวจ"; feed.append(h);
+  const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} to review` : "Nothing to review"; feed.append(h);
   const u = await api("/api/captures/unread").catch(() => ({ unread: 0 }));
   if (u.unread) addRereadButton(h, u.unread);
   for (const it of d.items) {
@@ -427,9 +427,9 @@ $("#notionSync").addEventListener("click", async () => {
   $("#notionSync").disabled = true;
   try {
     const r = await api("/api/notion/sync", { method: "POST", body: {} });
-    toast(r.ok ? (r.warning ? "นำเข้างานใหม่แล้ว ระบบกำลังตรวจงานที่หายไปก่อนซ่อน" :
-      "ซิงก์ Notion แล้ว: พบงาน " + r.open + " รายการ") :
-      r.error === "notion_in_progress" ? "กำลังซิงก์ Notion อยู่" : "ซิงก์ Notion ไม่สำเร็จ โปรดลองใหม่");
+    toast(r.ok ? (r.warning ? "Imported new tasks; re-checking missing ones before hiding" :
+      "Notion synced: " + r.open + " open tasks") :
+      r.error === "notion_in_progress" ? "Notion sync already running" : "Notion sync failed. Please try again.");
     loadMore();
   }
   catch (e) { toast(e.message); } finally { $("#notionSync").disabled = false; }
@@ -444,7 +444,7 @@ function showLogin(reason = "expired") {
   clearCaptureSession({ discardPending: reason === "logout" });
   $("#login").hidden = false;
   $("#loginErr").textContent = reason === "expired" && pendingQueue.size ?
-    `เซสชันหมดอายุ มีข้อความยังไม่ได้ส่ง ${pendingQueue.size} รายการ กรุณาเข้าสู่ระบบอีกครั้ง` : "";
+    `Session expired with ${pendingQueue.size} unsent message${pendingQueue.size === 1 ? "" : "s"}. Please sign in again.` : "";
   updatePendingUI();
   setTimeout(() => $("#pass").focus(), 50);
 }
@@ -462,10 +462,10 @@ $("#loginForm").addEventListener("submit", async (e) => {
     $("#login").hidden = true;
     show(view);
     updatePendingUI();
-    if (pendingQueue.size) toast(`มีข้อความยังไม่ส่ง ${pendingQueue.size} รายการ กด 'ลองส่งอีกครั้ง' เพื่อส่งหลังเข้าสู่ระบบ`);
+    if (pendingQueue.size) toast(`${pendingQueue.size} unsent message${pendingQueue.size === 1 ? "" : "s"}. Tap 'Send again' to send them now that you are signed in.`);
     return;
   }
-  $("#loginErr").textContent = d.message || "เข้าสู่ระบบไม่สำเร็จ";
+  $("#loginErr").textContent = d.message || "Could not sign in";
   updatePendingUI();
 });
 $("#logout").addEventListener("click", async () => {
@@ -481,17 +481,17 @@ $("#logout").addEventListener("click", async () => {
     }
   } catch { /* Offline logout cannot clear an HttpOnly cookie. */ }
   $("#loginErr").textContent =
-    "ยังยืนยันการออกจากระบบไม่ได้ ระบบจะลองอีกครั้งเมื่อออนไลน์ กรุณาลบข้อมูลเว็บไซต์ก่อนคืนคอมสาธารณะ";
+    "Could not confirm sign-out yet. It will retry when online. Clear site data before leaving a public computer.";
 });
 
 $("#logoutAll").addEventListener("click", async () => {
-  if (!confirm("ออกจากระบบทุกเครื่องหรือไม่?")) return;
+  if (!confirm("Sign out on every device?")) return;
   showLogin("logout"); logoutPending = true; logoutAllPending = true;
   try {
     const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
     if (response.ok) { logoutPending = false; window.location.reload(); return; }
   } catch { /* Keep UI locked while logout is pending. */ }
-  $("#loginErr").textContent = "ยังออกจากระบบทุกเครื่องไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่";
+  $("#loginErr").textContent = "Could not sign out everywhere. Connect to the internet and try again.";
 });
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
@@ -505,5 +505,5 @@ if (sharedLink) {
   history.replaceState(null, "", "/");
   show("clips");
   $("#clipUrl").value = sharedLink;
-  $("#clipMsg").textContent = "กด “เซฟ + ให้ AI สรุป” เพื่อเก็บคลิปที่แชร์มา";
+  $("#clipMsg").textContent = "Tap “Save + summarise” to keep the shared clip";
 } else show("today");

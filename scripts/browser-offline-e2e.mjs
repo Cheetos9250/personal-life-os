@@ -244,7 +244,7 @@ async function main() {
         page.once("dialog",dialog=>dialog.dismiss());
         await recordButton.click();
         assert.equal(await page.locator("#balanceHistory li").count(),1,"Cancel must not write a snapshot");
-        assert.match(await page.locator("#balanceHistory").textContent(),/ยังไม่มีประวัติ/);
+        assert.match(await page.locator("#balanceHistory").textContent(),/No balance history/);
         page.once("dialog",dialog=>dialog.accept());
         await recordButton.click();
         await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent?.includes("749.11"));
@@ -262,14 +262,14 @@ async function main() {
         await page.locator("#balanceHistory [data-balance-delete]").waitFor({state:"visible"});
         page.once("dialog",dialog=>dialog.accept());
         await page.locator("#balanceHistory [data-balance-delete]").click();
-        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent==="ยังไม่มีข้อมูล");
+        await page.waitForFunction(()=>document.querySelector("#balanceKnownTotal")?.textContent==="No data yet");
         assert.equal(await page.locator("#finIncome").textContent(),"฿0");
 
         // A second account with the same name is rejected. The UI must show a
         // server-side 409 as an error and must not claim that an account exists.
         await page.locator("#balanceAccountName").fill("Synthetic cash wallet");
         await page.locator('#balanceAccountForm button[type="submit"]').click();
-        await page.waitForFunction(()=>document.querySelector("#balanceMessage")?.textContent?.includes("มีบัญชีชื่อนี้อยู่แล้ว"));
+        await page.waitForFunction(()=>document.querySelector("#balanceMessage")?.textContent?.includes("An account with this name already exists"));
         assert.equal(await page.locator("#balanceAccount option").count(),2);
 
         // Quick Capture provides a pre-filled shortcut, NEVER an automatic balance write.
@@ -281,10 +281,10 @@ async function main() {
         }));
         await page.locator("#input").fill("เงินคงเหลือ 123.45 บาท");
         await page.locator('#composer button[type="submit"]').click();
-        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).waitFor({state:"visible"});
-        await page.getByRole("button",{name:"เลือกบัญชีแล้วบันทึกยอดนี้"}).click();
+        await page.getByRole("button",{name:"Pick an account and record this balance"}).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"Pick an account and record this balance"}).click();
         assert.equal(await page.locator("#balanceAmount").inputValue(),"123.45");
-        assert.equal(await page.locator("#balanceKnownTotal").textContent(),"ยังไม่มีข้อมูล",
+        assert.equal(await page.locator("#balanceKnownTotal").textContent(),"No data yet",
           "Prefill is not an account balance write");
         assert.equal(await page.locator("#finIncome").textContent(),"฿0");
         console.log("PASS [browser] duplicate account errors and capture balance shortcut require explicit account selection");

@@ -3,6 +3,7 @@
 import { d1Store } from "./store.js";
 import { processExtraction } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
+import { englishCategories } from "./core/categories.js";
 import { extractWithAI, providerOf, modelOf } from "./extract.js";
 
 const MAX_RETRIES = 5;
@@ -17,7 +18,7 @@ export function aiStatusOf(result) {
 export async function loadSettings(db, email) {
   const r = await db.prepare("SELECT json FROM settings WHERE user_email=?").bind(email).first();
   const s = r ? JSON.parse(r.json) : {};
-  return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) } };
+  return { ...DEFAULTS, ...s, sensitive: { ...DEFAULTS.sensitive, ...(s.sensitive || {}) }, categories: englishCategories(s.categories) };
 }
 
 /** Re-read up to `limit` eligible captures for one user. Returns a summary. */

@@ -1,7 +1,7 @@
 {
   "name": "Life OS",
   "short_name": "Life OS",
-  "lang": "th",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1d1b26",
