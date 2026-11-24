@@ -13,20 +13,22 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     const ticket = ++loading;
     const d = await api(`/api/transactions?month=${month}`);
     if (ticket !== loading || isLocked()) return;
-    categories = d.categories || [];
+    categories = d.categories || categories;
     $("#finMonth").textContent = monthLabel(d.month);
     $("#finNext").disabled = d.month >= bkkMonth();
     $("#finExpense").textContent = thb(d.expense_thb); $("#finIncome").textContent = thb(d.income_thb);
-    $("#finNet").textContent = (d.net_thb < 0 ? "−" : "") + thb(Math.abs(d.net_thb));
-    const cats = Object.entries(d.by_category_thb);
+    const net = d.net_thb ?? (d.income_thb - d.expense_thb);
+    $("#finNet").textContent = (net < 0 ? "−" : "") + thb(Math.abs(net));
+    const cats = Object.entries(d.by_category_thb || {});
     $("#finCats").innerHTML = cats.length ? cats.map(([k, v], i) => {
       const pct = d.expense_thb ? Math.round((v / d.expense_thb) * 100) : 0;
       return `<li><span class="cat"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>${esc(k)}</span>
         <span class="track"><span class="bar" style="width:${pct}%;background:${COLORS[i % COLORS.length]}"></span></span>
         <span class="v">${thb(v)} <small>${pct}%</small></span></li>`;
     }).join("") : `<li class="empty-row">ยังไม่มีรายจ่ายเดือนนี้ ✨</li>`;
-    const max = Math.max(1, ...d.trend.flatMap((t) => [t.expense_thb, t.income_thb]));
-    $("#finTrend").innerHTML = d.trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: จ่าย ${thb(t.expense_thb)} · รับ ${thb(t.income_thb)}">
+    const trend = d.trend || [];
+    const max = Math.max(1, ...trend.flatMap((t) => [t.expense_thb, t.income_thb]));
+    $("#finTrend").innerHTML = trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: จ่าย ${thb(t.expense_thb)} · รับ ${thb(t.income_thb)}">
       <div class="pair"><span class="b pink" style="height:${(t.expense_thb / max) * 100}%"></span><span class="b mint" style="height:${(t.income_thb / max) * 100}%"></span></div>
       <small>${esc(monthLabel(t.month, "short"))}</small></div>`).join("");
     $("#finList").innerHTML = d.transactions.map((t) => `<li><span><b class="desc">${esc(t.description || t.category)}</b>

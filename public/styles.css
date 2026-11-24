@@ -214,10 +214,6 @@ h1 { font-weight: 800; }
 .chip.mini { padding: 1px 8px; font-size: 12px; }
 .chip button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-details.balance-section > summary { list-style: none; cursor: pointer; }
-details.balance-section > summary::after { content: "แตะเพื่อเปิด"; font-size: 12px; color: var(--muted); }
-details.balance-section[open] > summary::after { content: ""; }
-details.balance-section > summary .card-title { display: inline; margin: 0 8px 0 0; }
 
 .clip-form { display: grid; gap: 8px; }
 .clip-form .btn { justify-self: start; }

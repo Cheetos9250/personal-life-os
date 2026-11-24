@@ -155,7 +155,7 @@ async function main() {
           return out;
         });
         const approved=new Set(["/","/index.html","/styles.css","/app.js",
-          "/balances.js","/offline-queue.js","/manifest.json","/icon.svg"]);
+          "/balances.js","/money.js","/clips.js","/offline-queue.js","/manifest.json","/icon.svg"]);
         assert.ok(paths.length>=8,"The public application shell should be cached");
         assert.ok(paths.every(x=>approved.has(new URL(x.url).pathname)),
           "The Service Worker must only cache approved public shell assets");
@@ -191,7 +191,7 @@ async function main() {
       try {
         const page=await context.newPage();
         let deleted=0, gotConfirm=false;
-        await page.route("**/api/transactions",async route=>{
+        await page.route(/\/api\/transactions(\?.*)?$/,async route=>{
           await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
             month:"2026-11",expense_thb:0,income_thb:deleted?0:399,
             by_category_thb:{},
