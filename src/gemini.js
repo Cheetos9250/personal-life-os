@@ -6,6 +6,7 @@
 // Auth: secret GEMINI_READ_TOKEN (32+ letters/digits/-/_), as "Authorization: Bearer <token>" or in the MCP path.
 // Changing the secret revokes every client. Nothing here writes to the database.
 import { displayCategory } from "./core/categories.js";
+import { buildSummary, streaks, addDays } from "./life.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -75,6 +76,36 @@ const clipMd = (c) => [`- **${one(c.title) || c.url}** (${c.platform}${c.topic ?
   c.summary ? `  ${one(c.summary)}` : "", ...list(c.key_points).map((k) => `  - ${one(k)}`),
   c.note ? `  Note: ${one(c.note)}` : "", list(c.tags).length ? `  Tags: ${list(c.tags).map((t) => "#" + t).join(" ")}` : "", `  Link: ${c.url}`].filter(Boolean).join("\n");
 
+// Habits, journal, goals, skincare. Skin photo data is never read here (only counts).
+async function lifeData(db, email, day) {
+  const [sum, habits, checks, journal, goals, skinLogs, products] = await Promise.all([
+    buildSummary(db, email, day),
+    all(db, "SELECT id, name FROM habits WHERE user_email=? AND archived_at IS NULL ORDER BY created_at", email),
+    all(db, "SELECT habit_id, day FROM habit_checks WHERE user_email=? AND day>=?", email, addDays(day, -400)),
+    all(db, "SELECT day, mood, text FROM journal_entries WHERE user_email=? AND deleted_at IS NULL ORDER BY day DESC, created_at DESC LIMIT 500", email),
+    all(db, "SELECT title, why, target_date, status, progress, steps FROM goals WHERE user_email=? AND deleted_at IS NULL ORDER BY status='active' DESC, target_date", email),
+    all(db, "SELECT day, am, pm, rating, concerns, note FROM skin_logs WHERE user_email=? ORDER BY day DESC LIMIT 400", email),
+    all(db, "SELECT name, kind, slot, opened_at, active FROM skin_products WHERE user_email=? AND deleted_at IS NULL ORDER BY active DESC, slot", email),
+  ]);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(day, i - 6));
+  const habitRows = habits.map((h) => { const d = checks.filter((c) => c.habit_id === h.id).map((c) => c.day); return { name: h.name, last7: week.map((w) => (d.includes(w) ? "x" : "·")).join(""), ...streaks(d, day) }; });
+  const goalRows = goals.map((g) => { const st = list(g.steps); return { ...g, steps: st, progress: st.length ? Math.round((st.filter((x) => x.done).length / st.length) * 100) : g.progress }; });
+  return { sum, habits: habitRows, journal, goals: goalRows, skinLogs, products };
+}
+function lifeMd(L) {
+  const w = L.sum.week, recent = L.journal.filter((j) => j.day >= w.from);
+  return ["## Last 7 days (" + w.from + " to " + w.to + ")",
+    `Spent ${thb(w.spend_thb)} (week before ${thb(w.spend_prev_thb)}) · clips saved ${w.clips_saved}, watched ${w.clips_watched}, unwatched ${w.clips_unwatched}` +
+      ` · habits ${w.habit_rate == null ? "none" : w.habit_rate + "% done"} · journal on ${w.journal_days}/7 days${w.mood_avg != null ? `, mood ${w.mood_avg}/5` : ""}` +
+      ` · skin ${w.skin_rating_avg ?? "–"}/5 (week before ${w.skin_rating_prev_avg ?? "–"}), full routine ${w.skin_routine_days}/7 days`, "",
+    "## Habits (last 7 days, x = done)", ...(L.habits.length ? L.habits.map((h) => `- ${one(h.name)}: ${h.last7} · streak ${h.streak} · best ${h.best}`) : ["- None"]), "",
+    "## Long-term goals", ...(L.goals.length ? L.goals.map((g) => `- ${one(g.title)} · ${g.status} · ${g.progress}%${g.target_date ? ` · target ${g.target_date}` : ""}${g.why ? ` · why: ${one(g.why)}` : ""}${g.steps.length ? ` · steps: ${g.steps.map((x) => (x.done ? "[x] " : "[ ] ") + one(x.text)).join("; ")}` : ""}`) : ["- None"]), "",
+    "## Journal (last 7 days)", ...(recent.length ? recent.map((j) => `- ${j.day}${j.mood ? ` (mood ${j.mood}/5)` : ""}: ${one(j.text).slice(0, 600)}`) : ["- No entries"]), "",
+    "## Skincare", "Products in use: " + (L.products.filter((p) => p.active).map((p) => `${one(p.name)} (${p.kind}, ${p.slot})`).join(", ") || "none"),
+    ...(L.skinLogs.slice(0, 14).map((l) => `- ${l.day}: AM ${l.am ? "yes" : "no"}, PM ${l.pm ? "yes" : "no"}${l.rating ? `, skin ${l.rating}/5` : ""}${list(l.concerns).length ? `, ${list(l.concerns).join(", ")}` : ""}${l.note ? ` · ${one(l.note)}` : ""}`)),
+    `Progress photos this week: ${w.skin_photos} (photos are not shared here).`, ""];
+}
+
 export async function overview(db, email, now = Date.now()) {
   const iso = bkk(now), day = iso.slice(0, 10), month = day.slice(0, 7);
   const [m, recent, bal, open, ev, cl, ideas] = await Promise.all([
@@ -84,6 +115,7 @@ export async function overview(db, email, now = Date.now()) {
   ]);
   const trend = [];
   for (let i = 5; i >= 0; i--) trend.push(await money(db, email, addMonths(month, -i)));
+  const life = lifeMd(await lifeData(db, email, day));
   const out = [`# Life OS overview`, `Today: ${day} (Bangkok). Amounts in Thai baht. Read-only copy of the owner's personal Life OS.`, "",
     `## Money: ${month}`, `Spent ${thb(m.spent)} · Received ${thb(m.received)} · Left over ${thb(m.left)}`, "",
     "### Where the money went", ...(m.by.length ? m.by.map(([c, v]) => `- ${c}: ${thb(v)} (${m.spent ? Math.round((v / m.spent) * 100) : 0}%)`) : ["- No spending this month yet"]), "",
@@ -93,7 +125,7 @@ export async function overview(db, email, now = Date.now()) {
     "## Schedule (from today)", ...(ev.length ? ev.map((e) => `- ${e.start.slice(0, 16).replace("T", " ")}–${e["end"].slice(11, 16)} ${one(e.title)}${e.location ? ` @ ${one(e.location)}` : ""}${e.schedule_type === "flexible" ? " (flexible)" : ""}`) : ["- Nothing scheduled"]), "",
     "## Open tasks", ...(open.length ? open.map((t) => `- ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.status === "in_progress" ? " · in progress" : ""} (${t.source})`) : ["- None"]), "",
     "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : ["- No clips yet"]), "",
-    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), ""];
+    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...life];
   return out.join("\n");
 }
 
@@ -105,6 +137,7 @@ export async function exportSheets(db, email, now = Date.now()) {
     all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 2000", email).catch(() => []),
   ]);
   const md = await overview(db, email, now);
+  const L = await lifeData(db, email, day);
   return {
     Summary: md.split("\n").map((l) => [cell(l)]),
     Transactions: [["Date", "Type", "Amount (THB)", "Category", "Details", "Slip reference"],
@@ -116,6 +149,11 @@ export async function exportSheets(db, email, now = Date.now()) {
     Events: [["Start", "End", "Event", "Type", "Location"], ...ev.map((e) => [e.start, e["end"], cell(e.title), e.schedule_type, cell(e.location)])],
     Balances: [["Account", "Kind", "Last balance (THB)", "Recorded at"], ...bal.map((b) => [b.name, b.kind, b.balance_satang == null ? "" : String(b.balance_satang / 100), b.observed_at || ""])],
     Ideas: [["Saved", "Text", "Tags"], ...ideas.map((i) => [i.created_at.slice(0, 10), cell(i.text), list(i.tags).join(", ")])],
+    Habits: [["Habit", "Last 7 days (x = done)", "Streak", "Best streak"], ...L.habits.map((h) => [cell(h.name), h.last7, String(h.streak), String(h.best)])],
+    Journal: [["Date", "Mood (1-5)", "Entry"], ...L.journal.map((j) => [j.day, j.mood == null ? "" : String(j.mood), cell(j.text)])],
+    Goals: [["Goal", "Status", "Progress %", "Target date", "Why", "Steps"], ...L.goals.map((g) => [cell(g.title), g.status, String(g.progress), g.target_date || "", cell(g.why), cell(g.steps.map((x) => (x.done ? "[x] " : "[ ] ") + x.text).join(" / "))])],
+    Skincare: [["Date", "Morning", "Night", "Skin (1-5)", "Concerns", "Note"], ...L.skinLogs.map((l) => [l.day, l.am ? "yes" : "no", l.pm ? "yes" : "no", l.rating == null ? "" : String(l.rating), list(l.concerns).join(", "), cell(l.note)])],
+    Products: [["Product", "Type", "When", "Opened", "In use"], ...L.products.map((p) => [cell(p.name), p.kind, p.slot, p.opened_at || "", p.active ? "yes" : "no"])],
   };
 }
 
@@ -127,6 +165,8 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { month: { type: "string", pattern: "^\\d{4}-\\d{2}$" }, category: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 500 } }, additionalProperties: false }, annotations: RO },
   { name: "get_clips", title: "Saved clips", description: "Video clips the owner saved (TikTok, YouTube, Instagram, Facebook) with AI summary, key points, tags and note. Search with q; filter by status.",
     inputSchema: { type: "object", properties: { q: { type: "string" }, status: { type: "string", enum: ["all", "new", "done"] }, limit: { type: "integer", minimum: 1, maximum: 200 } }, additionalProperties: false }, annotations: RO },
+  { name: "get_life", title: "Habits, journal, goals, skincare", description: "Last 7 days summary, habits with streaks, long-term goals with steps, recent journal entries (mood 1-5), skincare routine, skin ratings and products in use.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
   { name: "get_tasks", title: "Tasks and schedule", description: "Open tasks (Life OS and Notion) and upcoming events.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
 ];
@@ -145,6 +185,7 @@ async function callTool(db, email, name, args, now) {
     const rows = await clips(db, email, { q: args.q, status: args.status, limit: Math.min(200, Number(args.limit) || 30) });
     return rows.length ? rows.map(clipMd).join("\n") : "No clips found.";
   }
+  if (name === "get_life") return lifeMd(await lifeData(db, email, bkk(now).slice(0, 10))).join("\n");
   if (name === "get_tasks") {
     const day = bkk(now).slice(0, 10);
     const [open, ev] = await Promise.all([tasks(db, email), events(db, email, `${day}T00:00:00+07:00`, 50)]);

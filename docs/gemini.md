@@ -4,10 +4,10 @@ Same pattern as Study OS. Gemini never gets a key that can change anything.
 
 | What | Where | For |
 |---|---|---|
-| `GET /gemini/summary` | Life OS Worker | Markdown overview: money this month + 6 months, balances, schedule, tasks, clips with AI summaries, ideas |
+| `GET /gemini/summary` | Life OS Worker | Markdown overview: money this month + 6 months, balances, schedule, tasks, clips with AI summaries, ideas, last 7 days, habits, goals, journal, skincare (no photos) |
 | `GET /gemini/export` | Life OS Worker | Every table as rows (Summary, Transactions, Clips, Tasks, Events, Balances, Ideas) |
 | `GET /gemini/code` | Life OS Worker | The app's source code, bundled at each deploy by `scripts/build-gemini-code.mjs` (the repo is private) |
-| `POST /gemini/mcp` or `/gemini/mcp/<token>` | Life OS Worker | MCP server (Streamable HTTP, JSON): `get_overview`, `get_transactions`, `get_clips`, `get_tasks` |
+| `POST /gemini/mcp` or `/gemini/mcp/<token>` | Life OS Worker | MCP server (Streamable HTTP, JSON): `get_overview`, `get_transactions`, `get_clips`, `get_life`, `get_tasks` |
 | `tools/gemini/life-os-doc.gs` | Your Google account | Apps Script that keeps the Doc **Life OS live**, the Sheet **Life OS data** and the **Life OS code – …** Docs in the Drive folder **Life OS for Gemini** |
 
 All four endpoints need the secret `GEMINI_READ_TOKEN`, sent as `Authorization: Bearer <token>` or in the MCP path. Without it they answer 503 (not set up) or 401. They only read.

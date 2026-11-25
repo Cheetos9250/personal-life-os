@@ -3,6 +3,8 @@ import { createEphemeralQueue, purgeLegacyPersistentQueue } from "./offline-queu
 import { initBalanceUI } from "./balances.js";
 import { initMoneyUI } from "./money.js";
 import { initClipsUI } from "./clips.js";
+import { initLifeUI } from "./life.js";
+import { initSummaryUI } from "./summary.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -39,10 +41,10 @@ function toast(text, action) {
 
 // ---------- Navigation ----------
 const TITLES = { today: "Today", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
-const PH = { study: "Study will connect to your Study OS and Notion in Phase 2. Until then, keep using Study OS as usual.",
-  life: "Life (routines, skincare, health, sleep, food) arrives in Phase 2. You can already tell the AI; it is kept as a note.", progress: "Progress arrives in Phase 3, once there is enough real data to measure without guessing." };
+const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
+const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
 let view = "today";
-function show(v) {
+function show(v, lifeTab) {
   if (loginLocked) return;
   view = v;
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
@@ -51,8 +53,10 @@ function show(v) {
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
+  else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
+  else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
-  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; }
+  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; $("#phLink").hidden = v !== "study"; }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
@@ -119,6 +123,7 @@ async function loadToday() {
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
   $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
+  summaryUI.loadToday().catch(() => {});
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -205,6 +210,8 @@ function clearCaptureSession({ discardPending = true } = {}) {
   balanceUI.clear();
   moneyUI.clear();
   clipsUI.clear();
+  lifeUI.clear();
+  summaryUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -497,6 +504,8 @@ $("#logoutAll").addEventListener("click", async () => {
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
 const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
 const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
+const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
+const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Android "Share → Life OS" (Web Share Target) lands on /?url=…&text=…: open the clip library prefilled.
 const shared = new URLSearchParams(window.location.search || "");

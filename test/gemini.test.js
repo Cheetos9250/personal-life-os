@@ -48,7 +48,7 @@ test("summary and export show money, clips and balances without writing", async 
   assert.match(md, /Save 3000 a month/);
   assert.match(md, /Split money into three pots\./);
   const x = await (await gem(e, "GET", "/gemini/export")).json();
-  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas"]);
+  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas", "Habits", "Journal", "Goals", "Skincare", "Products"]);
   assert.equal(x.sheets.Transactions.length, 3);
   assert.ok(x.sheets.Transactions.some((r) => r.slice(0, 4).join() === [day, "expense", "120", "Skincare"].join()));
   assert.ok(x.sheets.Transactions.some((r) => r[3] === "Salary" && r[2] === "15000"));
@@ -62,7 +62,7 @@ test("MCP: initialize, tools/list, tools/call, token in the path, notifications"
   const init = await (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json();
   assert.equal(init.result.serverInfo.name, "life-os");
   const tools = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
-  assert.deepEqual(tools.result.tools.map((t) => t.name), ["get_overview", "get_transactions", "get_clips", "get_tasks"]);
+  assert.deepEqual(tools.result.tools.map((t) => t.name), ["get_overview", "get_transactions", "get_clips", "get_life", "get_tasks"]);
   assert.ok(tools.result.tools.every((t) => t.annotations.readOnlyHint));
   const viaPath = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_clips", arguments: { q: "pots" } } }, `/gemini/mcp/${TOKEN}`, null)).json();
   assert.match(viaPath.result.content[0].text, /Save 3000 a month/);
@@ -101,4 +101,29 @@ test("clip summary: Gemini watches YouTube links when GEMINI_API_KEY is set, els
   assert.equal(n, 0);
   assert.equal(await watchWithGemini({ GEMINI_API_KEY: "k" }, clip, async () => new Response("no", { status: 500 })), null);
   assert.equal(await watchWithGemini({ GEMINI_API_KEY: "k" }, clip, async () => new Response('{"candidates":[]}', { status: 200 })), null);
+});
+
+test("gemini sees habits, journal, goals and skincare, but never skin photo data", async () => {
+  const { db, e } = await seed();
+  const h = await api(e, "POST", "/api/habits", { name: "Drink water" });
+  await api(e, "POST", `/api/habits/${h.body.habits[0].id}/check`, {});
+  await api(e, "POST", "/api/journal", { text: "Calm day after the walk", mood: 4 });
+  await api(e, "POST", "/api/goals", { title: "Save 50000", steps: [{ text: "Open account", done: true }, { text: "Auto transfer" }] });
+  await api(e, "POST", "/api/skin/products", { name: "SPF50", kind: "sunscreen", slot: "am" });
+  await api(e, "PUT", "/api/skin/log", { am: true, rating: 4, concerns: ["acne"] });
+  await api(e, "POST", "/api/skin/photos", { image: "data:image/jpeg;base64,SECRETPHOTOBYTES" });
+  const md = await (await gem(e, "GET", "/gemini/summary")).text();
+  assert.match(md, /Drink water: ······x · streak 1/);
+  assert.match(md, /Save 50000 · active · 50%/);
+  assert.match(md, /mood 4\/5\): Calm day after the walk/);
+  assert.match(md, /SPF50 \(sunscreen, am\)/);
+  assert.match(md, /AM yes, PM no, skin 4\/5, acne/);
+  const x = await (await gem(e, "GET", "/gemini/export")).json();
+  assert.equal(x.sheets.Journal[1][2], "Calm day after the walk");
+  assert.equal(x.sheets.Goals[1][2], "50");
+  assert.equal(x.sheets.Skincare[1][3], "4");
+  const life = await (await gem(e, "POST", "/gemini/mcp", { body: { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "get_life", arguments: {} } } })).json();
+  assert.match(life.result.content[0].text, /Long-term goals/);
+  for (const out of [md, JSON.stringify(x), JSON.stringify(life)]) assert.doesNotMatch(out, /SECRETPHOTOBYTES/);
+  assert.ok(db);
 });
