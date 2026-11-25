@@ -103,12 +103,16 @@ async function loadToday() {
     notionWarn.hidden = !message;
     notionWarn.textContent = message ? message + " · " + notionLastImport(d.notion_sync) : "";
   }
+  const exams = d.study_exams || [];
+  const inDays = (x) => Math.round((Date.parse(`${x.date}T00:00:00Z`) - Date.parse(`${d.date}T00:00:00Z`)) / 864e5);
+  const examText = exams.slice(0, 3).map((x) => { const n = inDays(x); return `${x.title} ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }).join(" · ");
+  $("#studyExams").innerHTML = exams.length ? `<a class="inbox-banner" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener"><span>Exams: ${esc(examText)}</span><span aria-hidden="true">›</span></a>` : "";
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
     ? `<div class="label">Do this first</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in Notion</a><span class="why" style="align-self:center">Tick Done in Notion when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
+       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in ${n.source === "study" ? "Study OS" : "Notion"}</a><span class="why" style="align-self:center">Tick Done in ${n.source === "study" ? "Study OS" : "Notion"} when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">Next on schedule: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">Next</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">No open tasks</div>`
     : `<div class="label">Today</div><div class="title">No tasks or events yet</div><div class="why">Tap + and type what you need to do</div>`;
@@ -118,8 +122,8 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">End time set automatically</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">No events today</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">Open in Notion</a>`;
-  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
+  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : "Notion"}">Open ›</a>`;
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">Done</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">Start</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;

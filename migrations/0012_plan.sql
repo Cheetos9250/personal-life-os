@@ -65,3 +65,12 @@ CREATE TABLE checkins (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_email, day)
 );
+
+-- Read-only copy of the Study OS feed (tasks, exams, timetable), refreshed from the Study OS Worker.
+CREATE TABLE study_feed (
+  user_email TEXT PRIMARY KEY,
+  json TEXT,
+  fetched_at TEXT,
+  attempted_at TEXT,
+  last_error TEXT
+);

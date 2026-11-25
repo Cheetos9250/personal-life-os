@@ -41,8 +41,24 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
       ${meta.length ? `<div class="why">${meta.map(esc).join(" · ")}</div>` : ""}${edit}
       <div class="acts">${back}${fwd}</div></li>`;
   }
+  function renderStudy() {
+    const s = plan.study, box = $("#planStudy");
+    box.hidden = false;
+    if (!s?.configured) {
+      box.innerHTML = `<h2 class="card-title">From Study OS</h2><p class="why">Not connected yet. Add the Study OS token as the GitHub secret <b>STUDY_OS_TOKEN</b> in this app's repository, then run the deploy. Your study tasks and exams will show here and on Today.</p>`;
+      return;
+    }
+    const when = s.fetched_at ? new Date(s.fetched_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "never";
+    box.innerHTML = `<h2 class="card-title">From Study OS <small>read-only</small></h2>
+      ${s.exams.length ? `<ul class="plain list">${s.exams.slice(0, 6).map((x) => `<li class="sum-row"><span><b>Exam</b> ${esc(x.title)}</span><small>${esc(fmt(x.date))}</small></li>`).join("")}</ul>` : ""}
+      <ul class="plain list">${s.tasks.slice(0, 30).map((t) => `<li class="sum-row"><span>${esc(t.title)}${t.pri === "high" ? ' <span class="pill">High</span>' : ""}</span>
+        <small>${t.date ? `due ${esc(fmt(t.date))}${t.date < plan.today ? " · late" : ""}` : "no due date"}${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">open</a>` : ""}</small></li>`).join("") || `<li class="empty-row">No open study tasks.</li>`}</ul>
+      <div class="acts"><a class="btn small ghost" href="${esc(s.site)}" target="_blank" rel="noopener">Open Study OS</a><button type="button" class="btn small quiet" data-study-refresh>Refresh</button>
+        <span class="why">Updated ${esc(when)}${s.last_error ? " · last refresh failed" : ""}</span></div>`;
+  }
   function render() {
     if (!plan) return;
+    renderStudy();
     $("#planInbox").innerHTML = plan.inbox.map((n) => `<li data-note="${esc(n.id)}"><span class="note-text">${esc(n.text)}</span>
         <span class="acts"><button type="button" class="btn small ghost" data-note-act="task">To task</button><button type="button" class="btn small quiet" data-note-act="done">Sorted</button><button type="button" class="btn small quiet" data-note-act="delete" aria-label="Delete">Delete</button></span></li>`).join("")
       || `<li class="empty-row">Inbox is empty. Throw anything in here and sort it later.</li>`;
@@ -108,6 +124,12 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     const id = f.closest("[data-task]").dataset.task, v = (n) => f.elements[n].value;
     try { editing = null; await send(`/api/plan/tasks/${encodeURIComponent(id)}`, "PATCH", { title: v("title"), due: v("due") || null, priority: v("priority"), project_id: v("project_id") || null, goal_id: v("goal_id") || null }); }
     catch (err) { fail(err); }
+  });
+  $("#planStudy").addEventListener("click", async (e) => {
+    const b = e.target.closest?.("[data-study-refresh]"); if (!b) return;
+    b.disabled = true;
+    try { const d = await send("/api/plan/study/refresh", "POST", {}); toast(d.refresh?.ok ? "Study OS updated" : "Could not reach Study OS. Showing the last copy."); }
+    catch (err) { fail(err); b.disabled = false; }
   });
   $("#planProjectForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const name = $("#planProjectName").value.trim(); if (!name) return;
@@ -209,7 +231,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
 
   function clear() {
     ticket++; billTicket++; plan = null; bills = null; ck = null; editing = null;
-    for (const id of ["planInbox", "planBoard", "planCols", "planFilter", "planProjects", "billList", "billTotal", "billsDue", "ckBody", "ckState"]) $(`#${id}`)?.replaceChildren();
+    for (const id of ["planStudy", "studyExams", "planInbox", "planBoard", "planCols", "planFilter", "planProjects", "billList", "billTotal", "billsDue", "ckBody", "ckState"]) $(`#${id}`)?.replaceChildren();
   }
   return { load, loadBills, renderToday, clear, onBillPaid: (fn) => { onPaid = fn; } };
 }

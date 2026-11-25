@@ -1,6 +1,7 @@
 // Plan: Quick Inbox, projects and the task board (Backlog / Doing / Done), recurring bills and
 // subscriptions (tied into Money), and the daily mood / energy / sleep check-in.
 // Every query is scoped to the signed-in user. Nothing here rewrites older rows.
+import { studyFeed, syncStudyOs } from "./studyos.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -60,7 +61,7 @@ export function checkinInsights(rows) {
   return out;
 }
 
-export async function handlePlanApi(db, email, method, p, body, url, settings, log = async () => {}) {
+export async function handlePlanApi(db, email, method, p, body, url, settings, log = async () => {}, deps = {}) {
   const today = bkkDay();
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
@@ -81,7 +82,8 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
           email, new Date(Date.parse(`${addDays(today, -13)}T00:00:00+07:00`)).toISOString()),
       ]);
       const counts = await all("SELECT project_id, status, COUNT(*) AS n FROM tasks WHERE user_email=? AND deleted_at IS NULL AND project_id IS NOT NULL GROUP BY project_id, status", email);
-      return { today, inbox, goals,
+      const study = deps.env ? await studyFeed(deps.env, email, deps.ctx, deps.fetch) : { configured: false, tasks: [], exams: [], classes: [] };
+      return { today, inbox, goals, study: { ...study, tasks: study.tasks.filter((t) => !t.done), exams: study.exams.filter((x) => x.date >= today) },
         projects: projects.map((pr) => {
           const c = counts.filter((x) => x.project_id === pr.id), total = c.reduce((a, x) => a + x.n, 0), done = c.filter((x) => x.status === "done").reduce((a, x) => a + x.n, 0);
           return { ...pr, tasks_total: total, tasks_done: done, progress: total ? Math.round((done / total) * 100) : 0 };
@@ -98,6 +100,12 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
     const cleanDue = (v, cur) => (v === undefined ? cur ?? null : v === null || v === "" ? null : validDay(v) ? v : undefined);
 
     if (!p[2] && method === "GET") return J(await planOut());
+    if (p[2] === "study" && p[3] === "refresh" && method === "POST") {
+      if (!deps.env) return err(503, "study_not_configured", "Study OS is not connected.");
+      const r = await syncStudyOs(deps.env, email, deps.fetch);
+      if (r.error === "not_configured") return err(503, "study_not_configured", "Study OS is not connected yet.");
+      return J({ ...(await planOut()), refresh: r });
+    }
 
     // Quick Inbox
     if (p[2] === "inbox") {

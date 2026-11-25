@@ -455,3 +455,6 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .ck-week .cw { height: 100%; display: grid; grid-template-rows: 1fr auto; text-align: center; }
 .ck-week .cw i { align-self: end; display: block; width: 60%; max-width: 26px; margin: 0 auto; background: var(--ink); border-radius: 4px 4px 0 0; }
 .ck-week small { font-size: 11px; font-weight: 700; }
+
+.tasks .ext-open { flex: none; white-space: nowrap; }
+.study-card .sum-row small a { color: inherit; font-weight: 800; }

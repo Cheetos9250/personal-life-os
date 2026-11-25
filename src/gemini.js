@@ -149,6 +149,14 @@ export async function overview(db, email, now = Date.now()) {
   for (let i = 5; i >= 0; i--) trend.push(await money(db, email, addMonths(month, -i)));
   const life = lifeMd(await lifeData(db, email, day));
   const plan = planMd(await planData(db, email, day));
+  const sf = await db.prepare("SELECT json, fetched_at FROM study_feed WHERE user_email=?").bind(email).first().catch(() => null);
+  let study = [];
+  try {
+    const f = sf?.json ? JSON.parse(sf.json) : null;
+    if (f) study = ["## From Study OS (read-only copy" + (sf.fetched_at ? `, updated ${sf.fetched_at.slice(0, 16).replace("T", " ")} UTC` : "") + ")",
+      ...(f.exams || []).filter((x) => x.date >= day).map((x) => `- Exam: ${one(x.title)} on ${x.date}`),
+      ...((f.tasks || []).filter((t) => !t.done).map((t) => `- ${one(t.title)}${t.date ? ` · due ${t.date}` : ""}${t.pri === "high" ? " · high priority" : ""}`)), ""];
+  } catch { study = []; }
   const out = [`# Life OS overview`, `Today: ${day} (Bangkok). Amounts in Thai baht. Read-only copy of the owner's personal Life OS.`, "",
     `## Money: ${month}`, `Spent ${thb(m.spent)} · Received ${thb(m.received)} · Left over ${thb(m.left)}`, "",
     "### Where the money went", ...(m.by.length ? m.by.map(([c, v]) => `- ${c}: ${thb(v)} (${m.spent ? Math.round((v / m.spent) * 100) : 0}%)`) : ["- No spending this month yet"]), "",
@@ -158,7 +166,7 @@ export async function overview(db, email, now = Date.now()) {
     "## Schedule (from today)", ...(ev.length ? ev.map((e) => `- ${e.start.slice(0, 16).replace("T", " ")}–${e["end"].slice(11, 16)} ${one(e.title)}${e.location ? ` @ ${one(e.location)}` : ""}${e.schedule_type === "flexible" ? " (flexible)" : ""}`) : ["- Nothing scheduled"]), "",
     "## Open tasks", ...(open.length ? open.map((t) => `- ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.status === "in_progress" ? " · in progress" : ""} (${t.source})`) : ["- None"]), "",
     "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : ["- No clips yet"]), "",
-    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...plan, ...life];
+    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...plan, ...study, ...life];
   return out.join("\n");
 }
 
