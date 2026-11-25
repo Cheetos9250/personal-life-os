@@ -7,6 +7,7 @@
 // Changing the secret revokes every client. Nothing here writes to the database.
 import { displayCategory } from "./core/categories.js";
 import { buildSummary, streaks, addDays } from "./life.js";
+import { billView, checkinInsights, COLUMN } from "./plan.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -69,6 +70,37 @@ async function tasks(db, email) {
   return [...own.map((t) => ({ ...t, source: "Life OS" })), ...notion.map((t) => ({ ...t, status: "open", source: "Notion" }))];
 }
 
+// Quick Inbox, projects, task board, bills & subscriptions, daily check-ins.
+async function planData(db, email, day) {
+  const [inbox, projects, goals, board, bills, checkins] = await Promise.all([
+    all(db, "SELECT text, created_at FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL ORDER BY created_at DESC LIMIT 500", email),
+    all(db, "SELECT id, name, goal_id, status FROM projects WHERE user_email=? AND deleted_at IS NULL ORDER BY status='active' DESC, created_at", email),
+    all(db, "SELECT id, title FROM goals WHERE user_email=? AND deleted_at IS NULL", email),
+    all(db, "SELECT title, due, priority, status, project_id, goal_id, completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL ORDER BY status='done', due IS NULL, due LIMIT 2000", email),
+    all(db, "SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL ORDER BY active DESC, next_due", email),
+    all(db, "SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality, note FROM checkins WHERE user_email=? ORDER BY day DESC LIMIT 400", email),
+  ]);
+  const goalName = new Map(goals.map((g) => [g.id, g.title])), projName = new Map(projects.map((p) => [p.id, p.name]));
+  const tasksOut = board.map((t) => ({ ...t, column: { backlog: "Backlog", doing: "Doing", done: "Done" }[COLUMN[t.status] || "backlog"],
+    project: projName.get(t.project_id) || "", goal: goalName.get(t.goal_id) || "" }));
+  const projOut = projects.map((p) => { const ts = board.filter((t) => t.project_id === p.id), done = ts.filter((t) => t.status === "done").length;
+    return { name: p.name, status: p.status, goal: goalName.get(p.goal_id) || "", done, total: ts.length }; });
+  return { inbox, projects: projOut, tasks: tasksOut, bills: bills.map((b) => billView(b, day)), checkins, insights: checkinInsights(checkins.filter((c) => c.day >= addDays(day, -29))) };
+}
+function planMd(P) {
+  const open = P.tasks.filter((t) => t.column !== "Done"), sub = P.bills.filter((b) => b.active);
+  const total = sub.reduce((a, b) => a + b.monthly_thb, 0);
+  const ck = (c) => [c.sleep_hours != null ? `slept ${c.sleep_hours}h` : "", c.sleep_quality ? `sleep quality ${c.sleep_quality}/5` : "", c.energy_am ? `morning energy ${c.energy_am}/5` : "",
+    c.mood ? `mood ${c.mood}/5` : "", c.energy ? `evening energy ${c.energy}/5` : "", c.water != null ? `water ${c.water} glasses` : "", c.note ? one(c.note) : ""].filter(Boolean).join(", ");
+  return ["## Quick Inbox (not sorted yet)", ...(P.inbox.length ? P.inbox.slice(0, 50).map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- Empty"]), "",
+    "## Projects", ...(P.projects.length ? P.projects.map((p) => `- ${one(p.name)} · ${p.status} · ${p.done}/${p.total} tasks done${p.goal ? ` · for goal: ${one(p.goal)}` : ""}`) : ["- None"]), "",
+    "## Task board", ...(open.length ? open.slice(0, 100).map((t) => `- [${t.column}] ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.project ? ` · project: ${one(t.project)}` : ""}${t.goal ? ` · goal: ${one(t.goal)}` : ""}`) : ["- No open tasks"]), "",
+    "## Bills and subscriptions", `About ${thb(total)} a month in active bills.`,
+    ...(P.bills.length ? P.bills.map((b) => `- ${one(b.name)}: ${thb(b.amount_thb)} ${b.cycle} · next ${b.next_due}${b.state === "overdue" ? " · OVERDUE" : b.state === "due_soon" ? ` · due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}` : b.state === "paused" ? " · paused" : ""}`) : ["- None"]), "",
+    "## Daily check-ins (last 14 days)", `30-day averages: mood ${P.insights.mood_avg ?? "–"}/5 · energy ${P.insights.energy_avg ?? "–"}/5 · sleep ${P.insights.sleep_avg ?? "–"}h · water ${P.insights.water_avg ?? "–"} glasses`,
+    ...P.insights.notes.map((n) => `- ${n}`), ...(P.checkins.length ? P.checkins.slice(0, 14).map((c) => `- ${c.day}: ${ck(c) || "empty"}`) : ["- None yet"]), ""];
+}
+
 const events = (db, email, from, limit = 50) =>
   all(db, 'SELECT title, start, "end", schedule_type, location FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT ?', email, from, limit);
 
@@ -116,6 +148,7 @@ export async function overview(db, email, now = Date.now()) {
   const trend = [];
   for (let i = 5; i >= 0; i--) trend.push(await money(db, email, addMonths(month, -i)));
   const life = lifeMd(await lifeData(db, email, day));
+  const plan = planMd(await planData(db, email, day));
   const out = [`# Life OS overview`, `Today: ${day} (Bangkok). Amounts in Thai baht. Read-only copy of the owner's personal Life OS.`, "",
     `## Money: ${month}`, `Spent ${thb(m.spent)} · Received ${thb(m.received)} · Left over ${thb(m.left)}`, "",
     "### Where the money went", ...(m.by.length ? m.by.map(([c, v]) => `- ${c}: ${thb(v)} (${m.spent ? Math.round((v / m.spent) * 100) : 0}%)`) : ["- No spending this month yet"]), "",
@@ -125,7 +158,7 @@ export async function overview(db, email, now = Date.now()) {
     "## Schedule (from today)", ...(ev.length ? ev.map((e) => `- ${e.start.slice(0, 16).replace("T", " ")}–${e["end"].slice(11, 16)} ${one(e.title)}${e.location ? ` @ ${one(e.location)}` : ""}${e.schedule_type === "flexible" ? " (flexible)" : ""}`) : ["- Nothing scheduled"]), "",
     "## Open tasks", ...(open.length ? open.map((t) => `- ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.status === "in_progress" ? " · in progress" : ""} (${t.source})`) : ["- None"]), "",
     "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : ["- No clips yet"]), "",
-    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...life];
+    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...plan, ...life];
   return out.join("\n");
 }
 
@@ -138,6 +171,7 @@ export async function exportSheets(db, email, now = Date.now()) {
   ]);
   const md = await overview(db, email, now);
   const L = await lifeData(db, email, day);
+  const P = await planData(db, email, day);
   return {
     Summary: md.split("\n").map((l) => [cell(l)]),
     Transactions: [["Date", "Type", "Amount (THB)", "Category", "Details", "Slip reference"],
@@ -154,6 +188,13 @@ export async function exportSheets(db, email, now = Date.now()) {
     Goals: [["Goal", "Status", "Progress %", "Target date", "Why", "Steps"], ...L.goals.map((g) => [cell(g.title), g.status, String(g.progress), g.target_date || "", cell(g.why), cell(g.steps.map((x) => (x.done ? "[x] " : "[ ] ") + x.text).join(" / "))])],
     Skincare: [["Date", "Morning", "Night", "Skin (1-5)", "Concerns", "Note"], ...L.skinLogs.map((l) => [l.day, l.am ? "yes" : "no", l.pm ? "yes" : "no", l.rating == null ? "" : String(l.rating), list(l.concerns).join(", "), cell(l.note)])],
     Products: [["Product", "Type", "When", "Opened", "In use"], ...L.products.map((p) => [cell(p.name), p.kind, p.slot, p.opened_at || "", p.active ? "yes" : "no"])],
+    Inbox: [["Saved", "Text"], ...P.inbox.map((i) => [i.created_at.slice(0, 10), cell(i.text)])],
+    Projects: [["Project", "Status", "Tasks done", "Tasks total", "Goal"], ...P.projects.map((p) => [cell(p.name), p.status, String(p.done), String(p.total), cell(p.goal)])],
+    Board: [["Task", "Column", "Due", "Priority", "Project", "Goal", "Completed"], ...P.tasks.map((t) => [cell(t.title), t.column, t.due ? String(t.due).slice(0, 10) : "", t.priority || "", cell(t.project), cell(t.goal), t.completed_at || ""])],
+    Bills: [["Bill", "Amount (THB)", "Repeats", "Next charge", "State", "Per month (THB)", "Last paid", "Category"], ...P.bills.map((b) => [cell(b.name), String(b.amount_thb), b.cycle, b.next_due, b.state, String(b.monthly_thb), b.last_paid_at || "", b.category])],
+    Checkins: [["Date", "Sleep (h)", "Sleep quality (1-5)", "Morning energy (1-5)", "Mood (1-5)", "Evening energy (1-5)", "Water (glasses)", "Note"],
+      ...P.checkins.map((c) => [c.day, c.sleep_hours == null ? "" : String(c.sleep_hours), c.sleep_quality == null ? "" : String(c.sleep_quality), c.energy_am == null ? "" : String(c.energy_am),
+        c.mood == null ? "" : String(c.mood), c.energy == null ? "" : String(c.energy), c.water == null ? "" : String(c.water), cell(c.note)])],
   };
 }
 
@@ -166,6 +207,8 @@ export const TOOLS = [
   { name: "get_clips", title: "Saved clips", description: "Video clips the owner saved (TikTok, YouTube, Instagram, Facebook) with AI summary, key points, tags and note. Search with q; filter by status.",
     inputSchema: { type: "object", properties: { q: { type: "string" }, status: { type: "string", enum: ["all", "new", "done"] }, limit: { type: "integer", minimum: 1, maximum: 200 } }, additionalProperties: false }, annotations: RO },
   { name: "get_life", title: "Habits, journal, goals, skincare", description: "Last 7 days summary, habits with streaks, long-term goals with steps, recent journal entries (mood 1-5), skincare routine, skin ratings and products in use.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
+  { name: "get_plan", title: "Inbox, projects, bills, check-ins", description: "Quick Inbox items not sorted yet, projects with progress and linked goals, the task board (Backlog / Doing / Done), recurring bills and subscriptions with next charge dates, and daily check-ins (sleep, energy, mood, water) with 30-day patterns.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
   { name: "get_tasks", title: "Tasks and schedule", description: "Open tasks (Life OS and Notion) and upcoming events.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
@@ -186,6 +229,7 @@ async function callTool(db, email, name, args, now) {
     return rows.length ? rows.map(clipMd).join("\n") : "No clips found.";
   }
   if (name === "get_life") return lifeMd(await lifeData(db, email, bkk(now).slice(0, 10))).join("\n");
+  if (name === "get_plan") return planMd(await planData(db, email, bkk(now).slice(0, 10))).join("\n");
   if (name === "get_tasks") {
     const day = bkk(now).slice(0, 10);
     const [open, ev] = await Promise.all([tasks(db, email), events(db, email, `${day}T00:00:00+07:00`, 50)]);
@@ -203,7 +247,7 @@ async function rpc(db, email, msg, now) {
     switch (msg.method) {
       case "initialize":
         result = { protocolVersion: typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : PROTOCOL, capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "life-os", title: "Life OS", version: "1.0.0" }, instructions: "Read-only access to one person's Life OS (money, clips, tasks, schedule). Use get_overview first. Amounts are Thai baht." };
+          serverInfo: { name: "life-os", title: "Life OS", version: "1.0.0" }, instructions: "Read-only access to one person's Life OS (money, bills, clips, tasks, projects, schedule, habits, check-ins). Use get_overview first. Amounts are Thai baht." };
         break;
       case "ping": result = {}; break;
       case "tools/list": result = { tools: TOOLS }; break;

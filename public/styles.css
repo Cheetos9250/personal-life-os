@@ -157,7 +157,7 @@ main { padding: max(12px, env(safe-area-inset-top)) 16px 120px; max-width: 1180p
 
 /* Phone nav: part of the bezel. Icon over label; the active tab is the bright one. */
 .bottombar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bezel); border-top: 1px solid var(--bezel-line);
-  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); z-index: 20; }
+  display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); z-index: 20; }
 .tab { border: 0; background: none; color: var(--bezel-mute); min-height: 56px; padding: 6px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 700 12px var(--ui); }
 .tab .ic { width: 24px; height: 24px; padding: 0; }
 .tab.active { color: var(--bezel-ink); font-weight: 900; }
@@ -372,3 +372,86 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .sum-line { margin: 6px 0; font-weight: 700; }
 #weekBody .stat-row.three small { display: block; margin-top: 4px; font-size: 12px; }
 #weekBody .stat-row.three .stat.inv small { color: var(--bezel-mute); }
+
+/* ---------- Plan: Quick Inbox, board, projects ---------- */
+.inbox-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inbox-list .note-text { flex: 1; min-width: 160px; font-weight: 700; overflow-wrap: anywhere; white-space: pre-wrap; }
+.inbox-list .acts { gap: 2px; }
+.plan-filter .chip, .board-tabs .chip { color: var(--bezel-ink); }
+.plan-filter .chip.active, .board-tabs .chip.active { background: var(--bezel-ink); border-color: var(--bezel-ink); color: var(--bezel); }
+.board-tabs .chip { min-height: 38px; padding: 6px 16px; }
+.board-tabs .chip b { font-weight: 900; margin-left: 2px; }
+.task-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.task-form > input[type=text] { grid-column: 1 / -1; }
+.task-form input[type=text], .task-form select, .task-form input[type=date], .task-edit :is(input, select), .bill-form :is(input, select) {
+  width: 100%; min-width: 0; padding: 10px 12px; border: var(--bw) solid var(--ink); border-radius: var(--r); font-size: 16px; font-weight: 700; background: transparent; color: var(--text); outline: none; }
+.task-form :is(input, select):focus-visible, .task-edit :is(input, select):focus-visible, .bill-form :is(input, select):focus-visible { background: var(--panel-2); }
+.task-form label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.task-form label input { width: auto; padding: 8px; }
+@media (max-width: 480px) { .task-form { grid-template-columns: 1fr 1fr; } .task-form .btn { justify-self: start; } }
+.board { display: grid; gap: 12px; }
+.board-col { display: none; min-width: 0; }
+.board-col.on { display: block; }
+.board-col h3 { display: none; margin: 0 0 8px; color: var(--bezel-ink); font-size: 16px; }
+.board-col h3 small { color: var(--bezel-mute); margin-left: 4px; }
+.task-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.task-cards > .empty-row { background: var(--panel); border-radius: var(--r); }
+.task-card { background: var(--panel); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.task-card.doing { box-shadow: inset 0 0 0 var(--bw) var(--ink); }
+.task-card.done .task-title { text-decoration: line-through; color: var(--muted); }
+.task-card.late .why { color: var(--text); font-weight: 800; }
+.task-title { all: unset; cursor: pointer; font-weight: 800; font-size: 16px; overflow-wrap: anywhere; }
+.task-title:focus-visible { outline: var(--bw) solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.task-card .acts { justify-content: flex-end; margin-top: 4px; gap: 4px; }
+.task-edit { display: grid; gap: 8px; margin: 6px 0; padding: 10px; border: 2px dashed var(--line-soft); border-radius: var(--r); }
+.task-edit label { display: grid; gap: 3px; font-size: 13px; font-weight: 700; color: var(--muted); }
+@media (min-width: 760px) {
+  .board-tabs { display: none; }
+  .board { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .board-col, .board-col.on { display: block; }
+  .board-col h3 { display: block; }
+}
+.projects { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+@media (min-width: 700px) { .projects { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+.projects > .empty { background: var(--panel); border-radius: var(--r); grid-column: 1 / -1; }
+.project { background: var(--panel); border-radius: var(--r); padding: 14px 16px; min-width: 0; }
+.project.done { opacity: .7; }
+.project-top { display: grid; gap: 2px; }
+.project-top b { font-size: 17px; overflow-wrap: anywhere; }
+.project .bars li { grid-template-columns: auto 1fr auto; }
+#planProjectForm { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ---------- Bills ---------- */
+.bill-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.bill-list li > span:first-child { display: grid; min-width: 0; }
+.bill-list li b { overflow-wrap: anywhere; }
+.bill-list .acts { grid-column: 1 / -1; justify-content: flex-end; gap: 2px; }
+.bill-list .bill.overdue b::after { content: "Overdue"; margin-left: 8px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: var(--paper); vertical-align: 2px; }
+.bill-list .bill.due_soon b::after { content: "Due soon"; margin-left: 8px; font-size: 12px; padding: 0 7px; border-radius: 999px; border: 2px solid var(--ink); vertical-align: 2px; }
+.bill-list .bill.paused { opacity: .6; }
+.bill-add summary { cursor: pointer; font-weight: 800; padding: 10px 0 4px; }
+.bill-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.bill-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.bill-form .chips, .bill-form .btn { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.bill-due .btn { flex: none; }
+
+/* ---------- Check-in (Today) ---------- */
+.ck-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.ck-head .card-title { flex: 1; min-width: 180px; }
+.ck-head .chips { margin: 0 0 8px; }
+.ck-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; padding: 6px 0; border-top: 2px dotted var(--line-soft); }
+.ck-row:first-child { border-top: 0; }
+.ck-row .chips { margin: 0; align-items: center; }
+.chips.scale .chip { min-width: 44px; min-height: 40px; justify-content: center; }
+.chips.scale small { margin-left: 4px; font-weight: 700; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper .icon-btn { border: 2px solid var(--ink); background: transparent; width: 44px; height: 44px; font-size: 22px; }
+.stepper strong { font: 900 24px var(--ui); min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .ck-row { grid-template-columns: 1fr; gap: 4px; } }
+.ck-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-bottom: 12px; }
+.ck-stats small { display: block; font-size: 12px; }
+@media (max-width: 520px) { .ck-stats { grid-template-columns: 1fr 1fr !important; } }
+.ck-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 90px; align-items: end; border-bottom: var(--bw) solid var(--ink); padding-bottom: 2px; }
+.ck-week .cw { height: 100%; display: grid; grid-template-rows: 1fr auto; text-align: center; }
+.ck-week .cw i { align-self: end; display: block; width: 60%; max-width: 26px; margin: 0 auto; background: var(--ink); border-radius: 4px 4px 0 0; }
+.ck-week small { font-size: 11px; font-weight: 700; }
