@@ -16,6 +16,7 @@ import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
+import { handleTelegramWebhook } from "./telegram-bot.js";
 import { studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
@@ -40,6 +41,16 @@ export default {
     if (url.pathname.startsWith("/gemini/")) {
       try { return await handleGemini(request, env, url, ownerEmail(env)); }
       catch (e) { console.error("gemini_error", e?.stack || e); return err(502, "gemini_read_failed", "Could not read Life OS."); }
+    }
+    if (url.pathname === "/telegram/webhook") {
+      const email = ownerEmail(env);
+      const handle = async (method, path, body) => {
+        const u = new URL(path, url.origin);
+        const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify(body) }), env, u, { ctx, trustedEmail: email });
+        return { status: res.status, body: await res.json().catch(() => ({})) };
+      };
+      try { return await handleTelegramWebhook(request, env, { email, handle }); }
+      catch (e) { console.error("telegram_webhook_error", e?.message); return new Response("ok"); }
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
@@ -93,7 +104,8 @@ export async function handleApi(request, env, url, deps = {}) {
       "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
     } });
   }
-  const auth = await authenticate(request, env, deps.fetch);
+  // deps.trustedEmail is set only by our own code (the Telegram webhook), never from a request.
+  const auth = deps.trustedEmail ? { ok: true, email: deps.trustedEmail } : await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "Not authorized.");
   const method = request.method;
   // Cross-site request guard for state-changing calls.
@@ -255,7 +267,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const rec = body.record_id && (await store.get(body.record_id));
     if (!rec) return err(404, "not_found", "Item not found.");
     if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "Only items saved by AI can be undone.");
-    if (Date.now() - new Date(rec.created_at).getTime() > (settings.undoSeconds + 5) * 1000) return err(409, "undo_window_passed", "The undo window has passed. You can delete it from the list instead.");
+    if (Date.now() - new Date(rec.created_at).getTime() > ((deps.trustedEmail ? 3600 : settings.undoSeconds) + 5) * 1000) return err(409, "undo_window_passed", "The undo window has passed. You can delete it from the list instead.");
     await softDelete(db, body.record_id, auth.email);
     await store.logActivity("user", "undo", tableFor(body.record_id), body.record_id, rec.source_capture_id, null);
     return J({ record_id: body.record_id, status: "undone" });
@@ -334,7 +346,7 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
 
   // ---- Telegram notifications (status, connect, test) ----
-  if (p[1] === "telegram") return handleTelegramApi(db, auth.email, env, method, p, { fetch: deps.fetch });
+  if (p[1] === "telegram") return handleTelegramApi(db, auth.email, env, method, p, { fetch: deps.fetch, origin: url.origin });
 
   // ---- AI digest (morning / evening / week). Read-only; falls back to plain text without AI ----
   if (p[1] === "digest" && !p[2] && method === "GET") {

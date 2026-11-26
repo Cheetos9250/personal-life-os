@@ -56,7 +56,7 @@ test("connect: needs a message first, links the single private chat, refuses sev
 
 test("status without token says not configured; disconnect removes the link", async () => {
   const db = makeD1();
-  assert.deepEqual((await api({ ...env(db), TELEGRAM_BOT_TOKEN: undefined }, "GET", "/api/telegram")).body, { configured: false, linked: false });
+  assert.deepEqual((await api({ ...env(db), TELEGRAM_BOT_TOKEN: undefined }, "GET", "/api/telegram")).body, { configured: false, linked: false, replies: false });
   assert.equal((await api({ ...env(db), TELEGRAM_BOT_TOKEN: undefined }, "POST", "/api/telegram/link")).status, 503);
   await link(db);
   assert.equal((await api(env(db), "GET", "/api/telegram")).body.linked, true);

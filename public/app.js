@@ -520,11 +520,16 @@ async function loadTelegram() {
   try {
     const t = await api("/api/telegram");
     $("#tgText").textContent = !t.configured ? "Not set up yet: add the TELEGRAM_BOT_TOKEN secret and deploy."
-      : t.linked ? "Connected. Morning plan ~07:00, evening review ~21:00, weekly review on Sundays, and reminders when something is due."
+      : t.linked ? `Connected. Morning plan ~07:00, evening review ~21:00, weekly review on Sundays, and reminders when something is due.${t.replies ? " Bot replies are on: send the bot a note (lunch 65) or a slip photo and it saves it, with an Undo button." : " Turn on bot replies to send notes and slip photos to the bot."}`
       : "Open your bot in Telegram, send it any message, then press Connect.";
-    $("#tgConnect").hidden = !t.configured || t.linked; $("#tgTest").hidden = !t.linked; $("#tgOff").hidden = !t.linked;
+    $("#tgConnect").hidden = !t.configured || t.linked; $("#tgTest").hidden = !t.linked; $("#tgReplies").hidden = !t.linked; $("#tgReplies").textContent = t.replies ? "Turn off bot replies" : "Turn on bot replies"; $("#tgReplies").dataset.on = t.replies ? "1" : ""; $("#tgOff").hidden = !t.linked;
   } catch { /* leave the default text */ }
 }
+$("#tgReplies").addEventListener("click", async () => {
+  const on = $("#tgReplies").dataset.on === "1";
+  try { await api("/api/telegram/webhook", { method: on ? "DELETE" : "POST" }); toast(on ? "Bot replies off" : "Bot replies on"); } catch (e) { toast(e.message || "Telegram failed"); }
+  loadTelegram();
+});
 for (const [id, path, method, msg] of [["#tgConnect", "/api/telegram/link", "POST", "Telegram connected"], ["#tgTest", "/api/telegram/test", "POST", "Test sent"], ["#tgOff", "/api/telegram/link", "DELETE", "Telegram disconnected"]]) {
   $(id).addEventListener("click", async () => {
     try { await api(path, { method }); toast(msg); } catch (e) { toast(e.message || "Telegram failed"); }

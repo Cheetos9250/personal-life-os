@@ -1,0 +1,130 @@
+// Telegram bot, receiving side. Text and slip photos you send to YOUR bot are saved right away (same rules as the
+// app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to.
+import { linkedChat, tgConfigured } from "./telegram.js";
+
+const enc = new TextEncoder();
+const MAX_PHOTO_BYTES = 3_000_000;
+
+/** Secret Telegram echoes back in a header, derived from the bot token so no extra secret is needed. */
+export async function webhookSecret(env) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.TELEGRAM_BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("plos-telegram-webhook-v1")));
+  return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
+}
+const sameSecret = (a, b) => { a = String(a || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+
+async function tg(env, method, payload, fetchImpl) {
+  const res = await fetchImpl(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.ok) throw Object.assign(new Error(`telegram_${res.status}`), { reason: body.description || `http_${res.status}` });
+  return body.result;
+}
+const say = (env, chat, text, fetchImpl, buttons) =>
+  tg(env, "sendMessage", { chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: [buttons] } } : {}) }, fetchImpl);
+
+const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const clip = (s, n = 120) => String(s ?? "").slice(0, n);
+function describe(type, d = {}) {
+  if (type === "transaction") return `${d.direction === "income" ? "Income" : "Expense"} ${baht(d.amount)}${d.category ? ` · ${d.category}` : ""}${d.description ? ` · ${clip(d.description)}` : ""}${d.occurred_at ? ` · ${String(d.occurred_at).slice(0, 10)}` : ""}`;
+  if (type === "task") return `Task: ${clip(d.title)}${d.due ? ` (due ${String(d.due).slice(0, 10)})` : ""}`;
+  if (type === "event") return `Event: ${clip(d.title)}${d.start ? ` · ${String(d.start).replace("T", " ").slice(0, 16)}` : ""}`;
+  if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
+  return `${type}: ${clip(JSON.stringify(d))}`;
+}
+const HELP = "Send me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+
+function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
+async function downloadImage(env, fileId, fetchImpl) {
+  const f = await tg(env, "getFile", { file_id: fileId }, fetchImpl);
+  if (!f.file_path || (f.file_size && f.file_size > MAX_PHOTO_BYTES)) throw Object.assign(new Error("too_big"), { reason: "too_big" });
+  const res = await fetchImpl(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${f.file_path}`);
+  if (!res.ok) throw Object.assign(new Error("download"), { reason: "download_failed" });
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > MAX_PHOTO_BYTES) throw Object.assign(new Error("too_big"), { reason: "too_big" });
+  const ext = String(f.file_path).split(".").pop().toLowerCase();
+  const type = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  return `data:${type};base64,${b64(buf)}`;
+}
+
+/**
+ * `handle(method, path, body)` calls the app's own API as the owner (the caller wires it to handleApi with trusted auth). Always answers 200 so Telegram does not retry.
+ */
+export async function handleTelegramWebhook(request, env, { email, handle, fetchImpl = fetch }) {
+  const ok = () => new Response("ok");
+  if (request.method !== "POST" || !tgConfigured(env) || !env.DB) return new Response("not found", { status: 404 });
+  if (!sameSecret(request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(env))) return new Response("forbidden", { status: 403 });
+  const u = await request.json().catch(() => null);
+  if (!u || typeof u.update_id !== "number") return ok();
+  const db = env.DB, chat = await linkedChat(db, email);
+  const from = u.message?.chat || u.callback_query?.message?.chat;
+  if (!chat || !from || String(from.id) !== String(chat) || from.type !== "private") return ok(); // not you: ignore silently
+  const claimed = await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `upd:${u.update_id}`, new Date().toISOString()).run();
+  if (claimed.meta.changes !== 1) return ok(); // Telegram retry of an update we already handled
+  try {
+    if (u.callback_query) await onButton(env, db, email, chat, u.callback_query, handle, fetchImpl);
+    else if (u.message) await onMessage(env, db, email, chat, u, handle, fetchImpl);
+  } catch (e) {
+    console.error("telegram_bot_failed", e?.reason || e?.message);
+    await say(env, chat, "Something went wrong on my side. Your note was not lost if it reached the app; try again in a moment.", fetchImpl).catch(() => {});
+  }
+  return ok();
+}
+
+async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
+  const m = u.message;
+  const photo = m.photo?.length ? m.photo[m.photo.length - 1].file_id : /^image\/(jpeg|png|webp)$/.test(m.document?.mime_type || "") ? m.document.file_id : null;
+  if (photo) return onSlip(env, chat, photo, handle, fetchImpl);
+  const text = String(m.text || "").trim();
+  if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
+  const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
+  if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
+  const items = r.body?.items || [];
+  if (r.body?.answer) return say(env, chat, r.body.answer, fetchImpl);
+  if (!items.length) return say(env, chat, "I couldn't find anything to save in that. Try e.g. \"lunch 65\" or \"call mom tomorrow\".", fetchImpl);
+  for (const it of items) {
+    if (it.status === "answer_only") continue;
+    if (it.status === "saved") { await say(env, chat, `✅ Saved: ${describe(it.type, it.data)}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `u:${it.record_id}` }]); continue; }
+    if (it.status === "discarded") { await say(env, chat, it.reason === "duplicate" ? "↩️ Already saved earlier. Skipped." : "Skipped.", fetchImpl); continue; }
+    if (it.status === "not_recorded") { await say(env, chat, "ℹ️ That looks like an account balance, not spending. Add it in the app under Money › Accounts.", fetchImpl); continue; }
+    if (it.pending_id && it.status !== "unauthorized") {
+      const missing = it.missing_fields || [];
+      const line = describe(it.type, it.proposed) + (it.duplicate_of ? "\n⚠️ Looks like something you already saved." : "") + (missing.length ? `\n❓ Missing: ${missing.join(", ")}. Open the app to finish it.` : "");
+      await say(env, chat, `📝 ${line}`, fetchImpl, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
+    } else await say(env, chat, `⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`, fetchImpl);
+  }
+}
+
+async function onSlip(env, chat, fileId, handle, fetchImpl) {
+  let image;
+  try { image = await downloadImage(env, fileId, fetchImpl); }
+  catch (e) { return say(env, chat, e.reason === "too_big" ? "That photo is over 3 MB. Send a smaller one." : "I couldn't download that photo. Try again.", fetchImpl); }
+  const r = await handle("POST", "/api/slips/read", { image });
+  if (r.status !== 200) return say(env, chat, r.body?.message || "I couldn't read that slip.", fetchImpl);
+  const s = r.body;
+  if (s.is_slip === false || s.amount == null) return say(env, chat, "I couldn't read an amount from that photo. Send a sharper slip, or type it, e.g. \"transfer 250\".", fetchImpl);
+  const save = await handle("POST", "/api/transactions", { direction: s.direction, amount: s.amount, occurred_at: s.occurred_at || undefined, category: s.category, description: s.description, reference: s.reference, source: "slip" });
+  if (save.status === 409) return say(env, chat, "↩️ This slip was already saved. Skipped.", fetchImpl);
+  if (save.status !== 201) return say(env, chat, `⚠️ Not saved: ${save.body?.message || "error"}`, fetchImpl);
+  await say(env, chat, `✅ Saved: ${describe("transaction", { ...s, occurred_at: save.body.occurred_at })}${s.missing?.includes("occurred_at") ? "\n(No date on the slip, so today's date was used.)" : ""}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `u:${save.body.id}` }]);
+}
+
+async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
+  const [kind, id] = String(cq.data || "").split(":");
+  const mid = cq.message.message_id;
+  const finish = async (text) => {
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
+    await tg(env, "editMessageText", { chat_id: chat, message_id: mid, text }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
+  };
+  if (kind === "c" || kind === "d") {
+    const r = await handle("POST", `/api/inbox/${encodeURIComponent(id)}`, { action: kind === "c" ? "confirm" : "discard" });
+    if (r.status === 200) return finish(kind === "c" ? "✅ Saved" : "✖ Discarded");
+    if (r.status === 409) return finish("Already handled.");
+    return finish(`⚠️ Not saved: ${r.body?.message || "error"}`);
+  }
+  if (kind === "u") {
+    const r = await handle("POST", "/api/undo", { record_id: id });
+    if (r.status === 200) return finish("↩️ Undone. Nothing was kept.");
+    return finish(r.status === 409 ? "Too late to undo here. Open the app and delete it from the list." : `⚠️ Couldn't undo: ${r.body?.message || "error"}`);
+  }
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
+}

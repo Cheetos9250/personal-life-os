@@ -4,6 +4,7 @@ import { buildDigest } from "./digest.js";
 import { planSummary } from "./plan.js";
 import { studyFeed } from "./studyos.js";
 import { addDays } from "./life.js";
+import { webhookSecret } from "./telegram-bot.js";
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 export const tgConfigured = (env) => typeof env.TELEGRAM_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_BOT_TOKEN);
@@ -102,12 +103,19 @@ export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   const err = (s, code, message) => J({ error: code, message }, s);
   const configured = tgConfigured(env), chat = await linkedChat(db, email);
-  if (!p[2] && method === "GET") return J({ configured, linked: !!chat });
+  let replies = false;
+  if (configured && chat && !p[2] && method === "GET") {
+    try { replies = (await tg(env, "getWebhookInfo", {}, deps.fetch)).url === `${deps.origin}/telegram/webhook`; } catch { /* unknown */ }
+  }
+  if (!p[2] && method === "GET") return J({ configured, linked: !!chat, replies });
   if (!configured) return err(503, "telegram_not_configured", "Telegram isn't set up yet. Add the TELEGRAM_BOT_TOKEN secret and deploy.");
   if (p[2] === "link" && method === "POST") {
     let updates;
     try { updates = await tg(env, "getUpdates", { limit: 100, timeout: 0 }, deps.fetch); }
-    catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
+    catch (e) {
+      if (/webhook/i.test(e.reason || "")) return err(400, "replies_on", "Turn off bot replies first, connect again, then turn them back on.");
+      return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`);
+    }
     const chats = new Map();
     for (const u of updates) { const m = u.message; if (m?.chat?.type === "private") chats.set(String(m.chat.id), m.chat); }
     if (!chats.size) return err(400, "no_message", "Send any message to your bot in Telegram first, then press Connect again.");
@@ -121,6 +129,14 @@ export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
     if (!chat) return err(400, "not_linked", "Connect Telegram first.");
     try { await tgSend(env, chat, "🔔 Test from Life OS. If you can read this, notifications work.", deps.fetch); } catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
     return J({ ok: true });
+  }
+  if (p[2] === "webhook" && (method === "POST" || method === "DELETE")) {
+    if (!chat) return err(400, "not_linked", "Connect Telegram first.");
+    try {
+      if (method === "POST") await tg(env, "setWebhook", { url: `${deps.origin}/telegram/webhook`, secret_token: await webhookSecret(env), allowed_updates: ["message", "callback_query"], drop_pending_updates: true }, deps.fetch);
+      else await tg(env, "deleteWebhook", { drop_pending_updates: true }, deps.fetch);
+    } catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
+    return J({ configured, linked: true, replies: method === "POST" });
   }
   if (p[2] === "link" && method === "DELETE") {
     await db.prepare("DELETE FROM telegram_link WHERE user_email=?").bind(email).run();
