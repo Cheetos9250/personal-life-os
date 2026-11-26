@@ -292,12 +292,14 @@ export async function buildSummary(db, email, today = bkkDay()) {
   const skinToday = skin.find((s) => s.day === today);
   const photos = await first("SELECT COUNT(*) AS n FROM skin_photos WHERE user_email=? AND deleted_at IS NULL AND day>=?", email, from);
 
+  const bal = await first("SELECT COUNT(*) AS n, COALESCE(SUM(b),0) AS s FROM (SELECT (SELECT s.balance_satang FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC, s.rowid DESC LIMIT 1) AS b FROM balance_accounts a WHERE a.user_email=? AND a.archived_at IS NULL) WHERE b IS NOT NULL", email);
   const plan = await planSummary(db, email, today);
   return {
     today: {
       ...plan.today,
       date: today,
       spend_thb: spendToday.s / 100, spend_count: spendToday.n,
+      money_now_thb: bal.n ? bal.s / 100 : null,
       clips_unwatched: unwatched.n,
       habits_done: habitRows.filter((h) => h.today).length, habits_total: habitRows.length,
       journal_written: journal.some((j) => j.day === today),

@@ -46,7 +46,7 @@ export default {
       const email = ownerEmail(env);
       const handle = async (method, path, body) => {
         const u = new URL(path, url.origin);
-        const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify(body) }), env, u, { ctx, trustedEmail: email });
+        const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) }), env, u, { ctx, trustedEmail: email });
         return { status: res.status, body: await res.json().catch(() => ({})) };
       };
       try { return await handleTelegramWebhook(request, env, { email, handle }); }

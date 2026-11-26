@@ -28,6 +28,15 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     const d=await request("/api/accounts");
     $("#balanceKnownTotal").textContent=d.known_account_count ? thb(d.known_total_thb) : "No data yet";
     $("#balanceKnownCount").textContent=String(d.known_account_count)+"/"+String(d.account_count);
+    const now=$("#moneyNow");
+    if(now){
+      now.hidden=!d.known_account_count;
+      if(d.known_account_count){
+        const last=d.accounts.filter(a=>a.has_snapshot).map(a=>a.observed_at).sort().pop();
+        $("#moneyNowValue").textContent=thb(d.known_total_thb);
+        $("#moneyNowNote").textContent="Last recorded "+when(last)+(d.known_account_count<d.account_count?" · some accounts have no balance yet":"")+". Not adjusted by income or spending.";
+      }
+    }
     $("#balanceAccountList").innerHTML=d.accounts.length ? d.accounts.map(a=>
       '<li><span><strong>'+esc(a.name)+'</strong> <small>'+esc(K[a.kind]||a.kind)+'</small>'+
       '<small>'+ (a.has_snapshot ? "Last recorded "+esc(when(a.observed_at)) : "No balance yet")+'</small></span>'+
@@ -114,6 +123,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
   });
   function clear() {
     key=null;
+    if($("#moneyNow"))$("#moneyNow").hidden=true;
     for(const id of ["#balanceAccount","#balanceAmount","#balanceAccountName"])
       {const el=$(id);if(el)el.value="";}
   }
