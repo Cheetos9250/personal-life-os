@@ -44,6 +44,7 @@ jobs:
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -133,6 +134,11 @@ jobs:
           if [ -n "$STUDY_OS_TOKEN" ]; then
             printf '%s' "$STUDY_OS_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::STUDY_OS_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$STUDY_OS_TOKEN" | npx wrangler secret put STUDY_OS_TOKEN
+          fi
+          # Telegram notifications: token from @BotFather, e.g. 123456789:AA... (never commit it).
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
+            printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
           fi
 
       - name: Smoke test

@@ -15,6 +15,7 @@ import { handleClipsApi } from "./clips.js";
 import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
+import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
@@ -29,6 +30,7 @@ const nowIso = () => new Date().toISOString();
 
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === "*/15 * * * *") ctx.waitUntil(runNotifications(env, ownerEmail(env), { ctx }).then((r) => console.log("notify", JSON.stringify(r))).catch((e) => console.error("notify_failed", e?.reason || e?.message)));
     if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
     if (event.cron === "15 0 * * *")
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
@@ -330,6 +332,9 @@ export async function handleApi(request, env, url, deps = {}) {
 
   // ---- Clip library ----
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
+
+  // ---- Telegram notifications (status, connect, test) ----
+  if (p[1] === "telegram") return handleTelegramApi(db, auth.email, env, method, p, { fetch: deps.fetch });
 
   // ---- AI digest (morning / evening / week). Read-only; falls back to plain text without AI ----
   if (p[1] === "digest" && !p[2] && method === "GET") {

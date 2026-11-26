@@ -465,3 +465,4 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .digest-lines li { padding: 4px 0; }
 .digest .card-title small { font-weight: 400; opacity: .6; margin-left: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
