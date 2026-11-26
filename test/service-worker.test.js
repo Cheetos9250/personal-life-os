@@ -113,5 +113,5 @@ test("PWA: activation only removes old plos shell caches, not unrelated caches",
   await h.caches.open("other-app-private");
   await h.fire("activate");
   assert.deepEqual(h.deletions,["plos-shell-v6"]);
-  assert.deepEqual(await h.caches.keys(),["plos-shell-v16","other-app-private"]);
+  assert.deepEqual(await h.caches.keys(),["plos-shell-v17","other-app-private"]);
 });

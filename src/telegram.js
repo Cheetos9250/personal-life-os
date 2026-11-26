@@ -5,6 +5,7 @@ import { planSummary } from "./plan.js";
 import { studyFeed } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
+import { googleView } from "./googlefeed.js";
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 export const tgConfigured = (env) => typeof env.TELEGRAM_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_BOT_TOKEN);
@@ -28,7 +29,7 @@ export const linkedChat = async (db, email) => (await db.prepare("SELECT chat_id
 /** Bangkok clock: { day: "YYYY-MM-DD", hour, dow (0 = Sunday) }. */
 export function bkkClock(ms = Date.now()) {
   const d = new Date(ms + 7 * 3600000);
-  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), dow: d.getUTCDay() };
+  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), dow: d.getUTCDay(), ms };
 }
 
 /** Claim a message key. True only for the first caller, so overlapping runs never double-send. */
@@ -50,6 +51,8 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
     out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
   }
+  const g = await googleView(db, email, clock.day, clock.ms).catch(() => null);
+  for (const e of g?.upcoming || []) out.push({ key: `gcal:${e.id}:${e.start}`, text: `📅 Soon: ${e.title} at ${new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16)}${e.location ? ` (${e.location})` : ""}` });
   const tasks = (await db.prepare("SELECT id,title FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND substr(due,1,10)=?").bind(email, clock.day).all()).results;
   for (const t of tasks) out.push({ key: `task:${t.id}:${clock.day}`, text: `✅ Due today: ${t.title}` });
   let study = { tasks: [], exams: [] };

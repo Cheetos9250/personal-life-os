@@ -33,11 +33,26 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     const k = b.dataset.digest; loadDigest($(k === "week" ? "#digestWeek" : "#digestToday"), k);
   });
 
+  // Calendar + unread mail pushed from your Google account (read-only). Hidden until the first sync.
+  const clock = (e) => (e.all_day ? "All day" : new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16));
+  function renderGoogle(g) {
+    const box = $("#googleCard"); if (!box) return;
+    if (!g) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false;
+    const li = (e) => `<li class="sum-row"><span>${esc(e.title)}${e.location ? ` <small>${esc(e.location)}</small>` : ""}</span><small>${esc(clock(e))}</small></li>`;
+    box.innerHTML = `<h2 class="card-title">Calendar and mail${g.stale ? " <small>(not synced for hours)</small>" : ""}</h2>
+      ${g.events_today.length ? `<ul class="plain list">${g.events_today.map(li).join("")}</ul>` : `<p class="why">Nothing on the calendar today.</p>`}
+      ${g.events_tomorrow.length ? `<p class="why">Tomorrow: ${g.events_tomorrow.slice(0, 3).map((e) => esc(e.title)).join(", ")}${g.events_tomorrow.length > 3 ? ` +${g.events_tomorrow.length - 3}` : ""}</p>` : ""}
+      <p class="sum-line">Unread important mail: <b>${g.mail_unread}</b></p>
+      ${g.mail.length ? `<ul class="plain list">${g.mail.map((m) => `<li class="sum-row"><span>${esc(m.subject)}</span><small>${esc(m.from)}</small></li>`).join("")}</ul>` : ""}`;
+  }
+
   async function loadToday() {
     loadDigest($("#digestToday"), todayKind());
     const d = await get(); if (!d) return;
     const t = d.today, sk = t.skin, ck = t.checkin || {};
     onToday?.(t);
+    renderGoogle(t.google);
     $("#glance").innerHTML = `
       <button type="button" class="g" data-go="plan"><span>Doing now</span><strong>${(t.doing || []).length}</strong><small>${t.inbox_open ? `${t.inbox_open} in Inbox` : "Inbox empty"}</small></button>
       ${t.money_now_thb != null ? `<button type="button" class="g" data-go="finance"><span>Money now</span><strong>${esc(thb(t.money_now_thb))}</strong><small>last recorded</small></button>` : ""}
@@ -97,6 +112,6 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     show(b.dataset.go, b.dataset.tab);
   });
   function clear() { ticket++; digestTicket.morning++; digestTicket.evening++; digestTicket.week++;
-    for (const id of ["glance", "weekBody", "weekRange", "digestToday", "digestWeek"]) $(`#${id}`)?.replaceChildren(); }
+    for (const id of ["glance", "weekBody", "weekRange", "digestToday", "digestWeek", "googleCard"]) $(`#${id}`)?.replaceChildren(); }
   return { loadToday, loadWeek, clear };
 }

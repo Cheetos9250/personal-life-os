@@ -24,6 +24,12 @@ function studyBits(feed, today, days = 7) {
   };
 }
 
+/** Calendar + unread mail (headers only). Sent to the AI provider like the rest of the facts. */
+const hhmm = (e) => (e.all_day ? "all day" : new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16));
+const googleFacts = (g) => (g ? { calendar_today: g.events_today.slice(0, 8).map((e) => ({ title: e.title, at: hhmm(e) })),
+  calendar_tomorrow: g.events_tomorrow.slice(0, 5).map((e) => ({ title: e.title, at: hhmm(e) })),
+  unread_mail: g.mail_unread, mail_top: g.mail.map((m) => ({ from: m.from, subject: m.subject })) } : {});
+
 /** The numbers the AI (and the fallback) may use. Small on purpose. */
 export function digestFacts(summary, study, kind) {
   const t = summary.today, w = summary.week;
@@ -38,7 +44,7 @@ export function digestFacts(summary, study, kind) {
   return { kind, date: t.date, spent_today_thb: t.spend_thb, spent_today_items: t.spend_count,
     habits_done: t.habits_done, habits_total: t.habits_total, journal_written_today: t.journal_written,
     doing_now: t.doing, backlog: t.backlog, inbox_to_sort: t.inbox_open, bills_due: t.bills_due, checkin_today: t.checkin,
-    skincare_today: t.skin, unwatched_clips: t.clips_unwatched, study };
+    skincare_today: t.skin, unwatched_clips: t.clips_unwatched, study, ...googleFacts(t.google) };
 }
 
 const dueText = (b) => (b.state === "overdue" ? `${b.name} (${baht(b.amount_thb)}) is overdue` : b.days_left === 0 ? `${b.name} (${baht(b.amount_thb)}) is due today` : `${b.name} (${baht(b.amount_thb)}) is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`);
@@ -55,6 +61,9 @@ export function fallbackDigest(f) {
     return L.map((x) => `- ${x}`).join("\n");
   }
   for (const b of f.bills_due || []) L.push(`${dueText(b)}.`);
+  for (const e of f.calendar_today || []) L.push(`Calendar: ${e.title} (${e.at}).`);
+  if (f.kind === "evening") for (const e of f.calendar_tomorrow || []) L.push(`Tomorrow: ${e.title} (${e.at}).`);
+  if (f.unread_mail) L.push(`${f.unread_mail} unread important email${f.unread_mail === 1 ? "" : "s"}${f.mail_top?.[0] ? `, e.g. "${f.mail_top[0].subject}" from ${f.mail_top[0].from}` : ""}.`);
   for (const x of f.study?.exams || []) L.push(`Exam: ${x.title} on ${x.date}.`);
   for (const x of f.study?.tasks_due || []) L.push(`Study task: ${x.title}${x.due ? ` (due ${x.due})` : ""}.`);
   if (f.doing_now?.length) L.push(`Doing now: ${f.doing_now.slice(0, 3).join(", ")}.`);
