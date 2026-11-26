@@ -51,11 +51,25 @@ Study และ Health อยู่ใน Study OS (เมนู Study ลิง
 
 ตารางใหม่อยู่ใน `migrations/0012_plan.sql` (เพิ่มอย่างเดียว ไม่แตะข้อมูลเดิม) และรวมอยู่ใน “Download all data” กับ Gemini (Doc, แท็บ Inbox/Projects/Board/Bills/Checkins ใน Sheet, MCP tool `get_plan`).
 
+## V4: สรุปด้วย AI · Telegram · จดเร็ว · Google
+
+| ฟีเจอร์ | ทำงานยังไง |
+| --- | --- |
+| สรุปด้วย AI | Today: "Morning plan" (ก่อน 15:00) / "Evening review"; Progress: "Week in review" — เขียนจากตัวเลขที่แอปมีอยู่ (บิล สอบ งาน นิสัย รายจ่าย เช็กอิน ปฏิทิน) `GET /api/digest?kind=morning\|evening\|week`; ถ้า AI ใช้ไม่ได้จะเป็นข้อความธรรมดาแทน (`src/digest.js`) |
+| ช่องจดเร็ว | แถบบนสุดของ Today ใช้ pipeline เดียวกับ "Tell AI" |
+| Telegram (ส่งออก) | บอทของคุณเองส่ง สรุปเช้า ~07:00, เย็น ~21:00, สัปดาห์ (อาทิตย์) และเตือนเมื่อถึงกำหนด (บิล งานที่ครบวันนี้ งาน/สอบจาก Study OS นัดใน 45 นาที); ส่งซ้ำไม่ได้ (`notify_log`); ตั้งที่ Settings → Telegram → Connect (ส่งข้อความหาบอทก่อน) — ต้องมี secret `TELEGRAM_BOT_TOKEN` (`src/telegram.js`, `migrations/0013_telegram.sql`) |
+| Telegram (รับเข้า) | Settings → "Turn on bot replies": ส่ง `lunch 65` / รูปสลิป / `balance 56.61` หาบอท — รายการที่ชัดบันทึกทันทีพร้อมปุ่ม Undo (1 ชม.), รายการไม่ชัดรอ Save/Discard, ยอดเงินต้องกดเลือกบัญชีเสมอ; ฟังเฉพาะแชตที่ผูกไว้, เช็ก secret header (`src/telegram-bot.js`) |
+| Money now | หน้า Money และ Today แสดงยอดรวมของยอดบัญชีที่บันทึกล่าสุด (ไม่ใช่รับ−จ่าย) |
+| จดเร็วจากปุ่มลัด | `POST /api/quick-note` + `QUICK_NOTE_TOKEN` → ลง Quick Inbox; token ทำได้แค่เพิ่มโน้ต — Android: HTTP Shortcuts, iPad/iPhone: Shortcuts (`docs/shortcuts.md`) |
+| Google Calendar + Gmail | Apps Script ในบัญชี Google ของคุณส่งนัด 7 วันและ ผู้ส่ง+หัวเรื่อง อีเมลที่ยังไม่อ่าน (ไม่ส่งเนื้อหา) ทุก 15 นาที → การ์ด "Calendar and mail" ใน Today, สรุป AI และ Telegram; ไม่ต้อง OAuth — `GOOGLE_SYNC_TOKEN`, `tools/google/life-os-google-sync.gs`, `docs/google.md` |
+
+Secrets เพิ่มเติม (ทั้งหมดไม่บังคับ; ตั้งใน GitHub แล้วรัน deploy): `TELEGRAM_BOT_TOKEN`, `QUICK_NOTE_TOKEN`, `GOOGLE_SYNC_TOKEN`, `STUDY_OS_TOKEN` — ตรวจรูปแบบใน `deploy.yml` ก่อน `wrangler secret put`. ตารางใหม่: `0013_telegram.sql`, `0014_google_feed.sql` (เพิ่มอย่างเดียว)
+
 ## ทดสอบในเครื่อง
 
 ```bash
 npm install
-npm test                      # unit + integration (34 tests)
+npm test                      # unit + integration
 npm run db:migrate:local
 npm run dev                   # http://localhost:8787 (โหมด dev ใช้ได้เฉพาะ localhost)
 ```
