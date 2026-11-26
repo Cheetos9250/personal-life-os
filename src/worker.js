@@ -13,6 +13,8 @@ import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
 import { handleLifeApi } from "./life.js";
+import { handlePlanApi } from "./plan.js";
+import { studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
@@ -173,11 +175,15 @@ export async function handleApi(request, env, url, deps = {}) {
         .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
         .map((x) => ({ ...x, status: "todo", source: "notion", read_only: true }));
     }
-    const tasks = [...open, ...ext].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
+    const study = await studyFeed(env, auth.email, deps.ctx, deps.fetch);
+    const soon = `${addDays(day, 2)}`;
+    const st = studyTasks(study).filter((t) => !t.due || t.due <= soon);
+    const tasks = [...open, ...ext, ...st].map((t) => scoreTask(t, day)).sort((a, b) => b.score - a.score);
     const nowStr = toBkk(new Date());
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
-      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync });
+      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
+      study_exams: study.exams.filter((x) => x.date >= day && x.date <= addDays(day, 7)) });
   }
 
   // ---- Tasks (PLAN-06) ----
@@ -328,6 +334,10 @@ export async function handleApi(request, env, url, deps = {}) {
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
     return handleLifeApi(db, auth.email, method, p, body, url, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));
 
+  // ---- Plan (inbox, projects, board), bills & subscriptions, daily check-in ----
+  if (["plan", "bills", "checkin"].includes(p[1]))
+    return handlePlanApi(db, auth.email, method, p, body, url, settings, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null), { env, ctx: deps.ctx, fetch: deps.fetch });
+
   // ---- Notion (read-only) ----
   if (p[1] === "notion" && p[2] === "status" && method === "GET")
     return J({ configured: notionConfigured(env), ...(await notionStatus(db, auth.email)) });
@@ -343,7 +353,8 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "export" && method === "GET") {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
-      "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos"])
+      "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
+      "inbox_notes", "projects", "bills", "checkins"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });

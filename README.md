@@ -37,6 +37,20 @@
 
 Study และ Health อยู่ใน Study OS (เมนู Study ลิงก์ไปที่นั่น). ตารางใหม่อยู่ใน `migrations/0011_life.sql` และรวมอยู่ใน “Download all data”.
 
+## V3: Inbox · งาน/โปรเจกต์ · บิล · เช็กอินรายวัน
+
+| ฟีเจอร์ | ทำงานยังไง |
+| --- | --- |
+| Quick Inbox | หน้า Plan: พิมพ์อะไรก็ได้ → Keep; ภายหลังกด To task (ไป Backlog) / Sorted / Delete |
+| Task board | Backlog / Doing / Done (iPad เห็น 3 คอลัมน์, มือถือสลับด้วยแท็บ); แตะชื่องานเพื่อแก้ชื่อ วันส่ง ความสำคัญ โปรเจกต์ เป้าหมาย; งานเดิมใช้สถานะเดิม (paused อยู่ใน Backlog) |
+| Projects | กลุ่มงาน + ผูกกับ Goal ได้, % จากงานที่ Done; ลบโปรเจกต์แล้วงานยังอยู่ |
+| Bills | หน้า Money → Bills & subscriptions: รายเดือน/ปี/สัปดาห์, เตือนบน Today ก่อนตัด (ค่าเริ่มต้น 3 วัน); Paid = บันทึกรายจ่ายให้อัตโนมัติแล้วเลื่อนไปรอบหน้า (กดซ้ำไม่บันทึกซ้ำ), Skip = เลื่อนโดยไม่บันทึก |
+| Check-in | Today: เช้า (ชั่วโมงนอน, คุณภาพการนอน, พลังงาน) และเย็น (อารมณ์, พลังงาน, น้ำกี่แก้ว), แตะแล้วบันทึกทันที; Progress แสดงค่าเฉลี่ยสัปดาห์ + กราฟพลังงาน |
+
+| Study OS | งานและวันสอบจาก Study OS (อ่านอย่างเดียว) โชว์บน Today (งานที่ส่งภายใน 2 วัน + แถบวันสอบ 7 วัน) และในหน้า Plan → “From Study OS”; ดึงจาก Worker `study-os-gemini-mcp` (`GET /plan`, ถ้ายังไม่มีจะอ่าน `/export` แทน) ทุก ~10 นาทีตอนเปิดแอป; ติ๊กเสร็จใน Study OS เอง. ต้องตั้ง GitHub secret `STUDY_OS_TOKEN` = token เดียวกับ `GEMINI_MCP_TOKEN` ของ study-os แล้ว deploy |
+
+ตารางใหม่อยู่ใน `migrations/0012_plan.sql` (เพิ่มอย่างเดียว ไม่แตะข้อมูลเดิม) และรวมอยู่ใน “Download all data” กับ Gemini (Doc, แท็บ Inbox/Projects/Board/Bills/Checkins ใน Sheet, MCP tool `get_plan`).
+
 ## ทดสอบในเครื่อง
 
 ```bash

@@ -5,6 +5,7 @@ import { initMoneyUI } from "./money.js";
 import { initClipsUI } from "./clips.js";
 import { initLifeUI } from "./life.js";
 import { initSummaryUI } from "./summary.js";
+import { initPlanUI } from "./plan.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -40,7 +41,7 @@ function toast(text, action) {
 }
 
 // ---------- Navigation ----------
-const TITLES = { today: "Today", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
+const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
 const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
 let view = "today";
@@ -51,7 +52,8 @@ function show(v, lifeTab) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "finance") { $("#view-finance").hidden = false; loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
+  else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
@@ -101,12 +103,16 @@ async function loadToday() {
     notionWarn.hidden = !message;
     notionWarn.textContent = message ? message + " · " + notionLastImport(d.notion_sync) : "";
   }
+  const exams = d.study_exams || [];
+  const inDays = (x) => Math.round((Date.parse(`${x.date}T00:00:00Z`) - Date.parse(`${d.date}T00:00:00Z`)) / 864e5);
+  const examText = exams.slice(0, 3).map((x) => { const n = inDays(x); return `${x.title} ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }).join(" · ");
+  $("#studyExams").innerHTML = exams.length ? `<a class="inbox-banner" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener"><span>Exams: ${esc(examText)}</span><span aria-hidden="true">›</span></a>` : "";
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
   $("#nextCard").innerHTML = n
     ? `<div class="label">Do this first</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
-       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in Notion</a><span class="why" style="align-self:center">Tick Done in Notion when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
+       <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in ${n.source === "study" ? "Study OS" : "Notion"}</a><span class="why" style="align-self:center">Tick Done in ${n.source === "study" ? "Study OS" : "Notion"} when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">Next on schedule: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">Next</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">No open tasks</div>`
     : `<div class="label">Today</div><div class="title">No tasks or events yet</div><div class="why">Tap + and type what you need to do</div>`;
@@ -116,8 +122,8 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">End time set automatically</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">No events today</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet" href="${esc(t.url)}" target="_blank" rel="noopener">Open in Notion</a>`;
-  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
+  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : "Notion"}">Open ›</a>`;
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">Done</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">Start</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
@@ -212,6 +218,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   clipsUI.clear();
   lifeUI.clear();
   summaryUI.clear();
+  planUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -505,7 +512,9 @@ const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: (
 const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
 const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
 const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
-const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked });
+const planUI = initPlanUI({ api, esc, thb, toast, isLocked: () => loginLocked });
+const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked, onToday: (t) => planUI.renderToday(t) });
+planUI.onBillPaid(() => { if (view === "finance") loadFinance().catch(quiet); else if (view === "today") summaryUI.loadToday().catch(() => {}); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Android "Share → Life OS" (Web Share Target) lands on /?url=…&text=…: open the clip library prefilled.
 const shared = new URLSearchParams(window.location.search || "");

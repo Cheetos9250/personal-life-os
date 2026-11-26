@@ -1,5 +1,6 @@
 // Life modules: habits, journal, long-term goals, skincare (routine, products, skin progress), and the
 // daily/weekly summary shown on Today and Progress. Every query is scoped to the signed-in user.
+import { planSummary } from "./plan.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -291,8 +292,10 @@ export async function buildSummary(db, email, today = bkkDay()) {
   const skinToday = skin.find((s) => s.day === today);
   const photos = await first("SELECT COUNT(*) AS n FROM skin_photos WHERE user_email=? AND deleted_at IS NULL AND day>=?", email, from);
 
+  const plan = await planSummary(db, email, today);
   return {
     today: {
+      ...plan.today,
       date: today,
       spend_thb: spendToday.s / 100, spend_count: spendToday.n,
       clips_unwatched: unwatched.n,
@@ -301,6 +304,7 @@ export async function buildSummary(db, email, today = bkkDay()) {
       skin: { am: !!skinToday?.am, pm: !!skinToday?.pm, rating: skinToday?.rating ?? null },
     },
     week: {
+      ...plan.week,
       from, to: today,
       spend_thb: spendWeek.s / 100, spend_prev_thb: spendPrev.s / 100, income_thb: incomeWeek.s / 100,
       top_categories: cats.map((c) => ({ category: c.category, thb: c.s / 100 })),

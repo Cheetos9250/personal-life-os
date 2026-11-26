@@ -48,7 +48,7 @@ test("summary and export show money, clips and balances without writing", async 
   assert.match(md, /Save 3000 a month/);
   assert.match(md, /Split money into three pots\./);
   const x = await (await gem(e, "GET", "/gemini/export")).json();
-  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas", "Habits", "Journal", "Goals", "Skincare", "Products"]);
+  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas", "Habits", "Journal", "Goals", "Skincare", "Products", "Inbox", "Projects", "Board", "Bills", "Checkins"]);
   assert.equal(x.sheets.Transactions.length, 3);
   assert.ok(x.sheets.Transactions.some((r) => r.slice(0, 4).join() === [day, "expense", "120", "Skincare"].join()));
   assert.ok(x.sheets.Transactions.some((r) => r[3] === "Salary" && r[2] === "15000"));
@@ -62,7 +62,7 @@ test("MCP: initialize, tools/list, tools/call, token in the path, notifications"
   const init = await (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json();
   assert.equal(init.result.serverInfo.name, "life-os");
   const tools = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
-  assert.deepEqual(tools.result.tools.map((t) => t.name), ["get_overview", "get_transactions", "get_clips", "get_life", "get_tasks"]);
+  assert.deepEqual(tools.result.tools.map((t) => t.name), ["get_overview", "get_transactions", "get_clips", "get_life", "get_plan", "get_tasks"]);
   assert.ok(tools.result.tools.every((t) => t.annotations.readOnlyHint));
   const viaPath = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_clips", arguments: { q: "pots" } } }, `/gemini/mcp/${TOKEN}`, null)).json();
   assert.match(viaPath.result.content[0].text, /Save 3000 a month/);

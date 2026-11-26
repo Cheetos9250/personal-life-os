@@ -43,6 +43,7 @@ jobs:
       NOTION_READ_TOKEN: ${{ secrets.NOTION_READ_TOKEN }}
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -128,6 +129,11 @@ jobs:
             printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
           fi
           if [ -n "$GEMINI_API_KEY" ]; then printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY; fi
+          # Read-only Study OS feed: the same token as GEMINI_MCP_TOKEN in the study-os repository.
+          if [ -n "$STUDY_OS_TOKEN" ]; then
+            printf '%s' "$STUDY_OS_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::STUDY_OS_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$STUDY_OS_TOKEN" | npx wrangler secret put STUDY_OS_TOKEN
+          fi
 
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
