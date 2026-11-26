@@ -22,8 +22,8 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
       const lines = String(d.text || "").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
       box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]} <small>${d.source === "ai" ? "AI" : "plain"}</small></h2>
         <ul class="plain list digest-lines">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-        <button type="button" class="btn small bezel" data-digest="${kind}">Refresh</button>`;
-    } catch { if (t === digestTicket[kind] && !isLocked()) box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Couldn't load. <button type="button" class="btn small bezel" data-digest="${kind}">Try again</button></p>`; }
+        <button type="button" class="btn small ghost" data-digest="${kind}">Refresh</button>`;
+    } catch { if (t === digestTicket[kind] && !isLocked()) box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Couldn't load. <button type="button" class="btn small ghost" data-digest="${kind}">Try again</button></p>`; }
   }
   const digestTicket = { morning: 0, evening: 0, week: 0 };
   // Morning plan until 15:00 Bangkok, evening review after (same split as the check-in).
