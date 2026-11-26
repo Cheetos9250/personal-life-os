@@ -45,6 +45,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -139,6 +140,11 @@ jobs:
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
             printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
+          fi
+          # iPhone Shortcut quick notes: a long random token that can only add Inbox lines.
+          if [ -n "$QUICK_NOTE_TOKEN" ]; then
+            printf '%s' "$QUICK_NOTE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_NOTE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$QUICK_NOTE_TOKEN" | npx wrangler secret put QUICK_NOTE_TOKEN
           fi
 
       - name: Smoke test
