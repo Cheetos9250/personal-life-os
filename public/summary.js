@@ -40,6 +40,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     onToday?.(t);
     $("#glance").innerHTML = `
       <button type="button" class="g" data-go="plan"><span>Doing now</span><strong>${(t.doing || []).length}</strong><small>${t.inbox_open ? `${t.inbox_open} in Inbox` : "Inbox empty"}</small></button>
+      ${t.money_now_thb != null ? `<button type="button" class="g" data-go="finance"><span>Money now</span><strong>${esc(thb(t.money_now_thb))}</strong><small>last recorded</small></button>` : ""}
       <button type="button" class="g" data-go="finance"><span>Spent today</span><strong>${esc(thb(t.spend_thb))}</strong><small>${t.spend_count} item${t.spend_count === 1 ? "" : "s"}</small></button>
       <button type="button" class="g" data-go="life" data-tab="habits"><span>Habits</span><strong>${t.habits_total ? `${t.habits_done}/${t.habits_total}` : "–"}</strong><small>${t.habits_total ? (t.habits_done === t.habits_total ? "all done" : "done today") : "add habits"}</small></button>
       <button type="button" class="g" data-go="clips"><span>Unwatched clips</span><strong>${t.clips_unwatched}</strong><small>${t.clips_unwatched ? "waiting" : "all caught up"}</small></button>

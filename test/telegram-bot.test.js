@@ -114,3 +114,29 @@ test("wrangler sends /telegram/* to the Worker first (otherwise the static asset
   const prod = toml.split("[env.staging]")[0];
   assert.match(prod, /run_worker_first = \[[^\]]*"\/telegram\/\*"/);
 });
+
+test("\"balance 56.61\" is proposed, never saved by itself; pressing the button records it (no accounts → creates Cash)", async () => {
+  const db = makeD1(); await link(db); const env = mkEnv(db), f = tgApi();
+  await post(env, msg("balance 56.61"), { fetchImpl: f });
+  const m = f.sent()[0];
+  assert.match(m.text, /Record ฿56\.61/); assert.match(JSON.stringify(m.reply_markup), /"n:5661"/);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM account_balance_snapshots").first()).n, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM transactions").first()).n, 0);
+  const press = (data, id) => post(env, { update_id: ++uid, callback_query: { id, data, message: { message_id: 7, chat: { id: CHAT, type: "private" } } } }, { fetchImpl: tgApi() });
+  await press("n:5661", "cbA");
+  const snap = await db.prepare("SELECT balance_satang, account_id FROM account_balance_snapshots").first();
+  assert.equal(snap.balance_satang, 5661);
+  assert.equal((await db.prepare("SELECT name FROM balance_accounts WHERE id=?").bind(snap.account_id).first()).name, "Cash");
+  // with an account now: buttons name the account
+  const g = tgApi(); await post(env, msg("balance 70"), { fetchImpl: g });
+  assert.match(JSON.stringify(g.sent()[0].reply_markup), /✅ Cash/);
+});
+
+test("Money now: summary reports the last recorded total, null when none", async () => {
+  const { buildSummary } = await import("../src/life.js");
+  const db = makeD1();
+  assert.equal((await buildSummary(db, ME)).today.money_now_thb, null);
+  await db.prepare("INSERT INTO balance_accounts (id,user_email,name,kind,currency,created_at,updated_at) VALUES ('acc_aaaaaaaaaaaaaaaaaaaaaaaa',?,?,?,?,?,?)").bind(ME, "Cash", "cash", "THB", "x", "x").run();
+  await db.prepare("INSERT INTO account_balance_snapshots (id,user_email,account_id,balance_satang,currency,observed_at,created_at,source,idempotency_key) VALUES ('bal_aaaaaaaaaaaaaaaaaaaaaaaa',?,?,?,?,?,?,?,?)").bind(ME, "acc_aaaaaaaaaaaaaaaaaaaaaaaa", 5661, "THB", "2030-01-01T00:00:00Z", "x", "manual", "k-12345678").run();
+  assert.equal((await buildSummary(db, ME)).today.money_now_thb, 56.61);
+});
