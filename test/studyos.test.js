@@ -79,3 +79,12 @@ test("stale cache starts one background refresh from Today", async () => {
   assert.equal(waits.length, 1); await Promise.all(waits);
   assert.ok(calls.some((c) => c.url.endsWith("/plan")));
 });
+
+test("uses the STUDY_OS service binding when present (workers.dev → workers.dev fetch is blocked by Cloudflare)", async () => {
+  const db = makeD1(); const seen = [];
+  const binding = { fetch: async (req) => { seen.push({ url: req.url, auth: req.headers.get("authorization") }); return req.url.endsWith("/plan") ? new Response(JSON.stringify(FEED)) : new Response("{}", { status: 404 }); } };
+  const neverFetch = async () => { throw new Error("plain fetch must not be used"); };
+  const r = await syncStudyOs(env(db, { STUDY_OS: binding }), ME, neverFetch);
+  assert.equal(r.ok, true); assert.equal(seen.length, 1);
+  assert.match(seen[0].url, /\/plan$/); assert.equal(seen[0].auth, `Bearer ${TOKEN}`);
+});

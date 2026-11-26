@@ -54,7 +54,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
       <ul class="plain list">${s.tasks.slice(0, 30).map((t) => `<li class="sum-row"><span>${esc(t.title)}${t.pri === "high" ? ' <span class="pill">High</span>' : ""}</span>
         <small>${t.date ? `due ${esc(fmt(t.date))}${t.date < plan.today ? " · late" : ""}` : "no due date"}${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">open</a>` : ""}</small></li>`).join("") || `<li class="empty-row">No open study tasks.</li>`}</ul>
       <div class="acts"><a class="btn small ghost" href="${esc(s.site)}" target="_blank" rel="noopener">Open Study OS</a><button type="button" class="btn small quiet" data-study-refresh>Refresh</button>
-        <span class="why">Updated ${esc(when)}${s.last_error ? " · last refresh failed" : ""}</span></div>`;
+        <span class="why">Updated ${esc(when)}${s.last_error ? ` · last refresh failed (${esc(s.last_error)})` : ""}</span></div>`;
   }
   function render() {
     if (!plan) return;

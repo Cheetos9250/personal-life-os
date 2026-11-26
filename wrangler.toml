@@ -22,6 +22,12 @@ crons = ["15 0 * * *", "*/15 * * * *"]  # 2nd: read-only Notion task sync
 [ai]
 binding = "AI"
 
+# Study OS read-only feed. A Worker cannot fetch another Worker on the same account through its
+# workers.dev URL (Cloudflare error 1042), so the call goes through a service binding instead.
+[[services]]
+binding = "STUDY_OS"
+service = "study-os-gemini-mcp"
+
 [vars]
 NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
 APP_VERSION = "0.1.0"
