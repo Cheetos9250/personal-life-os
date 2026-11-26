@@ -1,0 +1,130 @@
+// Telegram notifications (send only). The bot token is a Worker secret; the chat is stored in D1 after
+// you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
+import { buildDigest } from "./digest.js";
+import { planSummary } from "./plan.js";
+import { studyFeed } from "./studyos.js";
+import { addDays } from "./life.js";
+
+const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
+export const tgConfigured = (env) => typeof env.TELEGRAM_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_BOT_TOKEN);
+
+async function tg(env, method, payload, fetchImpl = fetch) {
+  const res = await fetchImpl(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload || {}),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.ok) throw Object.assign(new Error(`telegram_${res.status}`), { reason: body.description || `http_${res.status}` });
+  return body.result;
+}
+
+/** Plain text only (no Markdown), so nothing in a task title can break the message. */
+export async function tgSend(env, chatId, text, fetchImpl = fetch) {
+  await tg(env, "sendMessage", { chat_id: chatId, text: String(text).slice(0, 3900), disable_web_page_preview: true }, fetchImpl);
+}
+
+export const linkedChat = async (db, email) => (await db.prepare("SELECT chat_id FROM telegram_link WHERE user_email=?").bind(email).first())?.chat_id || null;
+
+/** Bangkok clock: { day: "YYYY-MM-DD", hour, dow (0 = Sunday) }. */
+export function bkkClock(ms = Date.now()) {
+  const d = new Date(ms + 7 * 3600000);
+  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours(), dow: d.getUTCDay() };
+}
+
+/** Claim a message key. True only for the first caller, so overlapping runs never double-send. */
+async function claim(db, email, key) {
+  const r = await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, key, new Date().toISOString()).run();
+  return r.meta.changes === 1;
+}
+const release = (db, email, key) => db.prepare("DELETE FROM notify_log WHERE user_email=? AND key=?").bind(email, key).run();
+
+const HEAD = { morning: "🌅 Morning plan", evening: "🌙 Evening review", week: "📅 Week in review" };
+const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+
+/** Things that are due and have not been announced yet. Each has a key that is unique per item and due date. */
+export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {}) {
+  const out = [];
+  const plan = await planSummary(db, email, clock.day);
+  for (const b of plan.today.bills_due) {
+    const stage = b.state === "overdue" ? "overdue" : b.days_left === 0 ? "today" : "soon";
+    const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
+    out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
+  }
+  const tasks = (await db.prepare("SELECT id,title FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND substr(due,1,10)=?").bind(email, clock.day).all()).results;
+  for (const t of tasks) out.push({ key: `task:${t.id}:${clock.day}`, text: `✅ Due today: ${t.title}` });
+  let study = { tasks: [], exams: [] };
+  try { study = await studyFeed(env, email, ctx, fetchImpl); } catch { /* optional */ }
+  for (const t of study.tasks.filter((x) => !x.done && x.date === clock.day)) out.push({ key: `study:${t.id || t.title}:${clock.day}`, text: `📚 Study task due today: ${t.title}` });
+  for (const x of study.exams) {
+    const stage = x.date === clock.day ? "today" : x.date === addDays(clock.day, 1) ? "tomorrow" : null;
+    if (stage) out.push({ key: `exam:${x.title}:${x.date}:${stage}`, text: `📝 Exam ${stage}: ${x.title}` });
+  }
+  return out;
+}
+
+/**
+ * Called every 15 minutes. Sends at most: the morning digest (07:00-11:59), the evening digest (from 21:00),
+ * the week digest (Sunday from 21:00) and one batched reminder message. Date-only items start from 07:00
+ * so nothing pings at midnight. A failed send is retried on the next tick.
+ */
+export async function runNotifications(env, email, { now = Date.now(), ctx, fetchImpl = fetch } = {}) {
+  if (!tgConfigured(env) || !env.DB) return { skipped: "not_configured" };
+  const db = env.DB, chat = await linkedChat(db, email);
+  if (!chat) return { skipped: "not_linked" };
+  const c = bkkClock(now), sent = [];
+  const once = async (key, build) => {
+    if (!(await claim(db, email, key))) return;
+    try { await tgSend(env, chat, await build(), fetchImpl); sent.push(key); }
+    catch (e) { await release(db, email, key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
+  };
+  const digest = (kind) => async () => `${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today: c.day, ctx, fetchImpl })).text}`;
+  if (c.hour >= 7 && c.hour < 12) await once(`digest:morning:${c.day}`, digest("morning"));
+  if (c.hour >= 21) {
+    await once(`digest:evening:${c.day}`, digest("evening"));
+    if (c.dow === 0) await once(`digest:week:${c.day}`, digest("week"));
+  }
+  if (c.hour >= 7) {
+    const fresh = [];
+    for (const r of await dueReminders(env, db, email, c, { ctx, fetchImpl })) if (!(await db.prepare("SELECT 1 AS x FROM notify_log WHERE user_email=? AND key=?").bind(email, r.key).first())) fresh.push(r);
+    if (fresh.length) {
+      const claimed = [];
+      for (const r of fresh) if (await claim(db, email, r.key)) claimed.push(r);
+      if (claimed.length) {
+        try { await tgSend(env, chat, `⏰ Reminder\n${claimed.map((r) => r.text).join("\n")}`, fetchImpl); sent.push(...claimed.map((r) => r.key)); }
+        catch (e) { for (const r of claimed) await release(db, email, r.key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
+      }
+    }
+  }
+  return { sent: sent.length };
+}
+
+/** Settings API: status, connect (needs one message sent to the bot first), test, disconnect. */
+export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
+  const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  const err = (s, code, message) => J({ error: code, message }, s);
+  const configured = tgConfigured(env), chat = await linkedChat(db, email);
+  if (!p[2] && method === "GET") return J({ configured, linked: !!chat });
+  if (!configured) return err(503, "telegram_not_configured", "Telegram isn't set up yet. Add the TELEGRAM_BOT_TOKEN secret and deploy.");
+  if (p[2] === "link" && method === "POST") {
+    let updates;
+    try { updates = await tg(env, "getUpdates", { limit: 100, timeout: 0 }, deps.fetch); }
+    catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
+    const chats = new Map();
+    for (const u of updates) { const m = u.message; if (m?.chat?.type === "private") chats.set(String(m.chat.id), m.chat); }
+    if (!chats.size) return err(400, "no_message", "Send any message to your bot in Telegram first, then press Connect again.");
+    if (chats.size > 1) return err(400, "several_chats", "More than one person has messaged the bot. Ask them to stop, or create a new bot, then try again.");
+    const id = [...chats.keys()][0];
+    await db.prepare("INSERT INTO telegram_link (user_email,chat_id,linked_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET chat_id=excluded.chat_id, linked_at=excluded.linked_at").bind(email, id, new Date().toISOString()).run();
+    try { await tgSend(env, id, "✅ Life OS is connected. You'll get a morning plan (~07:00), an evening review (~21:00), a weekly review on Sundays and reminders when something is due.", deps.fetch); } catch { /* linked anyway */ }
+    return J({ configured, linked: true });
+  }
+  if (p[2] === "test" && method === "POST") {
+    if (!chat) return err(400, "not_linked", "Connect Telegram first.");
+    try { await tgSend(env, chat, "🔔 Test from Life OS. If you can read this, notifications work.", deps.fetch); } catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
+    return J({ ok: true });
+  }
+  if (p[2] === "link" && method === "DELETE") {
+    await db.prepare("DELETE FROM telegram_link WHERE user_email=?").bind(email).run();
+    return J({ configured, linked: false });
+  }
+  return err(404, "not_found", "Endpoint not found.");
+}

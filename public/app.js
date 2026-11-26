@@ -57,7 +57,7 @@ function show(v, lifeTab) {
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
-  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; $("#phLink").hidden = v !== "study"; }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
@@ -513,6 +513,24 @@ $("#logoutAll").addEventListener("click", async () => {
   } catch { /* Keep UI locked while logout is pending. */ }
   $("#loginErr").textContent = "Could not sign out everywhere. Connect to the internet and try again.";
 });
+
+// Telegram settings: connect (after sending one message to the bot), test, disconnect.
+async function loadTelegram() {
+  if (loginLocked) return;
+  try {
+    const t = await api("/api/telegram");
+    $("#tgText").textContent = !t.configured ? "Not set up yet: add the TELEGRAM_BOT_TOKEN secret and deploy."
+      : t.linked ? "Connected. Morning plan ~07:00, evening review ~21:00, weekly review on Sundays, and reminders when something is due."
+      : "Open your bot in Telegram, send it any message, then press Connect.";
+    $("#tgConnect").hidden = !t.configured || t.linked; $("#tgTest").hidden = !t.linked; $("#tgOff").hidden = !t.linked;
+  } catch { /* leave the default text */ }
+}
+for (const [id, path, method, msg] of [["#tgConnect", "/api/telegram/link", "POST", "Telegram connected"], ["#tgTest", "/api/telegram/test", "POST", "Test sent"], ["#tgOff", "/api/telegram/link", "DELETE", "Telegram disconnected"]]) {
+  $(id).addEventListener("click", async () => {
+    try { await api(path, { method }); toast(msg); } catch (e) { toast(e.message || "Telegram failed"); }
+    loadTelegram();
+  });
+}
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
 const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
