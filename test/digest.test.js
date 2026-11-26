@@ -49,3 +49,23 @@ test("digestFacts keeps only summary numbers", () => {
   assert.equal(f.kind, "week");
   assert.ok(!("email" in f));
 });
+
+test("digest is cached for 30 minutes (one AI call), Refresh (?fresh=1) rewrites it, fallback text is never cached", async () => {
+  const db = makeD1(); let calls = 0;
+  const ai = async () => { calls++; return new Response(JSON.stringify({ choices: [{ message: { content: `- Plan number ${calls}` } }] })); };
+  const e = env(db, { AI_PROVIDER: "openai", OPENAI_API_KEY: "k" });
+  const get2 = async (path) => { const url = new URL(`http://localhost${path}`); const res = await handleApi(new Request(url), e, url, { fetch: ai }); return res.json(); };
+  const a = await get2("/api/digest?kind=morning"), b = await get2("/api/digest?kind=morning");
+  assert.equal(calls, 1); assert.equal(a.text, "- Plan number 1"); assert.equal(b.text, "- Plan number 1"); assert.equal(b.cached, true);
+  const c = await get2("/api/digest?kind=morning&fresh=1");
+  assert.equal(calls, 2); assert.equal(c.text, "- Plan number 2");
+  assert.equal((await get2("/api/digest?kind=morning")).text, "- Plan number 2");
+  await get2("/api/digest?kind=evening"); assert.equal(calls, 3); // other kind is its own entry
+  await db.prepare("UPDATE digest_cache SET created_at=?").bind(new Date(Date.now() - 31 * 60000).toISOString()).run();
+  await get2("/api/digest?kind=morning"); assert.equal(calls, 4); // older than 30 minutes → regenerated
+  const bad = async () => new Response("{}", { status: 500 });
+  const db2 = makeD1(); const e2 = env(db2, { AI_PROVIDER: "openai", OPENAI_API_KEY: "k" });
+  const url = new URL("http://localhost/api/digest?kind=morning");
+  const r = await (await handleApi(new Request(url), e2, url, { fetch: bad })).json();
+  assert.equal(r.source, "rules"); assert.equal(await db2.prepare("SELECT 1 FROM digest_cache").first(), null);
+});

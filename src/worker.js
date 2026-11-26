@@ -358,7 +358,8 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "digest" && !p[2] && method === "GET") {
     const kind = url.searchParams.get("kind") || "morning";
     if (!DIGEST_KINDS.includes(kind)) return err(400, "bad_kind", "kind must be morning, evening or week.");
-    return J(await buildDigest(env, db, auth.email, kind, { ctx: deps.ctx, fetchImpl: deps.fetch }));
+    // Cached for 30 minutes so opening Today often does not call the AI each time; ?fresh=1 (Refresh button) rewrites it.
+    return J(await buildDigest(env, db, auth.email, kind, { ctx: deps.ctx, fetchImpl: deps.fetch, cacheMinutes: url.searchParams.get("fresh") === "1" ? 0 : 30 }));
   }
 
   // ---- Habits, journal, goals, skincare, summary ----

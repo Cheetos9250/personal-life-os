@@ -63,7 +63,7 @@ Study และ Health อยู่ใน Study OS (เมนู Study ลิง
 | จดเร็วจากปุ่มลัด | `POST /api/quick-note` + `QUICK_NOTE_TOKEN` → ลง Quick Inbox; token ทำได้แค่เพิ่มโน้ต — Android: HTTP Shortcuts, iPad/iPhone: Shortcuts (`docs/shortcuts.md`) |
 | Google Calendar + Gmail | Apps Script ในบัญชี Google ของคุณส่งนัด 7 วันและ ผู้ส่ง+หัวเรื่อง อีเมลที่ยังไม่อ่าน (ไม่ส่งเนื้อหา) ทุก 15 นาที → การ์ด "Calendar and mail" ใน Today, สรุป AI และ Telegram; ไม่ต้อง OAuth — `GOOGLE_SYNC_TOKEN`, `tools/google/life-os-google-sync.gs`, `docs/google.md` |
 
-Secrets เพิ่มเติม (ทั้งหมดไม่บังคับ; ตั้งใน GitHub แล้วรัน deploy): `TELEGRAM_BOT_TOKEN`, `QUICK_NOTE_TOKEN`, `GOOGLE_SYNC_TOKEN`, `STUDY_OS_TOKEN` — ตรวจรูปแบบใน `deploy.yml` ก่อน `wrangler secret put`. ตารางใหม่: `0013_telegram.sql`, `0014_google_feed.sql` (เพิ่มอย่างเดียว)
+Secrets เพิ่มเติม (ทั้งหมดไม่บังคับ; ตั้งใน GitHub แล้วรัน deploy): `TELEGRAM_BOT_TOKEN`, `QUICK_NOTE_TOKEN`, `GOOGLE_SYNC_TOKEN`, `STUDY_OS_TOKEN` — ตรวจรูปแบบใน `deploy.yml` ก่อน `wrangler secret put`. ตารางใหม่: `0013_telegram.sql`, `0014_google_feed.sql`, `0015_digest_cache.sql` (เพิ่มอย่างเดียว; สรุป AI เก็บไว้ใช้ซ้ำ 30 นาที ปุ่ม Refresh เขียนใหม่)
 
 ## ทดสอบในเครื่อง
 

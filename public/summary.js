@@ -12,12 +12,12 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
 
   // AI digest card. Read-only text; "rules" means no AI was available and plain facts are shown.
   const DIGEST_TITLE = { morning: "Morning plan", evening: "Evening review", week: "Week in review" };
-  async function loadDigest(box, kind) {
+  async function loadDigest(box, kind, fresh = false) {
     if (!box) return;
     const t = ++digestTicket[kind];
     box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Writing…</p>`;
     try {
-      const d = await api(`/api/digest?kind=${kind}`);
+      const d = await api(`/api/digest?kind=${kind}${fresh ? "&fresh=1" : ""}`);
       if (t !== digestTicket[kind] || isLocked()) return;
       const lines = String(d.text || "").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
       box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]} <small>${d.source === "ai" ? "AI" : "plain"}</small></h2>
@@ -30,7 +30,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
   const todayKind = () => (Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Bangkok" })) < 15 ? "morning" : "evening");
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-digest]"); if (!b) return;
-    const k = b.dataset.digest; loadDigest($(k === "week" ? "#digestWeek" : "#digestToday"), k);
+    const k = b.dataset.digest; loadDigest($(k === "week" ? "#digestWeek" : "#digestToday"), k, true);
   });
 
   // Calendar + unread mail pushed from your Google account (read-only). Hidden until the first sync.
