@@ -350,6 +350,15 @@
         <label class="row"><span>Event length when no end time is given (minutes)</span><input type="number" id="setEvMin" min="15" max="240" step="15"></label>
         <button class="btn" id="saveSettings">Save settings</button>
       </div>
+      <div class="card" id="tgCard">
+        <h2>Telegram</h2>
+        <p class="why" id="tgText">Morning plan, evening review, weekly review and reminders in Telegram.</p>
+        <div class="row-actions">
+          <button class="btn" type="button" id="tgConnect">Connect</button>
+          <button class="btn bezel" type="button" id="tgTest" hidden>Send test</button>
+          <button class="btn bezel" type="button" id="tgOff" hidden>Disconnect</button>
+        </div>
+      </div>
       <div class="card">
         <h2>Categories</h2>
         <p class="why">AI sorts entries into these categories. Renaming does not change old entries.</p>
