@@ -20,7 +20,7 @@ async function tg(env, method, payload, fetchImpl) {
   return body.result;
 }
 const say = (env, chat, text, fetchImpl, buttons) =>
-  tg(env, "sendMessage", { chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: [buttons] } } : {}) }, fetchImpl);
+  tg(env, "sendMessage", { chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons.reduce((rows, b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push(b); return rows; }, []) } } : {}) }, fetchImpl);
 
 const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const clip = (s, n = 120) => String(s ?? "").slice(0, n);
@@ -85,13 +85,24 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     if (it.status === "answer_only") continue;
     if (it.status === "saved") { await say(env, chat, `✅ Saved: ${describe(it.type, it.data)}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `u:${it.record_id}` }]); continue; }
     if (it.status === "discarded") { await say(env, chat, it.reason === "duplicate" ? "↩️ Already saved earlier. Skipped." : "Skipped.", fetchImpl); continue; }
-    if (it.status === "not_recorded") { await say(env, chat, "ℹ️ That looks like an account balance, not spending. Add it in the app under Money › Accounts.", fetchImpl); continue; }
+    if (it.status === "not_recorded") { await proposeBalance(env, chat, it.data?.amount, handle, fetchImpl); continue; }
     if (it.pending_id && it.status !== "unauthorized") {
       const missing = it.missing_fields || [];
       const line = describe(it.type, it.proposed) + (it.duplicate_of ? "\n⚠️ Looks like something you already saved." : "") + (missing.length ? `\n❓ Missing: ${missing.join(", ")}. Open the app to finish it.` : "");
       await say(env, chat, `📝 ${line}`, fetchImpl, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
     } else await say(env, chat, `⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`, fetchImpl);
   }
+}
+
+/** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
+async function proposeBalance(env, chat, amount, handle, fetchImpl) {
+  const satang = Math.round(Number(amount) * 100);
+  if (!Number.isSafeInteger(satang) || satang < 0 || satang > 9999999999) return say(env, chat, "ℹ️ That looks like an account balance, but I couldn't read the amount. Add it in the app under Money › Accounts and balances.", fetchImpl);
+  const accounts = (await handle("GET", "/api/accounts")).body?.accounts || [];
+  const label = baht(satang / 100);
+  if (!accounts.length) return say(env, chat, `💰 Record ${label} as the money you have now? (Not income or spending.)`, fetchImpl, [{ text: `✅ Create "Cash" and record ${label}`, callback_data: `n:${satang}` }, { text: "✖ No", callback_data: "x:0" }]);
+  const rows = accounts.slice(0, 6).map((a) => ({ text: `✅ ${a.name}`.slice(0, 40), callback_data: `b:${a.id}:${satang}` }));
+  await say(env, chat, `💰 Record ${label} as the money you have now. Which account? (Not income or spending.)`, fetchImpl, [...rows, { text: "✖ No", callback_data: "x:0" }]);
 }
 
 async function onSlip(env, chat, fileId, handle, fetchImpl) {
@@ -120,6 +131,22 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     if (r.status === 200) return finish(kind === "c" ? "✅ Saved" : "✖ Discarded");
     if (r.status === 409) return finish("Already handled.");
     return finish(`⚠️ Not saved: ${r.body?.message || "error"}`);
+  }
+  if (kind === "x") return finish("✖ Not recorded.");
+  if (kind === "b" || kind === "n") {
+    const parts = String(cq.data).split(":"); // b:<account>:<satang> | n:<satang>
+    const satang = Number(kind === "b" ? parts[2] : parts[1]);
+    if (!Number.isSafeInteger(satang) || satang < 0) return finish("⚠️ Not recorded: bad amount.");
+    let account = kind === "b" ? parts[1] : null;
+    if (kind === "n") {
+      const made = await handle("POST", "/api/accounts", { name: "Cash", kind: "cash" });
+      if (made.status === 201) account = made.body.id;
+      else if (made.status === 409) account = ((await handle("GET", "/api/accounts")).body?.accounts || []).find((a) => a.name === "Cash")?.id;
+      if (!account) return finish("⚠️ Couldn't create the account. Add it in the app.");
+    }
+    const r = await handle("POST", `/api/accounts/${encodeURIComponent(account)}/snapshots`, { amount_thb: (satang / 100).toFixed(2), confirm: true, idempotency_key: `telegram-balance-${cq.id}` });
+    if (r.status === 201 || r.status === 200) return finish(`✅ Recorded ${baht(satang / 100)} as your balance.`);
+    return finish(`⚠️ Not recorded: ${r.body?.message || "error"}`);
   }
   if (kind === "u") {
     const r = await handle("POST", "/api/undo", { record_id: id });
