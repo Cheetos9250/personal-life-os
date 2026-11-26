@@ -46,6 +46,7 @@ jobs:
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
+      GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -145,6 +146,11 @@ jobs:
           if [ -n "$QUICK_NOTE_TOKEN" ]; then
             printf '%s' "$QUICK_NOTE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_NOTE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$QUICK_NOTE_TOKEN" | npx wrangler secret put QUICK_NOTE_TOKEN
+          fi
+          # Google Apps Script push (calendar + mail headers): a long random token that can only push that feed.
+          if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
+            printf '%s' "$GOOGLE_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GOOGLE_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$GOOGLE_SYNC_TOKEN" | npx wrangler secret put GOOGLE_SYNC_TOKEN
           fi
 
       - name: Smoke test
