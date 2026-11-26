@@ -140,3 +140,30 @@ test("Money now: summary reports the last recorded total, null when none", async
   await db.prepare("INSERT INTO account_balance_snapshots (id,user_email,account_id,balance_satang,currency,observed_at,created_at,source,idempotency_key) VALUES ('bal_aaaaaaaaaaaaaaaaaaaaaaaa',?,?,?,?,?,?,?,?)").bind(ME, "acc_aaaaaaaaaaaaaaaaaaaaaaaa", 5661, "THB", "2030-01-01T00:00:00Z", "x", "manual", "k-12345678").run();
   assert.equal((await buildSummary(db, ME)).today.money_now_thb, 56.61);
 });
+
+test("/today, /week and /money answer from your data and write nothing", async () => {
+  const db = makeD1(); await link(db); const env = mkEnv(db);
+  const before = async () => [(await db.prepare("SELECT COUNT(*) AS n FROM transactions").first()).n, (await db.prepare("SELECT COUNT(*) AS n FROM captures").first()).n].join();
+  const b0 = await before();
+  const f = tgApi();
+  await post(env, msg("/today"), { fetchImpl: f });
+  await post(env, msg("/week"), { fetchImpl: f });
+  await post(env, msg("/money"), { fetchImpl: f });
+  const t = f.sent().map((m) => m.text);
+  assert.match(t[0], /^(🌅 Morning plan|🌙 Evening review)\n- /);
+  assert.match(t[1], /^📅 Week in review\n- /);
+  assert.match(t[2], /No balance recorded yet/);
+  assert.equal(await before(), b0);
+  // with a balance and spending
+  await post(env, msg("lunch 50"), { fetchImpl: tgApi() });
+  await db.prepare("INSERT INTO balance_accounts (id,user_email,name,kind,currency,created_at,updated_at) VALUES ('acc_bbbbbbbbbbbbbbbbbbbbbbbb',?,?,?,?,?,?)").bind(ME, "Cash", "cash", "THB", "x", "x").run();
+  await db.prepare("INSERT INTO account_balance_snapshots (id,user_email,account_id,balance_satang,currency,observed_at,created_at,source,idempotency_key) VALUES ('bal_bbbbbbbbbbbbbbbbbbbbbbbb',?,?,?,?,?,?,?,?)").bind(ME, "acc_bbbbbbbbbbbbbbbbbbbbbbbb", 5661, "THB", "2030-01-01T00:00:00Z", "x", "manual", "k-87654321").run();
+  const g = tgApi(); await post(env, msg("/money"), { fetchImpl: g });
+  assert.match(g.sent()[0].text, /Money now ฿56\.61 \(last recorded\)\nSpent today ฿50/);
+});
+
+test("/help lists the commands", async () => {
+  const db = makeD1(); await link(db); const f = tgApi();
+  await post(mkEnv(db), msg("/help"), { fetchImpl: f });
+  assert.match(f.sent()[0].text, /\/today.*\/week.*\/money/s);
+});
