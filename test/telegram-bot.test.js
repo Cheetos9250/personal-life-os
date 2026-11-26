@@ -107,3 +107,10 @@ test("settings API: enable and disable bot replies, status shows it", async () =
   assert.equal((await call("GET", "/api/telegram")).replies, true);
   assert.equal((await call("DELETE", "/api/telegram/webhook")).replies, false);
 });
+
+test("wrangler sends /telegram/* to the Worker first (otherwise the static assets answer 405 and the bot never hears Telegram)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const prod = toml.split("[env.staging]")[0];
+  assert.match(prod, /run_worker_first = \[[^\]]*"\/telegram\/\*"/);
+});
