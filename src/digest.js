@@ -2,7 +2,7 @@
 // If no AI provider is configured (or it fails) a plain rules-based text is returned instead,
 // so the Today card and the Telegram messages (later) always have something to show.
 import { complete } from "./extract.js";
-import { buildSummary, addDays } from "./life.js";
+import { buildSummary, addDays, bkkDay } from "./life.js";
 import { studyFeed } from "./studyos.js";
 
 export const DIGEST_KINDS = ["morning", "evening", "week"];
@@ -77,16 +77,29 @@ export function fallbackDigest(f) {
   return L.map((x) => `- ${x}`).join("\n");
 }
 
-/** Build the digest for a user. Returns { kind, text, source: "ai" | "rules" }. Never throws. */
-export async function buildDigest(env, db, email, kind, { today, ctx, fetchImpl = fetch } = {}) {
+/**
+ * Build the digest for a user. Returns { kind, text, source: "ai" | "rules", cached? }. Never throws.
+ * AI text is stored per (kind, day). With cacheMinutes > 0 a stored text newer than that is returned without
+ * calling the AI (the app uses 30, so opening Today often does not burn the daily AI allowance).
+ * A plain-text fallback is never stored, so a short AI outage does not stick.
+ */
+export async function buildDigest(env, db, email, kind, { today = bkkDay(), ctx, fetchImpl = fetch, cacheMinutes = 0 } = {}) {
   const k = DIGEST_KINDS.includes(kind) ? kind : "morning";
+  if (cacheMinutes > 0) {
+    const row = await db.prepare("SELECT text, created_at FROM digest_cache WHERE user_email=? AND kind=? AND day=?").bind(email, k, today).first().catch(() => null);
+    if (row && Date.now() - Date.parse(row.created_at) < cacheMinutes * 60000) return { kind: k, text: row.text, source: "ai", cached: true };
+  }
   const summary = await buildSummary(db, email, today);
   let study = { exams: [], tasks_due: [] };
   try { study = studyBits(await studyFeed(env, email, ctx, fetchImpl), summary.today.date); } catch { /* Study OS is optional */ }
   const facts = digestFacts(summary, study, k);
   try {
     const text = (await complete(env, SYSTEM, `<data>${JSON.stringify(facts)}</data>\n\nWrite the ${k} digest.`, { maxTokens: 450, fetchImpl })).trim();
-    if (text) return { kind: k, text, source: "ai" };
+    if (text) {
+      await db.prepare("INSERT INTO digest_cache (user_email,kind,day,text,created_at) VALUES (?,?,?,?,?) ON CONFLICT(user_email,kind,day) DO UPDATE SET text=excluded.text, created_at=excluded.created_at")
+        .bind(email, k, today, text, new Date().toISOString()).run().catch(() => {});
+      return { kind: k, text, source: "ai" };
+    }
   } catch { /* fall through to the plain version */ }
   return { kind: k, text: fallbackDigest(facts), source: "rules" };
 }

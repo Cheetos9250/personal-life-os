@@ -80,7 +80,7 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
   if (cmd === "today" || cmd === "week") {
     const c = bkkClock(), kind = cmd === "week" ? "week" : c.hour < 15 ? "morning" : "evening";
-    const d = await buildDigest(env, db, email, kind, { today: c.day, fetchImpl });
+    const d = await buildDigest(env, db, email, kind, { today: c.day, fetchImpl, cacheMinutes: 30 });
     return say(env, chat, `${{ morning: "🌅 Morning plan", evening: "🌙 Evening review", week: "📅 Week in review" }[kind]}\n${d.text}`, fetchImpl);
   }
   if (cmd === "money") {
