@@ -10,7 +10,31 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     return diff === 0 ? "same as the week before" : `${diff > 0 ? "+" : "−"}${unit === "฿" ? thb(Math.abs(diff)) : Math.abs(diff)} vs the week before`;
   };
 
+  // AI digest card. Read-only text; "rules" means no AI was available and plain facts are shown.
+  const DIGEST_TITLE = { morning: "Morning plan", evening: "Evening review", week: "Week in review" };
+  async function loadDigest(box, kind) {
+    if (!box) return;
+    const t = ++digestTicket[kind];
+    box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Writing…</p>`;
+    try {
+      const d = await api(`/api/digest?kind=${kind}`);
+      if (t !== digestTicket[kind] || isLocked()) return;
+      const lines = String(d.text || "").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+      box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]} <small>${d.source === "ai" ? "AI" : "plain"}</small></h2>
+        <ul class="plain list digest-lines">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+        <button type="button" class="btn small bezel" data-digest="${kind}">Refresh</button>`;
+    } catch { if (t === digestTicket[kind] && !isLocked()) box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Couldn't load. <button type="button" class="btn small bezel" data-digest="${kind}">Try again</button></p>`; }
+  }
+  const digestTicket = { morning: 0, evening: 0, week: 0 };
+  // Morning plan until 15:00 Bangkok, evening review after (same split as the check-in).
+  const todayKind = () => (Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Bangkok" })) < 15 ? "morning" : "evening");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-digest]"); if (!b) return;
+    const k = b.dataset.digest; loadDigest($(k === "week" ? "#digestWeek" : "#digestToday"), k);
+  });
+
   async function loadToday() {
+    loadDigest($("#digestToday"), todayKind());
     const d = await get(); if (!d) return;
     const t = d.today, sk = t.skin, ck = t.checkin || {};
     onToday?.(t);
@@ -25,6 +49,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
   }
 
   async function loadWeek() {
+    loadDigest($("#digestWeek"), "week");
     const d = await get(); if (!d) return;
     const w = d.week, max = Math.max(1, ...w.top_categories.map((c) => c.thb));
     const skinChange = w.skin_rating_avg != null && w.skin_rating_prev_avg != null
@@ -70,6 +95,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     if (b.hasAttribute("data-ck")) { document.querySelector(".card.checkin")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     show(b.dataset.go, b.dataset.tab);
   });
-  function clear() { ticket++; for (const id of ["glance", "weekBody", "weekRange"]) $(`#${id}`)?.replaceChildren(); }
+  function clear() { ticket++; digestTicket.morning++; digestTicket.evening++; digestTicket.week++;
+    for (const id of ["glance", "weekBody", "weekRange", "digestToday", "digestWeek"]) $(`#${id}`)?.replaceChildren(); }
   return { loadToday, loadWeek, clear };
 }

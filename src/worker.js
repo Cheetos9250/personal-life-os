@@ -14,6 +14,7 @@ import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
 import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
+import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
@@ -329,6 +330,13 @@ export async function handleApi(request, env, url, deps = {}) {
 
   // ---- Clip library ----
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
+
+  // ---- AI digest (morning / evening / week). Read-only; falls back to plain text without AI ----
+  if (p[1] === "digest" && !p[2] && method === "GET") {
+    const kind = url.searchParams.get("kind") || "morning";
+    if (!DIGEST_KINDS.includes(kind)) return err(400, "bad_kind", "kind must be morning, evening or week.");
+    return J(await buildDigest(env, db, auth.email, kind, { ctx: deps.ctx, fetchImpl: deps.fetch }));
+  }
 
   // ---- Habits, journal, goals, skincare, summary ----
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
