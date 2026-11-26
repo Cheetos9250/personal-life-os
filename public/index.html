@@ -67,6 +67,12 @@
       <div id="notionWarning" class="inbox-banner" role="status" hidden></div>
       <div id="billsDue"></div>
       <div id="studyExams"></div>
+      <form class="card quick-note" id="quickNote" autocomplete="off">
+        <label class="sr-only" for="quickNoteText">Quick note</label>
+        <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="Jot it down: lunch 65, call mom, idea…" />
+        <button class="btn primary" type="submit">Save</button>
+      </form>
+      <div class="card digest" id="digestToday"></div>
       <div class="card next" id="nextCard"></div>
       <div class="grid">
         <div>
@@ -327,6 +333,7 @@
 
     <section id="view-progress" class="view" hidden>
       <div class="month-nav"><strong id="weekRange">This week</strong></div>
+      <div class="card digest" id="digestWeek"></div>
       <div id="weekBody"></div>
     </section>
 

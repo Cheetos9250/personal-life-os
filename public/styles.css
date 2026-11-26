@@ -458,3 +458,10 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 
 .tasks .ext-open { flex: none; white-space: nowrap; }
 .study-card .sum-row small a { color: inherit; font-weight: 800; }
+
+/* Quick note + AI digest */
+.quick-note { display: flex; gap: 8px; align-items: center; padding: 10px; }
+.quick-note input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line, currentColor); border-radius: 8px; background: transparent; color: var(--text); }
+.digest-lines li { padding: 4px 0; }
+.digest .card-title small { font-weight: 400; opacity: .6; margin-left: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

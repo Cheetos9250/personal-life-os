@@ -185,6 +185,12 @@ function openCapture() { panel.classList.add("open"); $("#scrim").hidden = false
 function closeCapture() { panel.classList.remove("open"); $("#scrim").hidden = true; }
 $("#openCapture").addEventListener("click", openCapture);
 $("#closeCapture").addEventListener("click", closeCapture);
+// Quick note bar on Today: same pipeline as "Tell AI" (AI proposes, you confirm), result opens in the panel.
+$("#quickNote").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("#quickNoteText"), v = q.value.trim(); if (!v || loginLocked) return;
+  q.value = ""; input.value = v; openCapture(); $("#composer").requestSubmit();
+});
 $("#scrim").addEventListener("click", closeCapture);
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } });
