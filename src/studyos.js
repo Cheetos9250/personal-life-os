@@ -38,7 +38,11 @@ export async function syncStudyOs(env, email, fetchImpl = fetch) {
   const db = env.DB, at = nowIso();
   if (!studyConfigured(env)) return { ok: false, error: "not_configured" };
   await db.prepare("INSERT INTO study_feed (user_email, attempted_at) VALUES (?,?) ON CONFLICT(user_email) DO UPDATE SET attempted_at=excluded.attempted_at").bind(email, at).run();
-  const get = (path) => fetchImpl(`${base(env)}${path}`, { headers: { authorization: `Bearer ${env.STUDY_OS_TOKEN}`, accept: "application/json" } });
+  const headers = { authorization: `Bearer ${env.STUDY_OS_TOKEN}`, accept: "application/json" };
+  // Service binding when present (production); a plain fetch otherwise (tests, other accounts via STUDY_OS_URL).
+  const get = (path) => (env.STUDY_OS && !env.STUDY_OS_URL
+    ? env.STUDY_OS.fetch(new Request(`${DEFAULT_URL}${path}`, { headers }))
+    : fetchImpl(`${base(env)}${path}`, { headers }));
   try {
     let res = await get("/plan"), feed;
     if (res.status === 404) { res = await get("/export"); if (!res.ok) throw new Error(`study_http_${res.status}`); feed = fromExport(await res.json()); }
