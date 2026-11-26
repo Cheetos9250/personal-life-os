@@ -2,7 +2,7 @@
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
 import { buildDigest } from "./digest.js";
 import { planSummary } from "./plan.js";
-import { studyFeed } from "./studyos.js";
+import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
 import { googleView } from "./googlefeed.js";
@@ -85,7 +85,13 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
     try { await tgSend(env, chat, await build(), fetchImpl); sent.push(key); }
     catch (e) { await release(db, email, key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
   };
-  const digest = (kind) => async () => `${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today: c.day, ctx, fetchImpl })).text}`;
+  // The morning message ends with a Study OS block (counts from Study OS /digest). It is added here, outside the AI text,
+  // so the numbers are always exact; if Study OS is off or unreachable the message is sent without it.
+  const digest = (kind) => async () => {
+    const text = `${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today: c.day, ctx, fetchImpl })).text}`;
+    const study = kind === "morning" ? studyProgressText(await fetchStudyDigest(env, fetchImpl)) : "";
+    return study ? `${text}\n\n${study}` : text;
+  };
   if (c.hour >= 7 && c.hour < 12) await once(`digest:morning:${c.day}`, digest("morning"));
   if (c.hour >= 21) {
     await once(`digest:evening:${c.day}`, digest("evening"));
