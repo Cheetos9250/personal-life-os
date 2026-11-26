@@ -167,3 +167,37 @@ test("/help lists the commands", async () => {
   await post(mkEnv(db), msg("/help"), { fetchImpl: f });
   assert.match(f.sent()[0].text, /\/today.*\/week.*\/money/s);
 });
+
+const press = (env, data, id = `cb${++uid}`) => { const f = tgApi(); return post(env, { update_id: ++uid, callback_query: { id, data, message: { message_id: 9, chat: { id: CHAT, type: "private" } } } }, { fetchImpl: f }).then(() => f); };
+
+test("/tasks lists open tasks and a button marks one done", async () => {
+  const db = makeD1(); await link(db); const env = mkEnv(db);
+  const add = (id, title, status, due) => db.prepare("INSERT INTO tasks (id,user_email,title,status,due,created_by,created_at,updated_at) VALUES (?,?,?,?,?,'user','x','x')").bind(id, ME, title, status, due).run();
+  await add("tsk_aaaaaaaaaaaaaaaaaaaaaaaa", "Read chapter 7", "todo", "2030-01-05"); await add("tsk_bbbbbbbbbbbbbbbbbbbbbbbb", "Finished one", "done", null);
+  const f = tgApi(); await post(env, msg("/tasks"), { fetchImpl: f });
+  const m = f.sent()[0]; assert.match(m.text, /1\. Read chapter 7 · due 2030-01-05/); assert.ok(!m.text.includes("Finished one"));
+  const g = await press(env, "k:tsk_aaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal((await db.prepare("SELECT status FROM tasks WHERE id='tsk_aaaaaaaaaaaaaaaaaaaaaaaa'").first()).status, "done");
+  assert.ok(g.calls.some((c) => c.method === "editMessageText" && /Done: Read chapter 7/.test(c.body.text)));
+  const h = tgApi(); await post(env, msg("/tasks"), { fetchImpl: h });
+  assert.match(h.sent()[0].text, /No open tasks/);
+});
+
+test("/inbox shows notes with buttons: to task, sorted, delete (once each)", async () => {
+  const db = makeD1(); await link(db); const env = mkEnv(db);
+  const note = (id, t) => db.prepare("INSERT INTO inbox_notes (id,user_email,text,created_at) VALUES (?,?,?,?)").bind(id, ME, t, new Date().toISOString()).run();
+  await note("ibx_aaaaaaaaaaaaaaaaaaaaaaaa", "buy milk"); await note("ibx_bbbbbbbbbbbbbbbbbbbbbbbb", "idea"); await note("ibx_cccccccccccccccccccccccc", "junk");
+  const f = tgApi(); await post(env, msg("/inbox"), { fetchImpl: f });
+  assert.equal(f.sent().length, 3); assert.match(JSON.stringify(f.sent()[0].reply_markup), /"i:ibx_/);
+  await press(env, "i:ibx_aaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal((await db.prepare("SELECT title,status FROM tasks WHERE title='buy milk'").first()).status, "todo");
+  const again = await press(env, "i:ibx_aaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.ok(again.calls.some((c) => c.method === "editMessageText" && /Already handled/.test(c.body.text)));
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE title='buy milk'").first()).n, 1);
+  await press(env, "o:ibx_bbbbbbbbbbbbbbbbbbbbbbbb");
+  assert.ok((await db.prepare("SELECT processed_at FROM inbox_notes WHERE id='ibx_bbbbbbbbbbbbbbbbbbbbbbbb'").first()).processed_at);
+  await press(env, "r:ibx_cccccccccccccccccccccccc");
+  assert.ok((await db.prepare("SELECT deleted_at FROM inbox_notes WHERE id='ibx_cccccccccccccccccccccccc'").first()).deleted_at);
+  const e = tgApi(); await post(env, msg("/inbox"), { fetchImpl: e });
+  assert.match(e.sent()[0].text, /Inbox is empty/);
+});
