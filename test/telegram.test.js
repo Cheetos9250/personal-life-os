@@ -118,3 +118,16 @@ test("the bot token never appears in responses", async () => {
   const r = await api(env(db), "POST", "/api/telegram/test", fakeTelegram({ failSend: true }));
   assert.equal(r.status, 502); assert.ok(!JSON.stringify(r.body).includes(TOKEN));
 });
+
+test("housekeeping at 03:00 removes old update ids and old keys, keeps recent ones", async () => {
+  const db = makeD1(); await link(db); const e = env(db), day = "2030-01-10";
+  const ins = (k, iso) => db.prepare("INSERT INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(ME, k, iso).run();
+  const now = at(day, 3, 0);
+  await ins("upd:1", new Date(now - 5 * 86400000).toISOString());      // old update id → removed
+  await ins("upd:2", new Date(now - 3600000).toISOString());           // recent update id → kept
+  await ins("digest:morning:old", new Date(now - 100 * 86400000).toISOString()); // > 90 days → removed
+  await ins("digest:morning:recent", new Date(now - 10 * 86400000).toISOString()); // kept
+  await runNotifications(e, ME, { now, fetchImpl: fakeTelegram() });
+  const keys = (await db.prepare("SELECT key FROM notify_log").all()).results.map((r) => r.key).sort();
+  assert.deepEqual(keys, ["digest:morning:recent", "upd:2"]);
+});

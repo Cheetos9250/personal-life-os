@@ -75,6 +75,11 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
   const db = env.DB, chat = await linkedChat(db, email);
   if (!chat) return { skipped: "not_linked" };
   const c = bkkClock(now), sent = [];
+  // Housekeeping around 03:00: Telegram update ids are only needed for a few days, sent-message keys for 90.
+  if (c.hour === 3) {
+    await db.prepare("DELETE FROM notify_log WHERE user_email=? AND ((key LIKE 'upd:%' AND sent_at < ?) OR sent_at < ?)")
+      .bind(email, new Date(now - 3 * 86400000).toISOString(), new Date(now - 90 * 86400000).toISOString()).run().catch(() => {});
+  }
   const once = async (key, build) => {
     if (!(await claim(db, email, key))) return;
     try { await tgSend(env, chat, await build(), fetchImpl); sent.push(key); }

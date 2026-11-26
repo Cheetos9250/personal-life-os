@@ -10,7 +10,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +26,14 @@ jobs:
         run: |
           npm ci
           npm install --no-save playwright@1.65.0
-          npx playwright install --with-deps "$PLOS_BROWSER_ENGINE"
+          # The browser download/apt step sometimes hangs for 10+ minutes on a shared runner.
+          # Give each attempt 5 minutes and retry, instead of waiting for the job timeout.
+          for attempt in 1 2 3; do
+            timeout 300 npx playwright install --with-deps "$PLOS_BROWSER_ENGINE" && break
+            echo "::warning::playwright install attempt $attempt failed or timed out"
+            [ "$attempt" = 3 ] && exit 1
+            sleep 5
+          done
       - name: Build isolated Wrangler config and migrate ephemeral D1
         env:
           CLOUDFLARE_API_TOKEN: ""
