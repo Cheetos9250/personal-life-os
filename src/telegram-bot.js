@@ -1,6 +1,8 @@
 // Telegram bot, receiving side. Text and slip photos you send to YOUR bot are saved right away (same rules as the
 // app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to.
-import { linkedChat, tgConfigured } from "./telegram.js";
+import { linkedChat, tgConfigured, bkkClock } from "./telegram.js";
+import { buildDigest } from "./digest.js";
+import { buildSummary } from "./life.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -31,7 +33,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Send me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /today (morning plan or evening review), /week (week in review), /money (balance and spending).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -75,6 +77,16 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   const photo = m.photo?.length ? m.photo[m.photo.length - 1].file_id : /^image\/(jpeg|png|webp)$/.test(m.document?.mime_type || "") ? m.document.file_id : null;
   if (photo) return onSlip(env, chat, photo, handle, fetchImpl);
   const text = String(m.text || "").trim();
+  const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
+  if (cmd === "today" || cmd === "week") {
+    const c = bkkClock(), kind = cmd === "week" ? "week" : c.hour < 15 ? "morning" : "evening";
+    const d = await buildDigest(env, db, email, kind, { today: c.day, fetchImpl });
+    return say(env, chat, `${{ morning: "🌅 Morning plan", evening: "🌙 Evening review", week: "📅 Week in review" }[kind]}\n${d.text}`, fetchImpl);
+  }
+  if (cmd === "money") {
+    const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;
+    return say(env, chat, `💰 ${t.money_now_thb != null ? `Money now ${baht(t.money_now_thb)} (last recorded)` : "No balance recorded yet (send: balance 100)"}\nSpent today ${baht(t.spend_thb)} · last 7 days ${baht(w.spend_thb)}`, fetchImpl);
+  }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
   if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
