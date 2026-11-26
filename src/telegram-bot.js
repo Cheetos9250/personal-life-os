@@ -33,7 +33,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /today (morning plan or evening review), /week (week in review), /money (balance and spending).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /today (morning plan or evening review), /week (week in review), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -86,6 +86,19 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   if (cmd === "money") {
     const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;
     return say(env, chat, `💰 ${t.money_now_thb != null ? `Money now ${baht(t.money_now_thb)} (last recorded)` : "No balance recorded yet (send: balance 100)"}\nSpent today ${baht(t.spend_thb)} · last 7 days ${baht(w.spend_thb)}`, fetchImpl);
+  }
+  if (cmd === "tasks") {
+    const rows = (await db.prepare("SELECT id,title,due,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY status='in_progress' DESC, due IS NULL, due, created_at LIMIT 8").bind(email).all()).results;
+    if (!rows.length) return say(env, chat, "🎉 No open tasks.", fetchImpl);
+    const lines = rows.map((t, i) => `${i + 1}. ${clip(t.title, 60)}${t.status === "in_progress" ? " (doing)" : ""}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}`);
+    return say(env, chat, `✅ Tap a task to mark it done:\n${lines.join("\n")}`, fetchImpl, rows.map((t, i) => ({ text: `${i + 1}. ${clip(t.title, 22)}`, callback_data: `k:${t.id}` })));
+  }
+  if (cmd === "inbox") {
+    const notes = (await db.prepare("SELECT id,text FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL ORDER BY created_at DESC LIMIT 5").bind(email).all()).results;
+    if (!notes.length) return say(env, chat, "📥 Inbox is empty.", fetchImpl);
+    for (const n of notes) await say(env, chat, `📥 ${clip(n.text, 300)}`, fetchImpl, [{ text: "→ Task", callback_data: `i:${n.id}` }, { text: "✓ Sorted", callback_data: `o:${n.id}` }, { text: "🗑 Delete", callback_data: `r:${n.id}` }]);
+    const left = (await db.prepare("SELECT COUNT(*) AS n FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL").bind(email).first()).n - notes.length;
+    return left > 0 ? say(env, chat, `…and ${left} more in the app (Plan › Quick Inbox).`, fetchImpl) : null;
   }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
@@ -143,6 +156,19 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     if (r.status === 200) return finish(kind === "c" ? "✅ Saved" : "✖ Discarded");
     if (r.status === 409) return finish("Already handled.");
     return finish(`⚠️ Not saved: ${r.body?.message || "error"}`);
+  }
+  if (kind === "k") {
+    const title = (await db.prepare("SELECT title FROM tasks WHERE id=? AND user_email=?").bind(id, email).first())?.title;
+    const r = await handle("POST", `/api/tasks/${encodeURIComponent(id)}/action`, { action: "complete" });
+    return finish(r.status === 200 ? `✅ Done: ${clip(title || "task", 80)}` : `⚠️ Couldn't update: ${r.body?.message || "error"}`);
+  }
+  if (kind === "i" || kind === "o" || kind === "r") {
+    const note = (await db.prepare("SELECT text FROM inbox_notes WHERE id=? AND user_email=?").bind(id, email).first())?.text || "note";
+    const path = `/api/plan/inbox/${encodeURIComponent(id)}${kind === "i" ? "/task" : kind === "o" ? "/done" : ""}`;
+    const r = await handle(kind === "r" ? "DELETE" : "POST", path, {});
+    if (r.status === 409 || r.status === 404) return finish("Already handled.");
+    if (r.status >= 400) return finish(`⚠️ Couldn't update: ${r.body?.message || "error"}`);
+    return finish(`${kind === "i" ? "→ Moved to Backlog" : kind === "o" ? "✓ Sorted" : "🗑 Deleted"}: ${clip(note, 120)}`);
   }
   if (kind === "x") return finish("✖ Not recorded.");
   if (kind === "b" || kind === "n") {
