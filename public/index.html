@@ -61,6 +61,11 @@
     </div>
 
     <section id="view-today" class="view">
+      <form class="card quick-note" id="quickNote" autocomplete="off">
+        <label class="sr-only" for="quickNoteText">Quick note</label>
+        <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="Jot it down: lunch 65, call mom, idea…" />
+        <button class="btn primary" type="submit">Save</button>
+      </form>
       <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
         <span id="inboxText"></span><span aria-hidden="true">›</span>
       </a>
@@ -68,11 +73,6 @@
       <div id="billsDue"></div>
       <div id="studyExams"></div>
       <div class="card" id="googleCard" hidden></div>
-      <form class="card quick-note" id="quickNote" autocomplete="off">
-        <label class="sr-only" for="quickNoteText">Quick note</label>
-        <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="Jot it down: lunch 65, call mom, idea…" />
-        <button class="btn primary" type="submit">Save</button>
-      </form>
       <div class="card digest" id="digestToday"></div>
       <div class="card next" id="nextCard"></div>
       <div class="grid">
