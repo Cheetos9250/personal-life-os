@@ -95,7 +95,7 @@ async function loadToday() {
     return;
   }
   const dt = new Date(`${d.date}T12:00:00+07:00`);
-  $("#dateLabel").textContent = dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
   const notionWarn = $("#notionWarning");
   if (notionWarn) {
