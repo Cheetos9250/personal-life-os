@@ -7,6 +7,7 @@ import { initLifeUI } from "./life.js";
 import { initSummaryUI } from "./summary.js";
 import { initPlanUI } from "./plan.js";
 import { initCouponsUI } from "./coupons.js";
+import { initOppsUI } from "./opps.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -42,7 +43,7 @@ function toast(text, action) {
 }
 
 // ---------- Navigation ----------
-const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
+const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", opps: "Chances", progress: "Progress", more: "Settings & data" };
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
 const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
 let view = "today";
@@ -56,6 +57,7 @@ function show(v, lifeTab) {
   else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
   else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); couponsUI.load().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
+  else if (v === "opps") { $("#view-opps").hidden = false; oppsUI.load().catch(quiet); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); loadStatus(); }
@@ -228,6 +230,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   summaryUI.clear();
   planUI.clear();
   couponsUI.clear();
+  oppsUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -558,6 +561,7 @@ const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked 
 const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
 const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
 const couponsUI = initCouponsUI({ api, esc, toast, isLocked: () => loginLocked });
+const oppsUI = initOppsUI({ api, esc, toast, isLocked: () => loginLocked });
 const planUI = initPlanUI({ api, esc, thb, toast, isLocked: () => loginLocked });
 const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked, onToday: (t) => planUI.renderToday(t) });
 planUI.onBillPaid(() => { if (view === "finance") loadFinance().catch(quiet); else if (view === "today") summaryUI.loadToday().catch(() => {}); });

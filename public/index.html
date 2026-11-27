@@ -21,6 +21,7 @@
     <symbol id="i-finance" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></symbol>
     <symbol id="i-clips" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
     <symbol id="i-study" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+    <symbol id="i-opps" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
     <symbol id="i-life" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/></symbol>
     <symbol id="i-progress" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
@@ -39,6 +40,7 @@
     <button class="nav-item" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>Study</span></button>
     <button class="nav-item" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>Life</span></button>
     <button class="nav-item" data-view="progress"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg><span>Progress</span></button>
+    <button class="nav-item" data-view="opps"><svg class="ic" aria-hidden="true"><use href="#i-opps"/></svg><span>Chances</span></button>
     <div class="nav-sep"></div>
     <button class="nav-item" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>Settings &amp; data</span></button>
   </nav>
@@ -374,7 +376,26 @@
       <div class="card empty"><p id="phText"></p><a class="btn" id="phLink" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener" hidden>Open Study OS</a></div>
     </section>
 
+    <section id="view-opps" class="view" hidden>
+      <div class="card">
+        <h2 class="card-title">Scholarships &amp; deals <small>found daily from public news feeds</small></h2>
+        <p class="why">Filter: bachelor level, free grants (not loans), accounting or related fields, Thailand and abroad. Mark one Interested to get Telegram reminders before its deadline. Deadlines are read from the text, so check the link.</p>
+        <button type="button" class="btn" id="oppScan">Scan now</button>
+      </div>
+      <div class="chips" id="oppFilters" aria-label="Filter"></div>
+      <ul class="clips" id="oppList"></ul>
+      <form id="oppForm" class="card clip-form">
+        <h2 class="card-title">Add one by hand</h2>
+        <input type="text" name="title" maxlength="200" autocomplete="off" placeholder="Title, e.g. Full scholarship, Bachelor of Accounting" aria-label="Title" required>
+        <input type="url" name="url" inputmode="url" autocomplete="off" placeholder="Link (optional)" aria-label="Link">
+        <label class="why">Deadline <input type="date" name="deadline"></label>
+        <select name="kind" aria-label="Kind"><option value="scholarship">Scholarship</option><option value="deal">Deal</option><option value="other">Other</option></select>
+        <button type="submit" class="btn">Add</button>
+      </form>
+    </section>
+
     <section id="view-more" class="view" hidden>
+      <div class="card"><button type="button" class="btn ghost" data-view="opps">Scholarships &amp; deals (Chances)</button></div>
       <div class="card">
         <h2>AI permissions</h2>
         <label class="row"><span>Emergency Stop<br><small>Everything needs your confirmation before saving</small></span><input type="checkbox" id="setStop"></label>
