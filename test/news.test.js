@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
-import { parseFeed, scoreOf, pick, parseSummaries, buildNews, runNews, loadPrefs, applyFeedback, decayPrefs, focusFrom, digestText, feedsOf, DEFAULT_FEEDS, TOPIC_KEYS, titleKey } from "../src/news.js";
+import { handleNewsIngest, cleanMail, topicOfText, regionOfText, parseFeed, scoreOf, pick, parseSummaries, buildNews, runNews, loadPrefs, applyFeedback, decayPrefs, focusFrom, digestText, feedsOf, DEFAULT_FEEDS, TOPIC_KEYS, titleKey } from "../src/news.js";
 
 const ME = "me@example.com";
 const NOW = Date.parse("2026-11-27T02:00:00Z"); // 09:00 Bangkok
@@ -193,6 +193,81 @@ test("API: refresh, list, thumbs, topic weight, settings, validation, export", a
   assert.equal(f.body.items.length, 8); assert.ok(f.body.items.some((i) => i.id === id && i.feedback === 1));
   const exp = await handleApi(new Request("http://localhost/api/export"), { DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME }, new URL("http://localhost/api/export"), {});
   const j = await exp.json(); assert.ok(j.news_items.length >= 8 && j.news_prefs.length >= 3);
+});
+
+test("regions: half Thailand, half International, items carry their region, digest has two sections", async () => {
+  const db = makeD1();
+  await buildNews({ DB: db }, db, ME, { now: NOW, fetchImpl: fetchOf() });
+  const rows = (await db.prepare("SELECT region FROM news_items").all()).results;
+  assert.equal(rows.filter((r) => r.region === "th").length, 3); assert.equal(rows.filter((r) => r.region === "intl").length, 3);
+  for (const f of DEFAULT_FEEDS) assert.ok(["th", "intl"].includes(f.region), f.label);
+  assert.ok(DEFAULT_FEEDS.some((f) => f.region === "intl") && DEFAULT_FEEDS.some((f) => f.region === "th"));
+  const t = digestText([{ region: "th", topic: "econ", title: "ไทย", url: "https://a.test" }, { region: "intl", topic: "tech", title: "World", url: "https://b.test" }]);
+  assert.ok(t.indexOf("🌍 International") < t.indexOf("🇹🇭 Thailand"));
+  assert.ok(t.indexOf("1. 🤖 World") > t.indexOf("🌍") && t.indexOf("2. 💼 ไทย") > t.indexOf("🇹🇭"));
+  // a region with no stories is topped up from the other one
+  const db2 = makeD1(), onlyIntl = async (u) => new Response(DEFAULT_FEEDS.find((f) => f.url === String(u))?.region === "intl" ? bodyFor(String(u)) : rss([]));
+  const r = await buildNews({ DB: db2 }, db2, ME, { now: NOW, fetchImpl: onlyIntl });
+  assert.equal(r.picked, 6);
+});
+
+test("newsletter text helpers: topic by keywords, Thai text goes to Thailand", () => {
+  assert.equal(topicOfText("Bitcoin falls as markets wobble"), "markets"); assert.equal(topicOfText("OpenAI ships a new model"), "tech");
+  assert.equal(topicOfText("Fed holds interest rates"), "econ"); assert.equal(topicOfText("University fees rise"), "edu");
+  assert.equal(topicOfText("The week in photos"), "general");
+  assert.equal(regionOfText("ข่าวเช้า"), "th"); assert.equal(regionOfText("Morning Brew"), "intl");
+});
+
+const ingest = (db, body, env = {}, token = "T".repeat(40)) => handleNewsIngest(new Request("http://x/api/news-ingest", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), { DB: db, GOOGLE_SYNC_TOKEN: "T".repeat(40), ...env }, ME);
+const MAILS = { messages: [
+  { id: "m1", from: '"Morning Brew" <a@b.test>', subject: "Markets rally as Fed signals cuts", date: new Date(NOW - 3600000).toISOString(), url: "https://mail.google.com/mail/u/0/#inbox/m1", body: "<p>Stocks climbed https://track.test/x today.</p>".repeat(200) },
+  { id: "m2", from: "NYT", subject: "Bad link", date: new Date(NOW).toISOString(), url: "https://evil.test/x", body: "x" },
+  { id: "", from: "NYT", subject: "No id", url: "https://mail.google.com/x" } ] };
+
+test("newsletters: ignored while the switch is off, auth required, cleaned and capped when on", async () => {
+  const db = makeD1();
+  assert.equal((await ingest(db, MAILS, {}, "wrong".repeat(10))).status, 401);
+  assert.equal((await ingest(db, MAILS, { GOOGLE_SYNC_TOKEN: undefined })).status, 503);
+  const off = await (await ingest(db, MAILS)).json();
+  assert.equal(off.enabled, false); assert.equal((await db.prepare("SELECT COUNT(*) n FROM news_mail").first()).n, 0);
+  await db.prepare("INSERT INTO news_prefs (user_email,key,val,updated_at) VALUES (?,?,?,?)").bind(ME, "cfg:mail", 1, "x").run();
+  const on = await (await ingest(db, MAILS)).json();
+  assert.equal(on.stored, 1, "bad link and missing id dropped");
+  const row = await db.prepare("SELECT * FROM news_mail").first();
+  assert.ok(row.snippet.length <= 1200 && !/https?:|<p>/.test(row.snippet)); assert.equal(row.sender, "Morning Brew");
+  assert.equal((await (await ingest(db, MAILS)).json()).stored, 0, "same mail twice is stored once");
+  assert.equal(cleanMail({ messages: "x" }).length, 0);
+  assert.equal(cleanMail({ messages: Array.from({ length: 40 }, (_, i) => ({ id: `i${i}`, subject: "s", url: "https://mail.google.com/x" })) }).length, 15);
+});
+
+test("newsletters become picks (curated, own region and topic), drop their text once picked, and expire", async () => {
+  const db = makeD1();
+  await db.prepare("INSERT INTO news_prefs (user_email,key,val,updated_at) VALUES (?,?,?,?)").bind(ME, "cfg:mail", 1, "x").run();
+  await ingest(db, MAILS);
+  let seenPrompt = "";
+  const ai = { run: async (_m, req) => { seenPrompt = req.messages[1].content; return { response: JSON.stringify(JSON.parse(seenPrompt.match(/<data>(.*)<\/data>/s)[1]).map((x) => ({ i: x.i, s: "สรุป" }))) }; } };
+  const r = await buildNews({ DB: db, AI: ai }, db, ME, { now: NOW, fetchImpl: fetchOf() });
+  assert.equal(r.mail, 1);
+  const it = await db.prepare("SELECT * FROM news_items WHERE url LIKE 'https://mail.google.com/%'").first();
+  assert.ok(it, "the curated newsletter was picked"); assert.equal(it.topic, "markets"); assert.equal(it.region, "intl"); assert.equal(it.source, "Morning Brew");
+  assert.match(seenPrompt, /"newsletter":true/);
+  assert.equal((await db.prepare("SELECT snippet FROM news_mail").first()).snippet, null, "text start cleared once picked");
+  // switch off: mail is not used
+  const db2 = makeD1(); await db2.prepare("INSERT INTO news_prefs (user_email,key,val,updated_at) VALUES (?,?,?,?)").bind(ME, "cfg:mail", 1, "x").run(); await ingest(db2, MAILS);
+  await db2.prepare("UPDATE news_prefs SET val=0 WHERE key='cfg:mail'").run();
+  assert.equal((await buildNews({ DB: db2 }, db2, ME, { now: NOW, fetchImpl: fetchOf() })).mail, undefined);
+  // old mail is dropped by the next ingest
+  await db.prepare("UPDATE news_mail SET stored_at='2020-01-01T00:00:00Z'").run();
+  await ingest(db, { messages: [] });
+  assert.equal((await db.prepare("SELECT COUNT(*) n FROM news_mail").first()).n, 0);
+});
+
+test("API: newsletter switch is a boolean setting and reports the script status", async () => {
+  const db = makeD1();
+  let x = await api(db, "GET", "/api/news"); assert.equal(x.body.settings.mail, false); assert.equal(x.body.settings.mail_ready, false);
+  x = await api(db, "PUT", "/api/news/settings", { mail: true }, { GOOGLE_SYNC_TOKEN: "T".repeat(40) }); assert.equal(x.body.settings.mail, true); assert.equal(x.body.settings.mail_ready, true);
+  assert.equal((await api(db, "PUT", "/api/news/settings", { mail: "yes" })).status, 400);
+  assert.equal(x.body.regions.length, 2);
 });
 
 test("API only shows the signed-in user's news", async () => {

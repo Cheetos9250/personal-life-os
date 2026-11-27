@@ -24,6 +24,14 @@ const EXAM_TAG = "studyos_key";
 // Popup reminders, in minutes before the exam day starts (00:00): 900 = 09:00 the day before, 240 = 20:00 the day before.
 const EXAM_REMINDERS = [900, 240];
 
+// Newsletters -> Life OS News (OPTIONAL, OFF). false = nothing extra is read. Also needs the switch "Use newsletters from my
+// email" in Life OS > News: while that is off, Life OS throws the push away. When on, for mail matching NEWS_QUERY the script
+// sends sender, subject, the Gmail link and the first 1,500 characters of plain text. Life OS keeps that for 3 days at most,
+// clears the text once the mail is picked, and never writes to Gmail. Edit NEWS_QUERY to your own label or senders.
+const NEWS_FROM_MAIL = false;
+const NEWS_QUERY = "newer_than:2d (label:newsletters OR from:nytimes.com OR from:morningbrew.com)";
+const NEWS_LIMIT = 10;
+
 function iso(d) { return Utilities.formatDate(d, "UTC", "yyyy-MM-dd'T'HH:mm:ss'Z'"); }
 function day(d) { return Utilities.formatDate(d, TZ, "yyyy-MM-dd"); }
 
@@ -69,6 +77,31 @@ function sync() {
   console.log(res.getResponseCode() + " " + res.getContentText());
   if (res.getResponseCode() !== 200) throw new Error("Life OS answered " + res.getResponseCode());
   syncExams(JSON.parse(res.getContentText()).exams);
+  try { syncNews(token); } catch (e) { console.log("news failed: " + e.message); } // never stops the calendar sync
+}
+
+/** Pushes newsletter mail for the News page. Only when NEWS_FROM_MAIL is true. Life OS skips mail it already has. */
+function newsMessages() {
+  return GmailApp.search(NEWS_QUERY, 0, NEWS_LIMIT).map(function (t) {
+    const last = t.getMessages().slice(-1)[0];
+    return { id: last.getId(), from: String(last.getFrom()).replace(/<.*>/, "").replace(/"/g, "").trim(), subject: last.getSubject(), date: iso(last.getDate()), url: t.getPermalink(), body: last.getPlainBody().slice(0, 1500) };
+  });
+}
+function syncNews(token) {
+  if (!NEWS_FROM_MAIL) return;
+  const res = UrlFetchApp.fetch(LIFE_OS_URL + "/api/news-ingest", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + token },
+    payload: JSON.stringify({ messages: newsMessages() }),
+  });
+  console.log("news: " + res.getResponseCode() + " " + res.getContentText());
+}
+
+/** Lists which mails would be sent (sender and subject only). Sends nothing. Run it before turning NEWS_FROM_MAIL on. */
+function previewNews() {
+  const list = GmailApp.search(NEWS_QUERY, 0, NEWS_LIMIT);
+  console.log(list.length + " mail(s) match NEWS_QUERY:");
+  list.forEach(function (t) { console.log("  " + String(t.getMessages().slice(-1)[0].getFrom()).replace(/<.*>/, "").trim() + " | " + t.getFirstMessageSubject()); });
 }
 
 /** The script's own exam calendar; created on first use. Never any other calendar. */

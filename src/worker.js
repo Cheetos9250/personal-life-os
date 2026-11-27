@@ -16,7 +16,7 @@ import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
-import { handleNewsApi, runNews } from "./news.js";
+import { handleNewsApi, handleNewsIngest, runNews } from "./news.js";
 import { systemStatus } from "./status.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
@@ -61,6 +61,7 @@ export default {
     // Token-only endpoint for iPhone Shortcuts: adds one line to the Quick Inbox, nothing else.
     // Token-only endpoint for the Google Apps Script: pushes calendar events and unread mail headers.
     if (url.pathname === "/api/google-sync") return handleGoogleSync(request, env, ownerEmail(env));
+    if (url.pathname === "/api/news-ingest") return handleNewsIngest(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {

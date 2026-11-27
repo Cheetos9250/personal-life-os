@@ -17,13 +17,15 @@ export function initNewsUI({ api, esc, toast, isLocked }) {
   function render() {
     if (!data) return;
     const days = [...new Set(data.items.map((x) => x.day))];
-    $("#newsList").innerHTML = days.length ? days.map((d) => `<h3 class="why">${d === data.today ? "Today" : esc(d)}</h3><ul class="clips">${data.items.filter((x) => x.day === d).map(card).join("")}</ul>`).join("")
+    const part = (d, r) => { const rows = data.items.filter((x) => x.day === d && (x.region === "intl" ? "intl" : "th") === r.key); return rows.length ? `<h4 class="why">${r.icon} ${esc(r.label)}</h4><ul class="clips">${rows.map(card).join("")}</ul>` : ""; };
+    $("#newsList").innerHTML = days.length ? days.map((d) => `<h3 class="why">${d === data.today ? "Today" : esc(d)}</h3>${data.regions.map((r) => part(d, r)).join("")}`).join("")
       : `<div class="card empty"><p>Nothing yet. The digest is built once a day from 07:00, or press “Get today's news”.</p></div>`;
     $("#newsFocus").textContent = data.focus.length ? `Leaning on: ${data.focus.join(", ")}` : "";
     $("#newsTopics").innerHTML = data.topics.map((t) => `<label class="row"><span>${t.icon} ${esc(t.label)}</span><input type="range" min="0" max="3" step="0.25" value="${t.weight}" data-topic="${esc(t.key)}" aria-label="${esc(t.label)} weight"><output>${t.weight}</output></label>`).join("");
     const s = data.settings;
     $("#newsCount").innerHTML = Array.from({ length: s.count_max - s.count_min + 1 }, (_, i) => s.count_min + i).map((n) => `<option ${n === s.count ? "selected" : ""}>${n}</option>`).join("");
-    $("#newsAi").checked = s.ai; $("#newsTg").checked = s.telegram; $("#newsTg").disabled = !s.telegram_ready; $("#newsOn").checked = s.on;
+    $("#newsAi").checked = s.ai; $("#newsTg").checked = s.telegram; $("#newsTg").disabled = !s.telegram_ready; $("#newsOn").checked = s.on; $("#newsMail").checked = s.mail;
+    $("#newsMailNote").textContent = !s.mail_ready ? "Google sync is not set up yet (docs/google.md). Off by default." : s.mail ? `${s.mail_stored} email${s.mail_stored === 1 ? "" : "s"} waiting from your script (kept 3 days)` : "Off by default. Turn on, then enable it in the script.";
     $("#newsDisc").textContent = data.disclaimer;
   }
   async function send(path, method, body) { const t = ++ticket; const d = await api(path, { method, body }); if (t === ticket && !isLocked()) { data = d; render(); } return d; }
@@ -36,7 +38,7 @@ export function initNewsUI({ api, esc, toast, isLocked }) {
   $("#newsTopics")?.addEventListener("input", (e) => { const o = e.target.parentElement.querySelector("output"); if (o) o.textContent = e.target.value; });
   $("#newsTopics")?.addEventListener("change", (e) => { const k = e.target.dataset.topic; if (k) send(`/api/news/topics/${encodeURIComponent(k)}`, "PUT", { weight: Number(e.target.value) }).catch(fail); });
   $("#newsCount")?.addEventListener("change", (e) => send("/api/news/settings", "PUT", { count: Number(e.target.value) }).catch(fail));
-  for (const [id, k] of [["#newsAi", "ai"], ["#newsTg", "telegram"], ["#newsOn", "on"]]) $(id)?.addEventListener("change", (e) => send("/api/news/settings", "PUT", { [k]: e.target.checked }).catch(fail));
+  for (const [id, k] of [["#newsAi", "ai"], ["#newsTg", "telegram"], ["#newsMail", "mail"], ["#newsOn", "on"]]) $(id)?.addEventListener("change", (e) => send("/api/news/settings", "PUT", { [k]: e.target.checked }).catch(fail));
   const run = (sel, label, force) => $(sel)?.addEventListener("click", async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Reading feeds…";
     try { const d = await send("/api/news/refresh", "POST", { force }); toast(`${d.build.picked} items, ${d.build.failed} feed${d.build.failed === 1 ? "" : "s"} failed`); }
