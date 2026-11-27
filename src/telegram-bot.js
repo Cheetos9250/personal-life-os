@@ -1,7 +1,7 @@
 // Telegram bot, receiving side. Text and slip photos you send to YOUR bot are saved right away (same rules as the
 // app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to.
-import { linkedChat, tgConfigured, bkkClock } from "./telegram.js";
-import { buildDigest } from "./digest.js";
+import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
+import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 
 const enc = new TextEncoder();
@@ -33,7 +33,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /today (morning plan or evening review), /week (week in review), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -80,8 +80,15 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
   if (cmd === "today" || cmd === "week") {
     const c = bkkClock(), kind = cmd === "week" ? "week" : c.hour < 15 ? "morning" : "evening";
-    const d = await buildDigest(env, db, email, kind, { today: c.day, fetchImpl, cacheMinutes: 30 });
-    return say(env, chat, `${{ morning: "🌅 Morning plan", evening: "🌙 Evening review", week: "📅 Week in review" }[kind]}\n${d.text}`, fetchImpl);
+    return say(env, chat, await digestMessage(env, db, email, kind, { today: c.day, fetchImpl, cacheMinutes: 30 }), fetchImpl);
+  }
+  // A reply to the weekly review message (sent by this bot) is saved to Journal, on the day the review was sent.
+  const re = m.reply_to_message;
+  if (text && !text.startsWith("/") && re?.from?.is_bot && String(re.text || "").includes(REVIEW_TAG)) {
+    const today = bkkClock().day, sentDay = Number.isFinite(re.date) ? bkkClock(re.date * 1000).day : today;
+    const r = await handle("POST", "/api/journal", { text: reviewJournalText(text), day: sentDay <= today ? sentDay : today });
+    if (r.status !== 201) return say(env, chat, r.body?.message || "I couldn't save that to Journal.", fetchImpl);
+    return say(env, chat, `📓 Saved your weekly review to Journal (${r.body.entry.day}). You can edit it in Life › Journal.`, fetchImpl);
   }
   if (cmd === "money") {
     const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;

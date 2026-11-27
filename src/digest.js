@@ -7,6 +7,13 @@ import { studyFeed } from "./studyos.js";
 
 export const DIGEST_KINDS = ["morning", "evening", "week"];
 
+// Sunday weekly review: the week message ends with these questions. Replying to that message saves the answers to Journal.
+export const REVIEW_TAG = "🪞 Weekly review";
+export const REVIEW_QUESTIONS = ["What went well this week?", "What got in the way?", "What is one thing you'll do differently next week?"];
+export const reviewPrompt = () => `${REVIEW_TAG}\n${REVIEW_QUESTIONS.map((q, i) => `${i + 1}. ${q}`).join("\n")}\nReply to this message with your answers and I'll save them to your Journal.`;
+/** The Journal text for an answer to the weekly review. */
+export const reviewJournalText = (answer) => `${REVIEW_TAG}\n${REVIEW_QUESTIONS.map((q, i) => `${i + 1}. ${q}`).join("\n")}\n\n${String(answer).trim()}`.slice(0, 5000);
+
 const SYSTEM = `You write a short personal digest for one Thai university student's life app. Write in plain English, friendly and direct.
 Use ONLY the numbers in <data>. Never invent items or numbers. Do not give medical or financial advice.
 Format: 3 to 6 short lines. Start each line with a dash. Put the most urgent thing first (overdue or due-soon bills, exams within 7 days, tasks due today).
