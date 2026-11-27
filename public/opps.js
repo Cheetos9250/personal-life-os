@@ -30,8 +30,13 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
     $("#oppList").innerHTML = rows.length ? rows.map(card).join("") : `<li class="why">Nothing here yet. The scan runs once a day from 07:00, or press Scan now.</li>`;
   }
 
-  async function load() { const t = ++ticket; const d = await api("/api/opps"); if (t === ticket && !isLocked()) { data = d; render(); } }
-  async function send(path, method, body) { const t = ++ticket; const d = await api(path, { method, body }); if (t === ticket && !isLocked()) { data = d; render(); } return d; }
+  function renderSources() {
+    const s = $("#oppSources"), l = $("#oppLinks");
+    if (s) s.innerHTML = (data?.sources || []).map((f) => `<li class="clip"><label><input type="checkbox" data-src="${esc(f.id)}" ${f.on ? "checked" : ""}> ${esc(f.label)}</label> <small>${f.official ? "official site" : "news search"}</small></li>`).join("");
+    if (l) l.innerHTML = (data?.links || []).filter((x) => link(x.url)).map((x) => `<li class="clip"><a href="${esc(link(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.label)}</a><p class="clip-sum">${esc(x.why)}</p></li>`).join("");
+  }
+  async function load() { const t = ++ticket; const d = await api("/api/opps"); if (t === ticket && !isLocked()) { data = d; render(); renderSources(); } }
+  async function send(path, method, body) { const t = ++ticket; const d = await api(path, { method, body }); if (t === ticket && !isLocked()) { data = d; render(); renderSources(); } return d; }
 
   $("#oppFilters")?.addEventListener("click", (e) => { const b = e.target.closest("[data-opp-filter]"); if (b) { filter = b.dataset.oppFilter; render(); } });
   $("#oppList")?.addEventListener("click", (e) => {
@@ -41,6 +46,10 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
   $("#oppList")?.addEventListener("change", (e) => {
     const i = e.target.closest("[data-opp-deadline]"), id = e.target.closest("[data-opp]")?.dataset.opp;
     if (i && id) send(`/api/opps/${encodeURIComponent(id)}`, "PATCH", { deadline: i.value || null }).catch(fail);
+  });
+  $("#oppSources")?.addEventListener("change", (e) => {
+    const i = e.target.closest("[data-src]");
+    if (i) send(`/api/opps/sources/${encodeURIComponent(i.dataset.src)}`, "PATCH", { on: i.checked }).catch(fail);
   });
   $("#oppScan")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Scanning…";
@@ -54,5 +63,5 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
     catch (err) { fail(err); }
   });
 
-  return { load, clear() { ticket++; data = null; filter = "open"; const l = $("#oppList"); if (l) l.innerHTML = ""; const f = $("#oppFilters"); if (f) f.innerHTML = ""; } };
+  return { load, clear() { ticket++; data = null; filter = "open"; const l = $("#oppList"); if (l) l.innerHTML = ""; const f = $("#oppFilters"); if (f) f.innerHTML = ""; for (const id of ["#oppSources", "#oppLinks"]) { const x = $(id); if (x) x.innerHTML = ""; } } };
 }

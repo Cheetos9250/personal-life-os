@@ -393,7 +393,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
       "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins", "opportunities"])
+      "inbox_notes", "projects", "bills", "checkins", "opportunities", "opp_source_off"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });

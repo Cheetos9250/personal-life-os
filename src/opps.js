@@ -18,21 +18,49 @@ const DIGEST_MAX = 8;
 const REMIND_DAYS = [7, 3, 1, 0];
 
 // ---------- Sources (free, no key). Add more with the OPP_FEEDS variable: [{ "kind": "scholarship", "label": "x", "url": "https://…rss" }] ----------
+// Every default source has a stable id so it can be switched on/off per user (table opp_source_off).
+// "official" feeds are Google News RSS searches limited to one official site (site:domain). Not one of these sites was
+// shown to offer its own RSS, so we read only the public Google News feed and never fetch the official site itself.
 const gnews = (q, lang) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${lang === "th" ? "hl=th&gl=TH&ceid=TH:th" : "hl=en-US&gl=US&ceid=US:en"}`;
+const site = (domain, terms, lang = "th") => gnews(`site:${domain} ${terms} when:60d`, lang);
 export const DEFAULT_FEEDS = [
-  { kind: "scholarship", label: "News: ทุน ป.ตรี บัญชี", url: gnews("ทุนการศึกษา ปริญญาตรี บัญชี when:30d", "th") },
-  { kind: "scholarship", label: "News: ทุนเต็มจำนวน ต่างประเทศ", url: gnews("ทุนเต็มจำนวน ปริญญาตรี ต่างประเทศ ให้เปล่า when:30d", "th") },
-  { kind: "scholarship", label: "News: ทุนรัฐบาลต่างประเทศ", url: gnews("ทุนรัฐบาล ปริญญาตรี นักเรียนไทย เรียนต่อต่างประเทศ when:30d", "th") },
-  { kind: "scholarship", label: "News: fully funded bachelor accounting", url: gnews("fully funded scholarship bachelor accounting when:30d", "en") },
-  { kind: "scholarship", label: "News: undergraduate scholarship Thai students", url: gnews("undergraduate scholarship international students Thailand fully funded when:30d", "en") },
-  { kind: "deal", label: "News: โปรนักศึกษา", url: gnews("โปรโมชั่น นักศึกษา ส่วนลด when:7d", "th") },
-  { kind: "deal", label: "News: student discount", url: gnews("student discount free for students when:7d", "en") },
+  { id: "news-th-acc", kind: "scholarship", label: "News: ทุน ป.ตรี บัญชี", url: gnews("ทุนการศึกษา ปริญญาตรี บัญชี when:30d", "th") },
+  { id: "news-th-full-abroad", kind: "scholarship", label: "News: ทุนเต็มจำนวน ต่างประเทศ", url: gnews("ทุนเต็มจำนวน ปริญญาตรี ต่างประเทศ ให้เปล่า when:30d", "th") },
+  { id: "news-th-gov-abroad", kind: "scholarship", label: "News: ทุนรัฐบาลต่างประเทศ", url: gnews("ทุนรัฐบาล ปริญญาตรี นักเรียนไทย เรียนต่อต่างประเทศ when:30d", "th") },
+  { id: "news-en-acc", kind: "scholarship", label: "News: fully funded bachelor accounting", url: gnews("fully funded scholarship bachelor accounting when:30d", "en") },
+  { id: "news-en-thai", kind: "scholarship", label: "News: undergraduate scholarship Thai students", url: gnews("undergraduate scholarship international students Thailand fully funded when:30d", "en") },
+  { id: "news-th-deal", kind: "deal", label: "News: โปรนักศึกษา", url: gnews("โปรโมชั่น นักศึกษา ส่วนลด when:7d", "th") },
+  { id: "news-en-deal", kind: "deal", label: "News: student discount", url: gnews("student discount free for students when:7d", "en") },
+  // Official sites (see docs/opportunities-sources-th.md). Items from these get a small trust bonus in scoreItem.
+  { id: "off-jp-mext", official: true, kind: "scholarship", label: "ทูตญี่ปุ่น (MEXT)", url: site("th.emb-japan.go.jp", "ทุน OR scholarship OR MEXT") },
+  { id: "off-kr-gks", official: true, kind: "scholarship", label: "Study in Korea (GKS)", url: site("studyinkorea.go.kr", "scholarship OR GKS", "en") },
+  { id: "off-moe-bic", official: true, kind: "scholarship", label: "กระทรวงศึกษาฯ กองวิเทศสหการ (ทุนต่างประเทศ)", url: site("bic.moe.go.th", "ทุน OR scholarship") },
+  { id: "off-th-ocsc", official: true, kind: "scholarship", label: "ก.พ. ทุนรัฐบาล (stscholar)", url: site("stscholar.nstda.or.th", "ทุน OR scholarship") },
+  { id: "off-th-mfa", official: true, kind: "scholarship", label: "กระทรวงการต่างประเทศ (ทุนจากต่างประเทศ)", url: site("mfa.go.th", "ทุน OR scholarship") },
+  { id: "off-chula-oia", official: true, kind: "scholarship", label: "จุฬาฯ สำนักการระหว่างประเทศ", url: site("inter.chula.ac.th", "ทุน OR scholarship") },
 ];
 
-export function feedsOf(env) {
+// Manual links: official pages worth opening by hand. Never fetched by the scanner, shown in Chances → Sources.
+// Only addresses seen on the live web (search results or a successful fetch) are listed.
+export const MANUAL_LINKS = [
+  { id: "man-jp-mext", label: "MEXT ป.ตรี (ทูตญี่ปุ่นประจำไทย)", url: "https://www.th.emb-japan.go.jp/", why: "ทุนรัฐบาลญี่ปุ่นระดับ ป.ตรี ให้เปล่า ประกาศผ่านสถานทูต" },
+  { id: "man-kr-gks", label: "Study in Korea: GKS scholarship", url: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", why: "GKS-U ทุนรัฐบาลเกาหลี ป.ตรี" },
+  { id: "man-moe-bic", label: "กองวิเทศสหการ กระทรวงศึกษาธิการ", url: "https://www.bic.moe.go.th/", why: "รวมประกาศทุนรัฐบาลต่างประเทศที่ผ่านกระทรวง (ไฟล์ ANNEX รายปี)" },
+  { id: "man-th-ocsc", label: "สำนักงาน ก.พ.", url: "https://www.ocsc.go.th/", why: "ทุนรัฐบาลไทย (ก.พ.) ดูเงื่อนไขระดับปริญญาในแต่ละประกาศ" },
+  { id: "man-th-stscholar", label: "ทุนรัฐบาล ก.พ. (stscholar.nstda.or.th)", url: "https://stscholar.nstda.or.th/", why: "ประกาศรับสมัครทุน ก.พ. ทุนทั่วไป" },
+  { id: "man-th-mfa", label: "กระทรวงการต่างประเทศ", url: "https://www.mfa.go.th/", why: "ประกาศทุนที่รัฐบาลต่างประเทศเสนอให้นักเรียนไทย" },
+  { id: "man-chula-oia", label: "จุฬาฯ สำนักการระหว่างประเทศ", url: "https://www.inter.chula.ac.th/", why: "ข่าวทุนแลกเปลี่ยน/ทุนต่างประเทศ (ดูว่าเปิดระดับ ป.ตรีหรือไม่)" },
+];
+
+/** Default feeds that are switched on, plus OPP_FEEDS extras. `off` = Set of source ids the user turned off. */
+export function feedsOf(env, off = new Set()) {
   let extra = [];
-  try { const j = JSON.parse(env.OPP_FEEDS || "[]"); if (Array.isArray(j)) extra = j.filter((f) => f && /^https:\/\//.test(f.url) && OPP_KINDS.includes(f.kind)).slice(0, 10).map((f) => ({ kind: f.kind, label: String(f.label || f.url).slice(0, 60), url: f.url })); } catch { /* ignore bad config */ }
-  return [...DEFAULT_FEEDS, ...extra];
+  try { const j = JSON.parse(env.OPP_FEEDS || "[]"); if (Array.isArray(j)) extra = j.filter((f) => f && /^https:\/\//.test(f.url) && OPP_KINDS.includes(f.kind)).slice(0, 10).map((f, i) => ({ id: `x${i}`, kind: f.kind, label: String(f.label || f.url).slice(0, 60), url: f.url })); } catch { /* ignore bad config */ }
+  return [...DEFAULT_FEEDS.filter((f) => !off.has(f.id)), ...extra];
+}
+export const SOURCE_IDS = new Set([...DEFAULT_FEEDS.map((f) => f.id)]);
+async function offSet(db, email) {
+  try { return new Set((await db.prepare("SELECT source_id FROM opp_source_off WHERE user_email=?").bind(email).all()).results.map((r) => r.source_id)); } catch { return new Set(); }
 }
 
 // ---------- RSS / Atom parsing (small, tolerant) ----------
@@ -106,12 +134,12 @@ const RE = {
 };
 
 /** Returns { keep, score }. Pure: the same item always gets the same answer. */
-export function scoreItem(kind, item) {
+export function scoreItem(kind, item, bonus = 0) {
   const s = `${item.title} ${item.summary || ""}`;
   if (kind === "scholarship") {
     if (!has(RE.scholarship, s) || has(RE.loan, s)) return { keep: false, score: 0 };
     if (has(RE.post, s) && !has(RE.bachelor, s)) return { keep: false, score: 0 }; // master/PhD-only
-    const score = 1 + (has(RE.full, s) ? 3 : 0) + (has(RE.field, s) ? 3 : 0) + (has(RE.bachelor, s) ? 2 : 0) + (has(RE.thai, s) ? 1 : 0) + (has(RE.intl, s) ? 1 : 0);
+    const score = 1 + (has(RE.full, s) ? 3 : 0) + (has(RE.field, s) ? 3 : 0) + (has(RE.bachelor, s) ? 2 : 0) + (has(RE.thai, s) ? 1 : 0) + (has(RE.intl, s) ? 1 : 0) + bonus;
     return { keep: score >= MIN_SCORE.scholarship, score };
   }
   if (kind === "deal") {
@@ -142,7 +170,7 @@ async function readFeed(feed, fetchImpl) {
 /** Fetch all feeds, keep what passes the filter and is fresh, store the new ones. Returns counts; never throws on one bad feed. */
 export async function scanOpportunities(env, db, email, { now = Date.now(), fetchImpl = fetch } = {}) {
   const today = bkkClock(now).day, stamp = new Date(now).toISOString();
-  const feeds = feedsOf(env);
+  const feeds = feedsOf(env, await offSet(db, email));
   const results = await Promise.allSettled(feeds.map((f) => readFeed(f, fetchImpl)));
   let fetched = 0, kept = 0, added = 0, failed = 0;
   const seen = new Set();
@@ -155,7 +183,7 @@ export async function scanOpportunities(env, db, email, { now = Date.now(), fetc
       if (!url || !tk || seen.has(`${kind}:${tk}`)) continue;
       seen.add(`${kind}:${tk}`); // per kind: a deal headline must not be hidden by the scholarship feeds that also returned it
       if (it.published && now - Date.parse(it.published) > MAX_AGE_DAYS[kind] * 86400000) continue;
-      const { keep, score } = scoreItem(kind, it);
+      const { keep, score } = scoreItem(kind, it, feeds[i].official ? 2 : 0);
       if (!keep) continue;
       const deadline = extractDeadline(`${it.title}. ${it.summary}`, today);
       if (deadline && deadline < today) continue; // already closed
@@ -239,7 +267,9 @@ const validDay = (d) => typeof d === "string" && ISO_DAY.test(d) && !Number.isNa
 const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const list = async (db, email, today) => {
   const rows = (await db.prepare("SELECT id,kind,title,url,source,summary,deadline,score,status,note,found_at FROM opportunities WHERE user_email=? ORDER BY CASE status WHEN 'interested' THEN 0 WHEN 'applied' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, deadline IS NULL, deadline, score DESC, found_at DESC LIMIT 300").bind(email).all()).results;
-  return { today, statuses: OPP_STATUSES, kinds: OPP_KINDS, items: rows };
+  const off = await offSet(db, email);
+  const sources = DEFAULT_FEEDS.map((f) => ({ id: f.id, kind: f.kind, label: f.label, official: !!f.official, on: !off.has(f.id) }));
+  return { today, statuses: OPP_STATUSES, kinds: OPP_KINDS, items: rows, sources, links: MANUAL_LINKS };
 };
 
 export async function handleOppsApi(db, email, env, method, p, body, deps = {}) {
@@ -256,11 +286,18 @@ export async function handleOppsApi(db, email, env, method, p, body, deps = {}) 
     if (!r.meta.changes) return err(409, "duplicate", "That one is already in the list.");
     return J(await list(db, email, today), 201);
   }
+  if (p[2] === "sources" && p[3] && !p[4] && method === "PATCH") {
+    if (!SOURCE_IDS.has(p[3])) return err(404, "not_found", "Unknown source.");
+    if (typeof body?.on !== "boolean") return err(400, "bad_on", "Send on: true or false.");
+    if (body.on) await db.prepare("DELETE FROM opp_source_off WHERE user_email=? AND source_id=?").bind(email, p[3]).run();
+    else await db.prepare("INSERT OR REPLACE INTO opp_source_off (user_email,source_id,updated_at) VALUES (?,?,?)").bind(email, p[3], nowIso()).run();
+    return J(await list(db, email, today));
+  }
   if (p[2] === "scan" && !p[3] && method === "POST") {
     const scan = await scanOpportunities(env, db, email, { fetchImpl: deps.fetch || fetch });
     return J({ scan, ...(await list(db, email, today)) });
   }
-  if (p[2] && p[2] !== "scan" && !p[3] && method === "PATCH") {
+  if (p[2] && p[2] !== "scan" && p[2] !== "sources" && !p[3] && method === "PATCH") {
     const cur = await db.prepare("SELECT id FROM opportunities WHERE user_email=? AND id=?").bind(email, p[2]).first();
     if (!cur) return err(404, "not_found", "Not found.");
     const sets = [], vals = [];

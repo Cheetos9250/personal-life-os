@@ -9,6 +9,8 @@ Finds scholarships (Thailand + abroad, bachelor, free grants, accounting or rela
 4. Dedupe: cleaned link and normalised title are both unique per user, so the same story from two outlets is stored once, and items you skipped never come back.
 5. One Telegram digest per day of new items (top 8 by score), then each item is marked announced. Items you mark **Interested** get a reminder 7, 3, 1 days and on the day of the deadline (once per stage).
 
+Official sources (Thailand + abroad), per-source on/off and manual links: see `docs/opportunities-sources-th.md`.
+
 **Add sources** without code: set `OPP_FEEDS` to a JSON list, e.g. `[{"kind":"scholarship","label":"MEXT","url":"https://…/rss"}]` (https only, max 10). Edit the filter words in `RE` in `src/opps.js`.
 
 **Where:** sidebar **Chances** (and Settings & data → Chances). Scan now, filter Open / Interested / Applied / Skipped, add one by hand, edit deadline. API: `GET/POST /api/opps`, `POST /api/opps/scan`, `PATCH /api/opps/:id`. Table `opportunities` (migration 0017, additive) is included in Download all data.
