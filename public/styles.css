@@ -522,3 +522,4 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .cpn-tag { font-style: normal; margin-left: 8px; font-size: 12px; padding: 0 8px; border-radius: 999px; border: 2px solid var(--ink); vertical-align: 2px; }
 .cpn.expired .cpn-tag { background: var(--ink); color: var(--paper); }
 .cpn.used, .cpn.expired { opacity: .6; }
+.cpn-noc { font-size: 13px; font-weight: 700; border: 2px dashed var(--ink); padding: 2px 8px; border-radius: 6px; opacity: .8; }

@@ -15,6 +15,19 @@ It never logs in to any shop, never asks for a password and never scrapes an app
 - Code values are never written to the activity log, never sent in a reminder, and never shown in the Telegram reply
   (it shows store, discount and expiry only).
 
+## In-app vouchers without a code (Shopee / TikTok / Lazada)
+A voucher you claimed inside the shop's app has nothing to copy, and Life OS cannot see it. Track it by hand so the expiry
+does not slip past you:
+- **Telegram**: send `shopee ส่งฟรี ลด 40 หมด 30/11` (or `/voucher …`). It reads the platform name, the discount (`ลด 40`, `10%`,
+  `ส่งฟรี`, `free shipping`), the minimum spend (`ขั้นต่ำ 300`, `min 300`) and the expiry (`หมด 30/11`, `ใช้ได้ถึง 5 ธ.ค.`).
+  A plain message needs a platform, a discount and an expiry (or the word `voucher`/`คูปอง`); that way "shopee 250" stays a normal note.
+  `/voucher` accepts a platform plus a discount or minimum spend. **Undo** removes it.
+- **App**: Money › Discount codes › Add a code › choose **In-app voucher from** and leave Code empty.
+- The list shows **No code · open app** and an **Open Shopee app** button (the shop's own https page, which opens the app on iPad when it is installed).
+- Reminders use the same 7 / 3 / 1 / 0-day pattern: "Shopee voucher (…) expires in 3 days. Open the Shopee app → My vouchers."
+- Honest limit: nothing reads the Shopee or TikTok app, its notifications or your account. Entry is typed or forwarded text only.
+  Mail parsing still looks for codes only.
+
 ## 1. Telegram (works now, nothing to set up if the bot is linked)
 Paste or forward a promo message to your bot, or send `/code <text>`. It saves the code and answers with the store,
 discount and expiry, plus an **Undo** button (Undo removes the row for real, so you can forward it again).
@@ -47,5 +60,5 @@ curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/coupon-ing
 RSS summaries rarely contain codes, so expect few from this route.
 
 ## Deploy notes
-- No new migration (uses the `coupons` table from the wallet PR).
+- Migration `0018_coupon_in_app.sql` (additive: `platform`, `discount`, `min_spend` on `coupons`). Apply it before deploying this code.
 - No new secret. Both routes reuse `GOOGLE_SYNC_TOKEN` and the Telegram bot already linked.
