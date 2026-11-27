@@ -17,6 +17,7 @@ import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
+import { searchAll } from "./search.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
@@ -351,6 +352,9 @@ export async function handleApi(request, env, url, deps = {}) {
 
   // ---- Clip library ----
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
+
+  // ---- Global search (read-only; the query and results are never logged) ----
+  if (p[1] === "search" && !p[2] && method === "GET") return J(await searchAll(db, auth.email, url.searchParams.get("q")));
 
   // ---- Telegram notifications (status, connect, test) ----
   if (p[1] === "status" && !p[2] && method === "GET") return J(await systemStatus(env, auth.email, { fetchImpl: deps.fetch || fetch }));

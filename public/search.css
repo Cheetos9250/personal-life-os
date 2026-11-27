@@ -1,0 +1,14 @@
+/* Global search (public/search.js). Uses the app's e-ink tokens; works in light and dark. */
+#searchBtn { border: 2px solid var(--ink); background: transparent; }
+#searchDlg { border: 3px solid var(--ink); background: var(--paper); color: var(--text); width: min(640px, calc(100vw - 24px)); max-height: min(80vh, 720px); padding: 14px; border-radius: 14px; margin: 8vh auto auto; }
+#searchDlg::backdrop { background: rgba(0, 0, 0, .45); }
+#searchDlg form { display: flex; gap: 8px; align-items: center; }
+#searchDlg input[type=search] { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--panel); color: var(--text); }
+#searchDlg .s-close { flex: none; padding: 0 12px; min-height: 44px; min-width: 44px; border: 2px solid var(--ink); background: transparent; color: var(--text); border-radius: 10px; font: inherit; cursor: pointer; }
+#searchDlg .s-msg { color: var(--muted); margin: 10px 2px 0; font-size: 14px; }
+#searchDlg .s-list { list-style: none; margin: 10px 0 0; padding: 0; overflow: auto; max-height: calc(min(80vh, 720px) - 110px); }
+#searchDlg .s-head { margin: 12px 2px 4px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#searchDlg .s-item { display: block; width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line-soft); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+#searchDlg .s-item:hover, #searchDlg .s-item:focus-visible { background: var(--panel-2); outline: 2px solid var(--ink); outline-offset: -2px; }
+#searchDlg .s-item b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+#searchDlg .s-item small { display: block; color: var(--muted); overflow-wrap: anywhere; }
