@@ -20,6 +20,25 @@ reminds you about 45 minutes before a timed event. Life OS never writes to Googl
 - No mail at all: set `MAIL_QUERY = ""`. Different mail: edit the Gmail search in `MAIL_QUERY`.
 - Fewer/more days: `DAYS_AHEAD`.
 
+## Exams in Google Calendar (optional, off until you turn it on)
+Google Calendar is the main place for exams (reminders on every device); Study OS and Life OS only show them.
+After each push, Life OS answers with your upcoming Study OS exams (from the cached Study feed). With
+`EXAMS_TO_CALENDAR = true` the script copies them into **one calendar of its own, "Study OS exams"**:
+- one all-day event per exam, title `📝 <exam> (<course>)`, popups at 09:00 and 20:00 the day before;
+- running again never adds duplicates (each event carries a hidden tag with the exam's key);
+- a changed date moves the event; an exam removed from Study OS (or already past) loses its event;
+- only tagged events in "Study OS exams" are ever changed. Your other calendars and anything you add by hand stay as they are.
+- That calendar is not pushed back to Life OS, so exams do not show twice.
+
+Turn it on (iPad, Safari, desktop site):
+1. script.google.com → your Life OS project → paste the new `tools/google/life-os-google-sync.gs`, Save.
+2. Choose `previewExams` → Run. The log lists the exams that would be added. Nothing is written.
+3. If the list looks right, change `const EXAMS_TO_CALENDAR = false;` to `true`, Save, run `sync` once.
+   Google may ask for Calendar access again (it now creates one calendar): allow.
+4. Google Calendar on iPad: Settings → Calendars → turn on "Study OS exams" if it is hidden.
+
+Turn it off: set it back to `false`. To remove everything it made, delete the "Study OS exams" calendar.
+
 ## Check
 ```bash
 curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/google-sync \

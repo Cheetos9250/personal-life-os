@@ -31,7 +31,32 @@ export async function handleGoogleSync(request, env, email) {
   let body; try { body = JSON.parse(raw); } catch { return J({ error: "invalid_json", message: "Send JSON: { events: [...], mail: [...] }." }, 400); }
   const feed = cleanGoogle(body), at = new Date().toISOString();
   await env.DB.prepare("INSERT INTO google_feed (user_email,json,pushed_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET json=excluded.json, pushed_at=excluded.pushed_at").bind(email, JSON.stringify(feed), at).run();
-  return J({ ok: true, events: feed.events.length, mail: feed.mail.length });
+  return J({ ok: true, events: feed.events.length, mail: feed.mail.length, exams: await examsForCalendar(env.DB, email, bkkDay(Date.now())) });
+}
+
+/**
+ * Upcoming Study OS exams from the cached Study feed (no extra call to Study OS), for the Apps Script to copy into
+ * its own "Study OS exams" calendar. `key` stays the same when only the date changes, so the script moves the
+ * event instead of adding a second one.
+ */
+export async function examsForCalendar(db, email, today) {
+  const row = await db.prepare("SELECT json FROM study_feed WHERE user_email=?").bind(email).first().catch(() => null);
+  let exams = [];
+  try { exams = JSON.parse(row?.json || "{}").exams || []; } catch { return []; }
+  const seen = new Set(), out = [];
+  for (const e of Array.isArray(exams) ? exams : []) {
+    if (!e || !DAY.test(String(e.date)) || e.date < today) continue;
+    const title = str(e.title, 120), course = str(e.course, 20);
+    if (!title) continue;
+    const key = `so-${await shortHash(`${course.toLowerCase()}|${title.toLowerCase().replace(/\s+/g, " ")}`)}`;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push({ key, title, course, date: e.date });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 50);
+}
+async function shortHash(text) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return [...d.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const bkkDay = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
