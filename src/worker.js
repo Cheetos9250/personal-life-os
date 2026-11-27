@@ -24,6 +24,7 @@ import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
+import { handleImport } from "./txn-import.js";
 import { handleGemini } from "./gemini.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
@@ -312,6 +313,10 @@ export async function handleApi(request, env, url, deps = {}) {
         income_thb: (trend.find((t) => t.m === m && t.direction === "income")?.s || 0) / 100 })),
       transactions: rows.map((r) => ({ ...r, category: displayCategory(r.category), amount_thb: r.amount_satang / 100 })),
       categories: settings.categories });
+  }
+  if (p[1] === "transactions" && p[2] === "import" && method === "POST") {
+    const r = await handleImport(db, auth.email, body, settings.categories, store);
+    return r.error ? err(r.status, r.error, r.message) : J(r);
   }
   if (p[1] === "transactions" && !p[2] && method === "POST") {
     const d = cleanTxn(body, settings.categories);
