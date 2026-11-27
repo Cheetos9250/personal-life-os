@@ -13,7 +13,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     const d = await api(`/api/transactions?month=${month}`);
     if (ticket !== loading || isLocked()) return;
     categories = d.categories || categories;
-    $("#finMonth").textContent = monthLabel(d.month);
+    $("#finMonth").textContent = monthLabel(d.month); $("#finMonth").dataset.month = d.month;
     $("#finNext").disabled = d.month >= bkkMonth();
     $("#finExpense").textContent = thb(d.expense_thb); $("#finIncome").textContent = thb(d.income_thb);
     const net = d.net_thb ?? (d.income_thb - d.expense_thb);
@@ -36,6 +36,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
       <button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="Delete ${esc(t.description || t.category)} ${thb(t.amount_thb)}">Delete</button></li>`).join("")
       || `<li class="empty-row">No entries yet. Try typing “lunch 50” above.</li>`;
     fillCategorySelect($("#slipCategory"));
+    document.dispatchEvent(new CustomEvent("money:loaded", { detail: { month: d.month } }));
   }
   function fillCategorySelect(sel, value) {
     sel.innerHTML = categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
