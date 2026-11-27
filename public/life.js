@@ -52,7 +52,9 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     return load();
   }
   $("#lifeTabs").addEventListener("click", (e) => { const b = e.target.closest?.("[data-life-tab]"); if (b) setTab(b.dataset.lifeTab).catch(fail); });
-  const load = () => ({ habits: loadHabits, journal: loadJournal, goals: loadGoals, skin: loadSkin }[tab])();
+  let food = null; // Food tab is loaded on first use (own file, keeps this one small)
+  const loadFood = async () => { if (!food) { const { initFoodUI } = await import("./food.js"); food = initFoodUI({ api, esc, toast, isLocked, compressImage }); } return food.load(); };
+  const load = () => ({ habits: loadHabits, journal: loadJournal, goals: loadGoals, skin: loadSkin, food: loadFood }[tab])();
 
   // ---------- Habits ----------
   function renderHabits(d) {
@@ -263,6 +265,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
 
   function clear() {
     ticket++; skin = null; photoCache = new Map(); editingJournal = null; journalMood = null;
+    food?.clear();
     for (const id of ["habitList", "journalList", "goalList", "skinRoutine", "skinRating", "skinConcerns", "skinChart", "skinTrend", "skinCompare", "skinPhotos", "productList", "skinPhotoMsg"]) $(`#${id}`)?.replaceChildren();
     for (const id of ["habitName", "journalText", "journalSearch", "journalDay", "goalTitle", "goalWhy", "goalDate", "skinNote", "productName", "productOpened", "skinPhotoNote"]) { const n = $(`#${id}`); if (n) n.value = ""; }
   }

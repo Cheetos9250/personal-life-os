@@ -18,6 +18,7 @@ const SYSTEM = `You write a short personal digest for one Thai university studen
 Use ONLY the numbers in <data>. Never invent items or numbers. Do not give medical or financial advice.
 Format: 3 to 6 short lines. Start each line with a dash. Put the most urgent thing first (overdue or due-soon bills, exams within 7 days, tasks due today).
 morning = plan for today. evening = review of today and what is still open. week = review of the last 7 days vs the week before, and one thing to improve.
+If <data> has food numbers, they are rough estimates: mention them neutrally and never tell the person to eat less or lose weight.
 Do not repeat the question or add a title.`;
 
 const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -46,7 +47,7 @@ export function digestFacts(summary, study, kind) {
       habit_rate_percent: w.habit_rate, habits: w.habits, tasks_done: w.tasks_done, tasks_doing: w.tasks_doing, tasks_backlog: w.tasks_backlog,
       inbox_to_sort: w.inbox_open, bills_paid: w.bills_paid, bills_paid_thb: w.bills_paid_thb, bills_next7: w.bills_next7,
       checkin_days: w.checkin_days, sleep_avg_h: w.sleep_avg, sleep_prev_avg_h: w.sleep_prev_avg, energy_avg: w.energy_avg, mood_avg: w.checkin_mood_avg, water_avg: w.water_avg,
-      journal_days: w.journal_days, goals_due_soon: w.goals_due_soon, study };
+      journal_days: w.journal_days, goals_due_soon: w.goals_due_soon, food: w.food?.days_logged ? { days_logged: w.food.days_logged, avg_kcal: w.food.avg_kcal, avg_protein_g: w.food.avg_protein, target_kcal: w.food.target_kcal } : null, study };
   }
   return { kind, date: t.date, spent_today_thb: t.spend_thb, spent_today_items: t.spend_count,
     habits_done: t.habits_done, habits_total: t.habits_total, journal_written_today: t.journal_written,
@@ -65,6 +66,7 @@ export function fallbackDigest(f) {
     L.push(`Finished ${f.tasks_done} task${f.tasks_done === 1 ? "" : "s"}; ${f.tasks_doing} doing, ${f.tasks_backlog} in backlog.`);
     if (f.bills_next7?.length) L.push(`Bills in the next 7 days: ${f.bills_next7.map((b) => `${b.name} ${baht(b.amount_thb)}`).join(", ")}.`);
     if (f.sleep_avg_h != null) L.push(`Sleep averaged ${f.sleep_avg_h}h.`);
+    if (f.food) L.push(`Food log: ${f.food.days_logged} day${f.food.days_logged === 1 ? "" : "s"} logged, about ${f.food.avg_kcal} kcal and ${f.food.avg_protein_g} g protein a day${f.food.target_kcal ? ` (target ${f.food.target_kcal} kcal)` : ""}. Estimates only.`);
     return L.map((x) => `- ${x}`).join("\n");
   }
   for (const b of f.bills_due || []) L.push(`${dueText(b)}.`);
