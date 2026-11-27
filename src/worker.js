@@ -19,7 +19,7 @@ import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
-import { studyFeed, studyTasks } from "./studyos.js";
+import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
@@ -204,7 +204,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
       spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
-      study_exams: study.exams.filter((x) => x.date >= day && x.date <= addDays(day, 7)) });
+      study_exams: study.exams.filter((x) => x.date >= day && x.date <= addDays(day, 7)), study_card: study.configured ? studyCard(study, day) : null });
   }
 
   // ---- Tasks (PLAN-06) ----

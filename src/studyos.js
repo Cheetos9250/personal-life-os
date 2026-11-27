@@ -27,7 +27,7 @@ export function cleanFeed(d) {
 /** Older Study OS Workers have no /plan: read the Tasks and Exams tabs of /export instead. */
 function fromExport(x) {
   const rows = (name) => (Array.isArray(x?.sheets?.[name]) ? x.sheets[name].slice(1) : []);
-  const PRI = { high: "high", low: "low", med: "medium", medium: "medium" };
+  const PRI = { high: "high", low: "low", med: "medium", medium: "medium", High: "high", Medium: "medium", Low: "low" };
   return cleanFeed({
     tasks: rows("Tasks").map((r, i) => ({ id: `x${i}`, title: r[0], date: r[1], pri: PRI[r[2]] || "medium", done: r[3] === "yes", link: r[5] })),
     exams: rows("Exams").filter((r) => Number(r[2]) >= 0).map((r) => ({ title: r[0], date: r[1] })),
@@ -85,7 +85,10 @@ export async function syncStudyOs(env, email, fetchImpl = fetch) {
     if (res.status === 404) { res = await get("/export"); if (!res.ok) throw new Error(`study_http_${res.status}`); feed = fromExport(await res.json()); }
     else if (!res.ok) throw new Error(`study_http_${res.status}`);
     else feed = cleanFeed(await res.json());
-    await db.prepare("UPDATE study_feed SET json=?, fetched_at=?, last_error=NULL WHERE user_email=?").bind(JSON.stringify(feed), at, email).run();
+    // Study progress counts (ecosystem/v1 GET /digest) ride along in the same cached row; an old Worker without it is fine.
+    let digest = null;
+    try { const d = await get("/digest"); if (d.ok) digest = cleanStudyDigest(await d.json()); } catch { /* keep the plan */ }
+    await db.prepare("UPDATE study_feed SET json=?, fetched_at=?, last_error=NULL WHERE user_email=?").bind(JSON.stringify({ ...feed, digest }), at, email).run();
     return { ok: true, tasks: feed.tasks.length, exams: feed.exams.length };
   } catch (e) {
     const code = /^study_http_\d+$/.test(e?.message) ? e.message : "study_unreachable";
@@ -100,11 +103,23 @@ export async function studyFeed(env, email, ctx, fetchImpl) {
   const row = await env.DB.prepare("SELECT * FROM study_feed WHERE user_email=?").bind(email).first();
   const last = Date.parse(row?.attempted_at || "");
   if (ctx && !(Date.now() - last < STALE_MS)) ctx.waitUntil(syncStudyOs(env, email, fetchImpl).catch(() => {}));
-  let feed = { tasks: [], exams: [], classes: [] };
-  try { if (row?.json) feed = cleanFeed(JSON.parse(row.json)); } catch { /* keep empty */ }
-  return { configured: true, fetched_at: row?.fetched_at || null, last_error: row?.last_error || null, site: STUDY_OS_SITE, ...feed };
+  let feed = { tasks: [], exams: [], classes: [] }, digest = null;
+  try { if (row?.json) { const j = JSON.parse(row.json); feed = cleanFeed(j); if (j && j.digest) digest = cleanStudyDigest(j.digest); } } catch { /* keep empty */ }
+  return { configured: true, fetched_at: row?.fetched_at || null, last_error: row?.last_error || null, site: STUDY_OS_SITE, ...feed, digest };
 }
 
 /** Open Study OS tasks shaped like Life OS tasks (read-only). */
 export const studyTasks = (feed) => feed.tasks.filter((t) => !t.done).map((t) => ({
   id: `study:${t.id}`, title: t.title, due: t.date, priority: t.pri, status: "todo", source: "study", read_only: true, url: t.link || STUDY_OS_SITE }));
+
+/** Today's Study card: next exam, what is due, accuracy per course and the weakest chapter. null when there is nothing to show. */
+export function studyCard(feed, day) {
+  const exam = (feed.exams || []).filter((x) => x.date >= day).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  const cs = feed.digest?.courses || [];
+  if (!exam && !cs.length) return null;
+  const days = exam ? Math.round((Date.parse(`${exam.date}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 864e5) : null;
+  const weak = cs.flatMap((c) => c.weak.map((w) => ({ course: c.name, label: w.label, pct: w.pct }))).sort((a, b) => a.pct - b.pct)[0] || null;
+  return { next_exam: exam ? { title: exam.title, date: exam.date, days } : null,
+    cards_due: cs.reduce((n, c) => n + c.cards_due, 0), quiz_due: cs.reduce((n, c) => n + c.quiz_due, 0),
+    courses: cs.filter((c) => c.answered > 0).map((c) => ({ name: c.name, pct: c.pct })), weakest: weak, site: STUDY_OS_SITE };
+}
