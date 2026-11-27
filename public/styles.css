@@ -469,3 +469,11 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .money-now { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .money-now strong { font-size: 28px; }
 .money-now small { opacity: .65; }
+
+/* touch targets: at least 44px on touch screens (27 Nov 2026) */
+@media (pointer: coarse) {
+  .btn, .btn.small, .chip, .life-tabs .chip, .board-tabs .chip, .chips.scale .chip, .icon-btn, select, summary { min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+  figcaption .btn.small { min-height: 44px; padding: 4px 10px; }
+  input[type="checkbox"] { min-width: 22px; min-height: 22px; }
+}
