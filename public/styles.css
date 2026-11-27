@@ -477,3 +477,11 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
   figcaption .btn.small { min-height: 44px; padding: 4px 10px; }
   input[type="checkbox"] { min-width: 22px; min-height: 22px; }
 }
+
+/* Today: Study card (read-only, from Study OS) */
+.study-card .study-exam { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.study-card .study-exam strong { font: 900 20px var(--ui); }
+.study-card .study-exam span { font-weight: 800; color: var(--muted, inherit); }
+.study-card .study-due { margin: 0 0 6px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.study-card .why { margin: 0 0 6px; overflow-wrap: anywhere; }
+.study-card .actions { margin-top: 8px; }
