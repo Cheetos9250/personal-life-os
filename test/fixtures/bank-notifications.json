@@ -1,0 +1,32 @@
+{
+  "_note": "Made-up examples in the style of Thai bank/e-wallet notifications. NOT copied from real phones; real wording is unverified. Names, numbers and amounts are fake.",
+  "cases": [
+    { "app": "com.kasikorn.retail.mbanking.wap", "title": "K PLUS", "text": "เงินเข้า 1,500.00 บาท บัญชี xxx-x-x1234-x จาก นาย สมชาย ใจดี ยอดเงินคงเหลือ 12,345.67 บาท",
+      "expect": { "direction": "income", "amount": 1500, "counterparty": "นาย สมชาย ใจดี" } },
+    { "app": "com.scb.phone", "title": "SCB EASY", "text": "เงินออก 120.00 บาท จากบัญชี x9876 ชำระที่ 7-ELEVEN คงเหลือ 4,880.00 บาท",
+      "expect": { "direction": "expense", "amount": 120, "category": "Food", "counterparty": "7-ELEVEN" } },
+    { "app": "ktbcs.netbank", "title": "Krungthai NEXT", "text": "โอนเงินสำเร็จ จำนวน 350.00 บาท ไปยัง นางสาว มะลิ สวยงาม",
+      "expect": { "direction": "expense", "amount": 350, "counterparty": "นางสาว มะลิ สวยงาม" } },
+    { "app": "com.bbl.mobilebanking", "title": "Bangkok Bank", "text": "Received THB 2,000.00 from SOMSRI R. to A/C x-1234. Avail Bal THB 9,999.00",
+      "expect": { "direction": "income", "amount": 2000, "counterparty": "SOMSRI R" } },
+    { "app": "com.TMBTOUCH.PRODUCTION", "title": "ttb touch", "text": "Payment THB 89.00 at GRAB* TRANSPORT successful",
+      "expect": { "direction": "expense", "amount": 89, "category": "Transport", "counterparty": "GRAB* TRANSPORT" } },
+    { "app": "com.krungsri.kma", "title": "Krungsri", "text": "บัญชี xxx-x-x5555-x มีรายการ -45.50 บาท ยอดที่ใช้ได้ 1,000.00 บาท",
+      "expect": { "direction": "expense", "amount": 45.5 } },
+    { "app": "th.co.truemoney.wallet", "title": "TrueMoney", "text": "คุณได้รับเงิน 100.00 บาท จาก แม่ 0812345678",
+      "expect": { "direction": "income", "amount": 100, "counterparty": "แม่" } },
+    { "app": "th.co.truemoney.wallet", "title": "TrueMoney", "text": "ชำระเงินสำเร็จ 55.00 บาท ที่ ร้านกาแฟอเมซอน",
+      "expect": { "direction": "expense", "amount": 55, "category": "Food" } },
+    { "app": "com.kasikorn.retail.mbanking.wap", "title": "K PLUS", "text": "รหัส OTP คือ 123456 (Ref: ABCD) สำหรับโอนเงิน 500.00 บาท", "expect": { "reason": "ignored" } },
+    { "app": "th.co.truemoney.wallet", "title": "TrueMoney", "text": "เติมเงินสำเร็จ 300.00 บาท", "expect": { "reason": "ignored" } },
+    { "app": "com.scb.phone", "title": "SCB EASY", "text": "โปรโมชั่นพิเศษ! รับเครดิตเงินคืน 50 บาท", "expect": { "reason": "ignored" } },
+    { "app": "com.scb.phone", "title": "SCB EASY", "text": "แจ้งเตือนเข้าสู่ระบบจากอุปกรณ์ใหม่", "expect": { "reason": "ignored" } },
+    { "app": "com.bbl.mobilebanking", "title": "Bangkok Bank", "text": "รายการ 250.00 บาท สำเร็จ", "expect": { "reason": "unclear" } }
+  ],
+  "redact": [
+    { "in": "เงินเข้า 1,500.00 บาท บัญชี xxx-x-x1234-x ยอดเงินคงเหลือ 12,345.67 บาท", "absent": ["1234", "12,345.67"], "present": ["1,500.00"] },
+    { "in": "Received THB 2,000.00 to A/C 123-4-56789-0. Avail Bal THB 9,999.00", "absent": ["56789", "9,999.00"], "present": ["2,000.00"] },
+    { "in": "ได้รับเงิน 100.00 บาท จาก แม่ 0812345678", "absent": ["0812345678"], "present": ["100.00", "แม่"] },
+    { "in": "เงินเดือน 12000 บาท", "absent": [], "present": ["12000"] }
+  ]
+}

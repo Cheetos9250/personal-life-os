@@ -30,9 +30,9 @@ export async function handleQuickAdd(request, env, { handle }) {
   const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") || "");
   if (!m || !sameToken(m[1], env.QUICK_ADD_TOKEN)) return J({ error: "unauthorized", message: "Wrong or missing token." }, 401);
 
-  let text = "", undo = "", key = "";
+  let text = "", undo = "", key = "", notification = null;
   const type = request.headers.get("content-type") || "";
-  if (type.includes("application/json")) { const b = await request.json().catch(() => ({})); text = String(b.text ?? ""); undo = String(b.undo ?? ""); key = String(b.key ?? ""); }
+  if (type.includes("application/json")) { const b = await request.json().catch(() => ({})); text = String(b.text ?? ""); undo = String(b.undo ?? ""); key = String(b.key ?? ""); notification = b.notification && typeof b.notification === "object" ? b.notification : null; }
   else if (type.includes("application/x-www-form-urlencoded")) { const p = new URLSearchParams(await request.text().catch(() => "")); text = String(p.get("text") ?? ""); undo = String(p.get("undo") ?? ""); key = String(p.get("key") ?? ""); }
   else text = await request.text().catch(() => "");
 
@@ -41,6 +41,15 @@ export async function handleQuickAdd(request, env, { handle }) {
     const r = await handle("POST", "/api/undo", { record_id: undo });
     if (r.status === 200) return J({ ok: true, message: "↩️ Undone. Nothing was kept." });
     return J({ ok: false, error: "undo_failed", message: r.status === 409 ? "Too late to undo here. Delete it in the app." : "Couldn't undo." }, r.status === 409 ? 409 : 502);
+  }
+
+  // Bank notification from the Android (Termux) script: parsed by rules in banknotify.js, never the AI pipeline.
+  if (notification) {
+    const n = notification;
+    const r = await handle("POST", "/api/transactions/notification", { app: String(n.app ?? "").slice(0, 80), title: String(n.title ?? "").slice(0, 200), text: String(n.text ?? "").slice(0, 600), posted_at: String(n.posted_at ?? "").slice(0, 40), key: String(n.key ?? "").slice(0, 64) });
+    if (r.status >= 500 || !r.body) return J({ ok: false, error: "failed", message: "Something went wrong. Nothing was saved." }, 502);
+    if (r.status >= 400) return J({ ok: false, status: r.body.error, message: r.body.message }, r.status);
+    return J({ ok: true, ...r.body, ...(r.body.status === "saved" ? { undo_id: r.body.record_id } : {}) }, r.status);
   }
 
   text = text.trim().slice(0, 500);

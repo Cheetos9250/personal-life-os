@@ -51,3 +51,6 @@ curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/quick-add 
 
 ## Telegram (ทางที่ง่ายที่สุด ใช้ได้ทั้ง Samsung และ iPad ไม่ต้องตั้งค่าเพิ่ม)
 ส่งข้อความเดียวกันให้ bot ได้เลย จะตอบ "✅ Saved" พร้อมปุ่ม Undo. ปักแชทไว้บนสุด (Samsung: กดค้างแชท → Add to Home screen) ก็เปิดได้เร็ว
+
+## Samsung: บันทึกจากแจ้งเตือนธนาคารอัตโนมัติ
+ใช้ token เดียวกันนี้กับสคริปต์ Termux ได้ ดู [android-bank-notifications.md](android-bank-notifications.md)

@@ -20,6 +20,7 @@ import { systemStatus } from "./status.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleQuickAdd } from "./quickadd.js";
+import { saveBankNotification } from "./banknotify.js";
 import { handleGoogleSync } from "./googlefeed.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
@@ -336,6 +337,11 @@ export async function handleApi(request, env, url, deps = {}) {
     const saved = await store.get(id);
     if (!saved) return err(500, "save_failed", "Could not save.");
     return J({ ...saved, amount_thb: saved.amount_satang / 100 }, 201);
+  }
+  // Bank/e-wallet notification from the Android phone script (reached through /api/quick-add): rules only, linked/deduped.
+  if (p[1] === "transactions" && p[2] === "notification" && method === "POST") {
+    const { http, ...r } = await saveBankNotification(db, auth.email, body, settings.categories, store);
+    return http >= 400 ? err(http, r.status, r.message) : J(r, http);
   }
   if (p[1] === "transactions" && p[2] && method === "PATCH") {
     const t = await store.get(p[2]);
