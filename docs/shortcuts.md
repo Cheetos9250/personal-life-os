@@ -45,3 +45,6 @@ If the token leaks: change the GitHub secret, deploy, and update the Shortcut.
 
 ## Simplest option on any device
 The Telegram bot already takes notes and slips: pin its chat (Android: long-press the chat → *Add to Home screen*). Notes sent there go through the normal save rules with Undo; Quick Inbox notes from this endpoint wait for you to sort them.
+
+## Money entry without opening the app
+To log "coffee 65" or "เงินเดือน +12000" (parsed like the Telegram bot; Samsung and iPad steps) see [shortcut-quick-add.md](shortcut-quick-add.md).

@@ -21,6 +21,7 @@ import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
+import { handleQuickAdd } from "./quickadd.js";
 import { handleGoogleSync } from "./googlefeed.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
@@ -63,6 +64,17 @@ export default {
     if (url.pathname === "/api/google-sync") return handleGoogleSync(request, env, ownerEmail(env));
     if (url.pathname === "/api/coupon-ingest") return handleCouponIngest(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
+    // Token-only endpoint for Shortcuts: one line of text → the normal capture pipeline (e.g. "coffee 65").
+    if (url.pathname === "/api/quick-add") {
+      const email = ownerEmail(env);
+      const handle = async (method, path, body) => {
+        const u = new URL(path, url.origin);
+        const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) }), env, u, { ctx, trustedEmail: email });
+        return { status: res.status, body: await res.json().catch(() => ({})) };
+      };
+      try { return await handleQuickAdd(request, env, { handle }); }
+      catch (e) { console.error("quick_add_error", e?.message); return err(500, "server_error", "Something went wrong. Nothing was saved."); }
+    }
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {
       return await handleApi(request, env, url, { ctx });

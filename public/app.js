@@ -571,6 +571,8 @@ if (sharedLink) {
   $("#clipUrl").value = sharedLink;
   $("#clipMsg").textContent = "Tap “Save + summarise” to keep the shared clip";
 } else show("today");
+// Home-screen long-press "Quick add" (manifest shortcut) opens /?add=1: land on Today with the capture box focused.
+if (shared.get("add") === "1") { history.replaceState(null, "", "/"); show("today"); setTimeout(() => { try { $("#input")?.focus(); } catch {} }, 150); }
 
 /* Today's Study card from Study OS (read-only): next exam, what is due, accuracy per course, weakest chapter. */
 function studyCardHtml(sc, examText) {
