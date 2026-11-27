@@ -131,3 +131,43 @@ function install() {
   ScriptApp.newTrigger("sync").timeBased().everyMinutes(15).create();
   sync();
 }
+
+// ---------------------------------------------------------------------------------------------
+// Weekly backup to Drive (optional). Needs the Script property BACKUP_TOKEN (same value as the GitHub
+// secret BACKUP_TOKEN). Every Sunday ~03:00 it saves one JSON file with ALL Life OS data and the Study OS
+// export into the Drive folder below and keeps the newest BACKUP_KEEP files. Run installBackup() once.
+const BACKUP_FOLDER = "Life OS + Study OS backups";
+const BACKUP_PREFIX = "ecosystem-backup-";
+const BACKUP_KEEP = 8;
+
+function backupFolder() {
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+}
+
+function backup() {
+  const token = PropertiesService.getScriptProperties().getProperty("BACKUP_TOKEN");
+  if (!token) throw new Error("Add the Script property BACKUP_TOKEN first (Project settings > Script properties).");
+  const res = UrlFetchApp.fetch(LIFE_OS_URL + "/api/backup-export", { method: "get", muteHttpExceptions: true, headers: { Authorization: "Bearer " + token } });
+  if (res.getResponseCode() !== 200) throw new Error("Life OS answered " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
+  const text = res.getContentText();
+  const data = JSON.parse(text); // refuse to save something that is not the backup
+  if (data.format !== "ecosystem-backup-v1" || !data.life) throw new Error("Unexpected backup format.");
+  const folder = backupFolder();
+  const name = BACKUP_PREFIX + Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd_HHmm") + ".json";
+  folder.createFile(name, text, "application/json");
+  // Keep the newest BACKUP_KEEP backups made by this script; older ones go to the Drive trash (30 days to undo).
+  const files = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(BACKUP_PREFIX) === 0) files.push(f); }
+  files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
+  console.log("saved " + name + " (" + Math.round(text.length / 1024) + " KB)" + (data.study ? "" : ", Study OS: " + data.study_error) + "; kept " + Math.min(files.length, BACKUP_KEEP));
+}
+
+/** Run once: weekly trigger, Sunday around 03:00 Bangkok, and one backup now. */
+function installBackup() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === "backup"; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("backup").timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).inTimezone(TZ).create();
+  backup();
+}
