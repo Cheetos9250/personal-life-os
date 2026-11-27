@@ -239,7 +239,14 @@ const validDay = (d) => typeof d === "string" && ISO_DAY.test(d) && !Number.isNa
 const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const list = async (db, email, today) => {
   const rows = (await db.prepare("SELECT id,kind,title,url,source,summary,deadline,score,status,note,found_at FROM opportunities WHERE user_email=? ORDER BY CASE status WHEN 'interested' THEN 0 WHEN 'applied' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, deadline IS NULL, deadline, score DESC, found_at DESC LIMIT 300").bind(email).all()).results;
-  return { today, statuses: OPP_STATUSES, kinds: OPP_KINDS, items: rows };
+  // Codes and in-app vouchers the owner linked to each item (Money › Discount codes). Used or expired ones are left out; a missing
+  // coupons table (older database) just means no links.
+  let links = [];
+  try { links = (await db.prepare("SELECT id,store,code,description,discount,expires_on,opportunity_id FROM coupons WHERE user_email=? AND deleted_at IS NULL AND status='unused' AND opportunity_id IS NOT NULL AND (expires_on IS NULL OR expires_on>=?) ORDER BY expires_on IS NULL, expires_on").bind(email, today).all()).results; }
+  catch { links = []; }
+  const by = new Map();
+  for (const c of links) by.set(c.opportunity_id, [...(by.get(c.opportunity_id) || []), { id: c.id, store: c.store, code: c.code || null, label: c.description || c.discount || null, expires_on: c.expires_on }]);
+  return { today, statuses: OPP_STATUSES, kinds: OPP_KINDS, items: rows.map((o) => ({ ...o, coupons: by.get(o.id) || [] })) };
 };
 
 export async function handleOppsApi(db, email, env, method, p, body, deps = {}) {

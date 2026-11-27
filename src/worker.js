@@ -74,7 +74,7 @@ export default {
         const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) }), env, u, { ctx, trustedEmail: email });
         return { status: res.status, body: await res.json().catch(() => ({})) };
       };
-      try { return await handleQuickAdd(request, env, { handle }); }
+      try { return await handleQuickAdd(request, env, { handle, email }); }
       catch (e) { console.error("quick_add_error", e?.message); return err(500, "server_error", "Something went wrong. Nothing was saved."); }
     }
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
