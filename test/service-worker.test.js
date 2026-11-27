@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const ORIGIN = "https://personal-life-os-staging.test.workers.dev";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/coupons.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/coupons.js", "/opps.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
 
 function mockResponse(status=200, headers={}) {
   const h=new Headers(headers);

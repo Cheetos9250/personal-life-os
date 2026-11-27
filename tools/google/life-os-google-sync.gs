@@ -29,6 +29,15 @@ const EXAM_REMINDERS = [900, 240];
 const COUPONS_FROM_MAIL = false;
 const COUPON_QUERY = 'newer_than:3d (from:shopee OR from:lazada OR from:tiktok OR "promo code" OR "coupon code" OR "voucher code" OR "use code" OR โค้ดส่วนลด OR คูปอง)';
 const COUPON_LIMIT = 15;
+// Scholarship mail -> Chances. false = nothing extra is read. Set to true after previewScholarships and docs/scholarship-mail.md.
+// When on, only mail in the Gmail label SCHOLAR_LABEL (you file newsletters there with a filter) and, if
+// SCHOLAR_FALLBACK is true, mail matching SCHOLAR_QUERY is read: sender, subject and the first 4,000 characters of text go to
+// Life OS, which pulls out title, organizer, deadline and link and throws the text away. Your other mail is not read.
+const SCHOLARSHIPS_FROM_MAIL = false;
+const SCHOLAR_LABEL = "ทุน";
+const SCHOLAR_FALLBACK = true;
+const SCHOLAR_QUERY = 'newer_than:14d (ทุนการศึกษา OR ทุนเรียนต่อ OR scholarship OR "application deadline" OR "call for applications" OR "grant application")';
+const SCHOLAR_LIMIT = 15;
 
 function iso(d) { return Utilities.formatDate(d, "UTC", "yyyy-MM-dd'T'HH:mm:ss'Z'"); }
 function day(d) { return Utilities.formatDate(d, TZ, "yyyy-MM-dd"); }
@@ -76,6 +85,7 @@ function sync() {
   if (res.getResponseCode() !== 200) throw new Error("Life OS answered " + res.getResponseCode());
   syncExams(JSON.parse(res.getContentText()).exams);
   try { syncCoupons(token); } catch (e) { console.log("coupons failed: " + e.message); } // never stops the calendar sync
+  try { syncScholarships(token); } catch (e) { console.log("scholarships failed: " + e.message); }
 }
 
 /** Pushes promo mail for code finding. Only when COUPONS_FROM_MAIL is true. Life OS skips mail it has already read. */
@@ -100,6 +110,41 @@ function previewCoupons() {
   const list = GmailApp.search(COUPON_QUERY, 0, COUPON_LIMIT);
   console.log(list.length + " mail(s) match COUPON_QUERY:");
   list.forEach(function (t) { console.log("  " + String(t.getMessages().slice(-1)[0].getFrom()).replace(/<.*>/, "").trim() + " | " + t.getFirstMessageSubject()); });
+}
+
+/** Mail to scan for scholarships: the label first (via "label"), then the fallback search (via "query"). Same mail is listed once. */
+function scholarThreads() {
+  const out = [], seen = {};
+  function add(threads, via) {
+    threads.forEach(function (t) {
+      const last = t.getMessages().slice(-1)[0], id = last.getId();
+      if (!seen[id]) { seen[id] = 1; out.push({ t: t, last: last, via: via }); }
+    });
+  }
+  if (SCHOLAR_LABEL && GmailApp.getUserLabelByName(SCHOLAR_LABEL)) add(GmailApp.search('label:"' + SCHOLAR_LABEL + '" newer_than:30d', 0, SCHOLAR_LIMIT), "label");
+  if (SCHOLAR_FALLBACK && SCHOLAR_QUERY) add(GmailApp.search(SCHOLAR_QUERY, 0, SCHOLAR_LIMIT), "query");
+  return out;
+}
+function syncScholarships(token) {
+  if (!SCHOLARSHIPS_FROM_MAIL) return;
+  const messages = scholarThreads().map(function (x) {
+    return { id: x.last.getId(), via: x.via, from: String(x.last.getFrom()).replace(/<.*>/, "").replace(/"/g, "").trim(), subject: x.last.getSubject(), date: iso(x.last.getDate()), body: x.last.getPlainBody().slice(0, 4000) };
+  });
+  if (!messages.length) return;
+  const res = UrlFetchApp.fetch(LIFE_OS_URL + "/api/scholarship-ingest", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + token },
+    payload: JSON.stringify({ messages: messages }),
+  });
+  console.log("scholarships: " + res.getResponseCode() + " " + res.getContentText()); // counts only
+}
+
+/** Lists which mails would be read (sender and subject only). Sends nothing. Run it before turning SCHOLARSHIPS_FROM_MAIL on. */
+function previewScholarships() {
+  console.log(SCHOLAR_LABEL && GmailApp.getUserLabelByName(SCHOLAR_LABEL) ? 'Label "' + SCHOLAR_LABEL + '" found.' : 'No Gmail label "' + SCHOLAR_LABEL + '" yet (only the fallback search is used).');
+  const list = scholarThreads();
+  console.log(list.length + " mail(s) would be read (SCHOLARSHIPS_FROM_MAIL is " + SCHOLARSHIPS_FROM_MAIL + "):");
+  list.forEach(function (x) { console.log("  [" + x.via + "] " + String(x.last.getFrom()).replace(/<.*>/, "").trim() + " | " + x.last.getSubject()); });
 }
 
 /** The script's own exam calendar; created on first use. Never any other calendar. */
