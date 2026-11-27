@@ -145,8 +145,19 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     saveCategories(list).then(() => { $("#catNew").value = ""; toast("Category added"); }).catch((err) => toast(err.message));
   });
 
+  // Import past transactions from a bank file. Loaded only when the user opens it (online only, not part of the offline shell).
+  let importer = null;
+  $("#importOpen")?.addEventListener("click", async () => {
+    try {
+      importer ||= (await import("./import-ui.js")).initImportUI({ api, thb, esc, toast, getCategories: () => (categories.length ? categories : ["Other"]),
+        onDone: (months) => { if (months.length) month = months[months.length - 1] > bkkMonth() ? bkkMonth() : months[months.length - 1]; load().catch((err) => toast(err.message)); } });
+      importer.start();
+    } catch { toast("Could not open import. Check your connection and try again."); }
+  });
+
   function clear() {
-    for (const id of ["finCats", "finList", "finTrend", "catChips", "slipCategory"]) $(`#${id}`)?.replaceChildren();
+    importer?.close(); if ($("#importCard")) $("#importCard").hidden = true;
+    for (const id of ["finCats", "finList", "finTrend", "catChips", "slipCategory", "importCard"]) $(`#${id}`)?.replaceChildren();
     for (const id of ["finMonth", "finExpense", "finIncome", "finNet", "quickMoneyMsg", "slipNote"]) { const n = $(`#${id}`); if (n) n.textContent = ""; }
     for (const id of ["quickMoneyText", "slipAmount", "slipDesc", "slipRef"]) { const n = $(`#${id}`); if (n) n.value = ""; }
     const f = $("#slipForm"); if (f) f.hidden = true;

@@ -151,6 +151,7 @@
         <label class="btn ghost slip-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> Upload a slip for AI to read
           <input type="file" id="slipFile" accept="image/*" hidden>
         </label>
+        <button type="button" class="btn ghost slip-btn" id="importOpen">Import past transactions (CSV / Excel)</button>
         <form id="slipForm" class="slip-form" hidden>
           <p class="why" id="slipNote"></p>
           <div class="seg" role="radiogroup" aria-label="Type">
@@ -165,6 +166,8 @@
           <div class="acts"><button type="submit" class="btn">Confirm and save</button><button type="button" class="btn quiet" id="slipCancel">Cancel</button></div>
         </form>
       </div>
+
+      <div class="card import-card" id="importCard" hidden></div>
 
       <div class="card bills-card">
         <h2 class="card-title">Bills &amp; subscriptions <small id="billTotal"></small></h2>
