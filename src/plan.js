@@ -50,12 +50,18 @@ export function checkinInsights(rows) {
   const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
   const out = { days: rows.length, mood_avg: avg(rows.map((r) => r.mood).filter(Boolean)), energy_avg: avg(rows.map((r) => r.energy_any).filter(Boolean)),
     water_avg: avg(rows.map((r) => r.water).filter((w) => w != null)),
-    sleep_avg: avg(rows.map((r) => r.sleep_hours).filter((h) => h != null)), notes: [] };
+    sleep_avg: avg(rows.map((r) => r.sleep_hours).filter((h) => h != null)),
+    exercise_days: rows.filter((r) => r.exercise === 1).length, exercise_answered: rows.filter((r) => r.exercise != null).length, notes: [] };
   const withBoth = rows.filter((r) => r.sleep_hours != null && r.energy_any);
   const good = withBoth.filter((r) => r.sleep_hours >= 7), short = withBoth.filter((r) => r.sleep_hours < 7);
   if (good.length >= 3 && short.length >= 3) {
     const a = avg(good.map((r) => r.energy_any)), b = avg(short.map((r) => r.energy_any));
     out.notes.push(a > b ? `Energy is ${a}/5 after 7h+ sleep vs ${b}/5 after less.` : a < b ? `Energy was not higher after 7h+ sleep (${a}/5 vs ${b}/5).` : `Energy is about the same after 7h+ sleep and less (${a}/5).`);
+  }
+  const ex = rows.filter((r) => r.exercise != null && r.mood), moved = ex.filter((r) => r.exercise === 1), rest = ex.filter((r) => r.exercise === 0);
+  if (moved.length >= 3 && rest.length >= 3) {
+    const a = avg(moved.map((r) => r.mood)), b = avg(rest.map((r) => r.mood));
+    out.notes.push(a > b ? `Mood is ${a}/5 on days you exercised vs ${b}/5 on days you did not.` : `Mood was about the same on days you exercised (${a}/5) and did not (${b}/5).`);
   }
   const low = rows.filter((r) => r.energy_any && r.energy_any <= 2).length;
   if (rows.length >= 7 && low >= Math.ceil(rows.length / 3)) out.notes.push(`Low energy (1–2) on ${low} of ${rows.length} days. Worth a look at sleep and load.`);
@@ -325,8 +331,8 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
   // ---------- Daily check-in ----------
   if (p[1] === "checkin") {
     const out = async () => {
-      const rows = await all("SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality, note FROM checkins WHERE user_email=? AND day>=? ORDER BY day", email, addDays(today, -29));
-      const t = rows.find((r) => r.day === today) || { day: today, mood: null, energy: null, energy_am: null, water: null, sleep_hours: null, sleep_quality: null, note: null };
+      const rows = await all("SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality, exercise, note FROM checkins WHERE user_email=? AND day>=? ORDER BY day", email, addDays(today, -29));
+      const t = rows.find((r) => r.day === today) || { day: today, mood: null, energy: null, energy_am: null, water: null, sleep_hours: null, sleep_quality: null, exercise: null, note: null };
       return { today, today_checkin: t, days: rows, insights: checkinInsights(rows) };
     };
     if (!p[2] && method === "GET") return J(await out());
@@ -351,11 +357,16 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
       else if (body.water === null) next.water = null;
       else if (Number.isInteger(body.water) && body.water >= 0 && body.water <= 30) next.water = body.water;
       else return err(400, "invalid_value", "Water must be 0–30 glasses.");
+      if (body.exercise === undefined) next.exercise = cur.exercise ?? null;
+      else if (body.exercise === null) next.exercise = null;
+      else if (body.exercise === true || body.exercise === 1) next.exercise = 1;
+      else if (body.exercise === false || body.exercise === 0) next.exercise = 0;
+      else return err(400, "invalid_value", "Exercise must be yes or no.");
       next.note = body.note !== undefined ? (text(body.note, 300) || null) : cur.note ?? null;
       const t = nowIso();
-      await run(`INSERT INTO checkins (user_email,day,mood,energy,energy_am,water,sleep_hours,sleep_quality,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(user_email,day) DO UPDATE SET mood=excluded.mood, energy=excluded.energy, energy_am=excluded.energy_am, water=excluded.water, sleep_hours=excluded.sleep_hours, sleep_quality=excluded.sleep_quality, note=excluded.note, updated_at=excluded.updated_at`,
-        email, day, next.mood, next.energy, next.energy_am, next.water, next.sleep_hours, next.sleep_quality, next.note, t, t);
+      await run(`INSERT INTO checkins (user_email,day,mood,energy,energy_am,water,sleep_hours,sleep_quality,exercise,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(user_email,day) DO UPDATE SET mood=excluded.mood, energy=excluded.energy, energy_am=excluded.energy_am, water=excluded.water, sleep_hours=excluded.sleep_hours, sleep_quality=excluded.sleep_quality, exercise=excluded.exercise, note=excluded.note, updated_at=excluded.updated_at`,
+        email, day, next.mood, next.energy, next.energy_am, next.water, next.sleep_hours, next.sleep_quality, next.exercise, next.note, t, t);
       return J(await out());
     }
     return err(404, "not_found", "Endpoint not found.");
@@ -376,7 +387,7 @@ export async function planSummary(db, email, today = bkkDay()) {
     first("SELECT COUNT(*) AS n FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at>=?", email, weekStartIso),
     all("SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL AND active=1 ORDER BY next_due", email),
     first("SELECT COUNT(*) AS n, COALESCE(SUM(amount_satang),0) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND inferred_fields LIKE '%\"bill:%' AND occurred_at>=? AND occurred_at<=?", email, from, today),
-    all("SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality FROM checkins WHERE user_email=? AND day>=? AND day<=? ORDER BY day", email, prevFrom, today),
+    all("SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality, exercise FROM checkins WHERE user_email=? AND day>=? AND day<=? ORDER BY day", email, prevFrom, today),
     all("SELECT p.name, (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.user_email=p.user_email AND t.deleted_at IS NULL) AS total, (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.user_email=p.user_email AND t.deleted_at IS NULL AND t.status='done') AS done FROM projects p WHERE p.user_email=? AND p.deleted_at IS NULL AND p.status='active' ORDER BY p.created_at", email),
   ]);
   const views = bills.map((b) => billView(b, today));
@@ -387,7 +398,7 @@ export async function planSummary(db, email, today = bkkDay()) {
     today: {
       inbox_open: inbox.n, doing: doing.map((d) => d.title), backlog: backlog.n,
       bills_due: views.filter((b) => b.state === "overdue" || b.state === "due_soon").map(({ id, name, amount_thb, next_due, days_left, state }) => ({ id, name, amount_thb, next_due, days_left, state })),
-      checkin: { mood: ck?.mood ?? null, energy: ck?.energy ?? null, sleep_quality: ck?.sleep_quality ?? null, energy_am: ck?.energy_am ?? null, water: ck?.water ?? null, sleep_hours: ck?.sleep_hours ?? null },
+      checkin: { mood: ck?.mood ?? null, energy: ck?.energy ?? null, sleep_quality: ck?.sleep_quality ?? null, energy_am: ck?.energy_am ?? null, water: ck?.water ?? null, sleep_hours: ck?.sleep_hours ?? null, exercise: ck?.exercise ?? null },
     },
     week: {
       tasks_done: doneWeek.n, tasks_doing: doing.length, tasks_backlog: backlog.n, inbox_open: inbox.n,
@@ -395,7 +406,7 @@ export async function planSummary(db, email, today = bkkDay()) {
       bills_paid: paid.n, bills_paid_thb: paid.s / 100,
       bills_next7: views.filter((b) => b.days_left <= 7).map(({ name, amount_thb, next_due, state }) => ({ name, amount_thb, next_due, state })),
       subscriptions_monthly_thb: Math.round(bills.reduce((a, b) => a + monthlyCost(b), 0)) / 100,
-      checkin_days: wk.length,
+      checkin_days: wk.length, exercise_days: wk.filter((c) => c.exercise === 1).length, exercise_prev_days: prev.filter((c) => c.exercise === 1).length,
       checkin_mood_avg: avg(wk.map((c) => c.mood).filter(Boolean)), checkin_mood_prev_avg: avg(prev.map((c) => c.mood).filter(Boolean)),
       energy_avg: avg(wk.map(dayEnergy).filter(Boolean)), energy_prev_avg: avg(prev.map(dayEnergy).filter(Boolean)),
       water_avg: avg(wk.map((c) => c.water).filter((w) => w != null)),

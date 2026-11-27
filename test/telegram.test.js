@@ -80,10 +80,10 @@ test("evening digest from 21:00; Sunday also sends the week review", async () =>
   const db = makeD1(); await link(db); const e = env(db);
   const f = fakeTelegram();
   await runNotifications(e, ME, { now: at("2030-01-02", 21, 0), fetchImpl: f });
-  assert.deepEqual(f.calls.map((c) => c.body.text.split("\n")[0]), ["🌙 Evening review"]);
+  assert.deepEqual(f.calls.map((c) => c.body.text.split("\n")[0]), ["🌙 Evening review", "🌙 Daily check-in (3 taps, 20 seconds)"]);
   const g = fakeTelegram();
   await runNotifications(e, ME, { now: at("2030-01-06", 21, 30), fetchImpl: g });
-  assert.deepEqual(g.calls.map((c) => c.body.text.split("\n")[0]), ["🌙 Evening review", "📅 Week in review"]);
+  assert.deepEqual(g.calls.map((c) => c.body.text.split("\n")[0]), ["🌙 Evening review", "📅 Week in review", "🌙 Daily check-in (3 taps, 20 seconds)"]);
   assert.equal(bkkClock(at("2030-01-06", 21, 30)).dow, 0);
 });
 

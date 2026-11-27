@@ -207,8 +207,10 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
       `<button type="button" class="chip ${ck.sleep_hours != null && (h === 9 ? ck.sleep_hours >= 9 : h === 5 ? ck.sleep_hours <= 5 : ck.sleep_hours === h) ? "active" : ""}" data-ck="sleep_hours" data-v="${h}">${h === 5 ? "≤5" : h === 9 ? "9+" : h}h</button>`).join("")}</div></div>`;
     const water = `<div class="ck-row"><span class="why">Water</span><div class="stepper"><button type="button" class="icon-btn" data-water="-1" aria-label="One glass less">−</button>
       <strong>${ck.water ?? 0}</strong><span class="why">glass${ck.water === 1 ? "" : "es"}</span><button type="button" class="icon-btn" data-water="1" aria-label="One more glass">+</button></div></div>`;
+    const exercise = `<div class="ck-row"><span class="why">Exercise</span><div class="chips scale" role="group" aria-label="Exercised today">${[[1, "Yes"], [0, "No"]].map(([v, l]) =>
+      `<button type="button" class="chip ${ck.exercise === v ? "active" : ""}" data-ck="exercise" data-v="${v}" aria-pressed="${ck.exercise === v}">${l}</button>`).join("")}</div></div>`;
     $("#ckBody").innerHTML = part === "am" ? sleep + scaleRow("sleep_quality", QUALITY, "Sleep quality") + scaleRow("energy_am", LEVEL, "Energy")
-      : scaleRow("mood", MOOD, "Mood") + scaleRow("energy", LEVEL, "Energy") + water;
+      : scaleRow("mood", MOOD, "Mood") + scaleRow("energy", LEVEL, "Energy") + exercise + water;
     const amDone = ck.sleep_hours != null && ck.energy_am, pmDone = ck.mood && ck.energy;
     $("#ckState").textContent = amDone && pmDone ? "Both done today" : amDone ? "Morning done" : pmDone ? "Evening done" : "";
   }

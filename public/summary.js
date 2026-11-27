@@ -88,7 +88,8 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
           <div><span>Sleep</span><strong>${w.sleep_avg ?? "–"}h</strong><small>${esc(change(w.sleep_avg, w.sleep_prev_avg))}</small></div>
           <div><span>Energy</span><strong>${w.energy_avg ?? "–"}/5</strong><small>${esc(change(w.energy_avg, w.energy_prev_avg))}</small></div>
           <div><span>Mood</span><strong>${w.checkin_mood_avg ?? "–"}/5</strong><small>${esc(change(w.checkin_mood_avg, w.checkin_mood_prev_avg))}</small></div>
-          <div><span>Water</span><strong>${w.water_avg ?? "–"}</strong><small>glasses a day</small></div></div>
+          <div><span>Water</span><strong>${w.water_avg ?? "–"}</strong><small>glasses a day</small></div>
+          <div><span>Exercise</span><strong>${w.exercise_days ?? 0}/7</strong><small>${esc(change(w.exercise_days, w.exercise_prev_days))}</small></div></div>
           <div class="ck-week" aria-label="Energy each day this week">${w.checkins.map((c) => { const e = c.energy_am || c.energy; return `<div class="cw"><i style="height:${e ? e * 20 : 4}%"></i><small>${esc(fmt(c.day).split(" ")[0])}</small></div>`; }).join("")}</div>
           <p class="why">Checked in on ${w.checkin_days} of 7 days · bar = energy (1–5)</p>` : `<p class="why">No check-ins this week. It's on Today: 3 taps in the morning, 3 in the evening.</p>`}</div>
       <div class="card"><h2 class="card-title">Bills</h2>
