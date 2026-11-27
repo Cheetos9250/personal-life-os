@@ -17,6 +17,8 @@ export const checkinPart = (ms = Date.now()) => (new Date(ms + 7 * 3600e3).getUT
 export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   const $ = (s) => document.querySelector(s);
   const fail = (e) => { if (!isLocked() && e?.code !== "stale_session") toast(e.message); };
+  const STAGES = ["raw", "exploring", "building"], STAGE_LABEL = { raw: "Raw", exploring: "Exploring", building: "Building" };
+  const stageOf = (n) => (STAGES.includes(n.stage) ? n.stage : "raw");
   let plan = null, col = "backlog", filter = "", editing = null, ticket = 0, bills = null, ck = null, part = checkinPart(), billTicket = 0;
   const fresh = () => { const t = ++ticket; return () => t === ticket && !isLocked(); };
 
@@ -60,7 +62,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     if (!plan) return;
     renderStudy();
     $("#planInbox").innerHTML = plan.inbox.map((n) => `<li data-note="${esc(n.id)}"><span class="note-text">${esc(n.text)}</span>
-        <span class="acts"><button type="button" class="btn small ghost" data-note-act="task">To task</button><button type="button" class="btn small quiet" data-note-act="done">Sorted</button><button type="button" class="btn small quiet" data-note-act="delete" aria-label="Delete">Delete</button></span></li>`).join("")
+        <span class="acts"><button type="button" class="btn small quiet stage ${esc(stageOf(n))}" data-note-act="stage" data-stage="${esc(stageOf(n))}" aria-label="Idea stage: ${esc(stageOf(n))}. Tap to move on">${esc(STAGE_LABEL[stageOf(n)])}</button><button type="button" class="btn small ghost" data-note-act="task">To task</button><button type="button" class="btn small quiet" data-note-act="done">Sorted</button><button type="button" class="btn small quiet" data-note-act="delete" aria-label="Delete">Delete</button></span></li>`).join("")
       || `<li class="empty-row">Inbox is empty. Throw anything in here and sort it later.</li>`;
     $("#planInboxCount").textContent = plan.inbox.length ? `(${plan.inbox.length})` : "";
     const active = plan.projects.filter((p) => p.status === "active");
@@ -95,7 +97,8 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     const id = encodeURIComponent(b.closest("[data-note]").dataset.note), a = b.dataset.noteAct;
     b.disabled = true;
     try {
-      if (a === "task") { await send(`/api/plan/inbox/${id}/task`, "POST", { project_id: filter || null }); toast("Moved to Backlog"); }
+      if (a === "stage") { const i = STAGES.indexOf(b.dataset.stage); await send(`/api/plan/inbox/${id}/stage`, "POST", { stage: STAGES[(i + 1) % STAGES.length] }); }
+      else if (a === "task") { await send(`/api/plan/inbox/${id}/task`, "POST", { project_id: filter || null }); toast("Moved to Backlog"); }
       else if (a === "done") await send(`/api/plan/inbox/${id}/done`, "POST", {});
       else await send(`/api/plan/inbox/${id}`, "DELETE", {});
     } catch (err) { fail(err); b.disabled = false; }

@@ -19,6 +19,7 @@ const scale = (v) => (v === null ? null : Number.isInteger(v) && v >= 1 && v <= 
 // Board columns over the existing task statuses (paused tasks sit in Backlog).
 export const COLUMN = { todo: "backlog", paused: "backlog", in_progress: "doing", done: "done" };
 const TO_STATUS = { backlog: "todo", doing: "in_progress", done: "done" };
+export const INBOX_STAGES = ["raw", "exploring", "building"];
 export const CYCLES = ["weekly", "monthly", "yearly"];
 
 const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); // m is 0-based
@@ -74,7 +75,7 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
   if (p[1] === "plan") {
     const planOut = async () => {
       const [inbox, projects, goals, tasks] = await Promise.all([
-        all("SELECT id, text, created_at FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL ORDER BY created_at DESC LIMIT 200", email),
+        all("SELECT id, text, stage, created_at FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL ORDER BY created_at DESC LIMIT 200", email),
         all("SELECT id, name, goal_id, status, created_at FROM projects WHERE user_email=? AND deleted_at IS NULL ORDER BY status='active' DESC, created_at", email),
         all("SELECT id, title FROM goals WHERE user_email=? AND deleted_at IS NULL AND status='active' ORDER BY created_at", email),
         // Open tasks, plus Done from the last 14 days so the Done column stays short.
@@ -134,6 +135,13 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
         ]);
         await log("user", "inbox_to_task", "task", id);
         return J(await planOut(), 201);
+      }
+      if (p[4] === "stage" && method === "POST") {
+        const st = String(body.stage ?? "");
+        if (!INBOX_STAGES.includes(st)) return err(400, "invalid_stage", "Stage must be raw, exploring or building.");
+        await run("UPDATE inbox_notes SET stage=? WHERE id=? AND user_email=?", st, n.id, email);
+        await log("user", "inbox_stage", "inbox_note", n.id);
+        return J(await planOut());
       }
       if (p[4] === "done" && method === "POST") {
         await run("UPDATE inbox_notes SET processed_at=? WHERE id=? AND user_email=?", nowIso(), n.id, email);
