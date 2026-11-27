@@ -166,6 +166,22 @@
         </form>
       </div>
 
+      <div class="card savings-card">
+        <h2 class="card-title">Savings goals <small id="savingsTotal"></small></h2>
+        <ul class="bars savings-list" id="savingsList"></ul>
+        <p class="why" id="savingsNote"></p>
+        <details class="bill-add"><summary>Add a goal</summary>
+          <form id="savingsForm" class="bill-form">
+            <label>Name <input type="text" id="savingsName" maxlength="60" autocomplete="off" placeholder="e.g. Tuition" required></label>
+            <label>Target (THB) <input type="text" inputmode="decimal" id="savingsTarget" maxlength="12" autocomplete="off" required></label>
+            <label>Deadline (optional) <input type="date" id="savingsDeadline"></label>
+            <label>Already saved (optional) <input type="text" inputmode="decimal" id="savingsStart" maxlength="12" autocomplete="off"></label>
+            <button type="submit" class="btn">Add goal</button>
+          </form>
+        </details>
+        <p class="why">Money you put in a goal is only a note here. It is not an expense and does not change your balances.</p>
+      </div>
+
       <div class="card bills-card">
         <h2 class="card-title">Bills &amp; subscriptions <small id="billTotal"></small></h2>
         <ul class="plain bill-list" id="billList"></ul>
