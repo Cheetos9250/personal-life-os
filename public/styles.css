@@ -486,3 +486,7 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .heat i.h2 { background: color-mix(in srgb, var(--ink) 50%, var(--paper)); }
 .heat i.h3 { background: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
 .heat i.h4 { background: var(--ink); }
+/* inbox idea stage chip */
+.acts .btn.stage { font-weight: 800; }
+.acts .btn.stage.exploring { border-style: dashed; }
+.acts .btn.stage.building { background: var(--ink); color: var(--paper); }
