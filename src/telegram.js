@@ -6,6 +6,7 @@ import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
 import { googleView } from "./googlefeed.js";
+import { systemStatus, statusAlertLines } from "./status.js";
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 export const tgConfigured = (env) => typeof env.TELEGRAM_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_BOT_TOKEN);
@@ -102,6 +103,17 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
   if (c.hour >= 21) {
     await once(`digest:evening:${c.day}`, digest("evening"));
     if (c.dow === 0) await once(`digest:week:${c.day}`, digest("week"));
+  }
+  // System check once an hour (the :45 tick, 07:45-22:45): one message per broken part per day.
+  if (c.hour >= 7 && c.hour < 23 && new Date(now).getUTCMinutes() >= 45) {
+    try {
+      const down = [];
+      for (const a of statusAlertLines(await systemStatus(env, email, { now, fetchImpl }))) if (await claim(db, email, `status:${a.key}:${c.day}`)) down.push(a);
+      if (down.length) {
+        try { await tgSend(env, chat, `🩺 System check\n${down.map((a) => a.text).join("\n")}\nDetails: Life OS › Settings › System status.`, fetchImpl); sent.push(...down.map((a) => `status:${a.key}`)); }
+        catch (e) { for (const a of down) await release(db, email, `status:${a.key}:${c.day}`).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
+      }
+    } catch (e) { console.error("status_check_failed", e?.message); }
   }
   if (c.hour >= 7) {
     const fresh = [];
