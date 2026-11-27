@@ -1,4 +1,4 @@
-// Discount code wallet: store codes with expiry, mark used, remind before they expire.
+// Discount code wallet: store codes (and in-app vouchers with no code) with expiry, mark used, remind before they expire.
 // Every query is scoped to the signed-in user. Code values are never written to the activity log or to Telegram.
 const nowIso = () => new Date().toISOString();
 const uid = () => `cpn_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
@@ -11,10 +11,15 @@ const validDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) &
 const text = (v, n) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, n);
 export const MAX_COUPONS = 300;
 export const REMIND_STAGES = [7, 3, 1, 0];
+/** In-app voucher platforms. `link` is where "Open app" goes: the shop's own https page, which opens the app on iPad when it is installed. */
+export const PLATFORMS = { shopee: { label: "Shopee", link: "https://shopee.co.th/" }, tiktok: { label: "TikTok", link: "https://www.tiktok.com/" },
+  lazada: { label: "Lazada", link: "https://www.lazada.co.th/" }, other: { label: "Other", link: null } };
 
 export const couponView = (c, today = bkkDay()) => {
   const days = c.expires_on ? daysBetween(today, c.expires_on) : null;
-  return { id: c.id, store: c.store, code: c.code, description: c.description, expires_on: c.expires_on, link: c.link, note: c.note,
+  const inApp = !c.code && !!c.platform;
+  return { id: c.id, store: c.store, code: c.code, description: c.description, expires_on: c.expires_on, link: c.link || (inApp ? PLATFORMS[c.platform]?.link ?? null : null), note: c.note,
+    in_app: inApp, platform: c.platform || null, discount: c.discount || null, min_spend: c.min_spend ?? null,
     used_at: c.used_at, days_left: days,
     state: c.status === "used" ? "used" : days != null && days < 0 ? "expired" : days != null && days <= 7 ? "expiring" : "unused" };
 };
@@ -22,13 +27,16 @@ export const couponView = (c, today = bkkDay()) => {
 /** The reminder stage (7, 3, 1 or 0 days) an unused code is in today, or null. */
 export const remindStage = (days) => (days == null || days < 0 ? null : REMIND_STAGES.find((s, i) => days <= s && (REMIND_STAGES[i + 1] === undefined || days > REMIND_STAGES[i + 1])) ?? null);
 
-/** Telegram reminders: one per code, per expiry date and stage. Names only, never the code itself. */
+const when = (days) => (days === 0 ? "expires today" : `expires in ${days} day${days === 1 ? "" : "s"}`);
+/** Telegram reminders: one per code or voucher, per expiry date and stage. Names only, never the code itself. */
 export async function couponReminders(db, email, today = bkkDay()) {
   const rows = (await db.prepare("SELECT * FROM coupons WHERE user_email=? AND deleted_at IS NULL AND status='unused' AND expires_on IS NOT NULL AND expires_on>=? AND expires_on<=?")
     .bind(email, today, new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10)).all()).results;
   return rows.map((c) => ({ c, days: daysBetween(today, c.expires_on) })).filter((x) => remindStage(x.days) != null).map(({ c, days }) => ({
     key: `coupon:${c.id}:${c.expires_on}:${remindStage(days)}`,
-    text: `🏷️ Code for ${c.store}${c.description ? ` (${c.description})` : ""} ${days === 0 ? "expires today" : `expires in ${days} day${days === 1 ? "" : "s"}`}. Open Life OS → Money → Discount codes.` }));
+    text: !c.code && c.platform
+      ? `🏷️ ${c.store} voucher${c.description || c.discount ? ` (${c.description || c.discount})` : ""} ${when(days)}. Open the ${c.store} app → My vouchers. (Life OS → Money → Discount codes)`
+      : `🏷️ Code for ${c.store}${c.description ? ` (${c.description})` : ""} ${when(days)}. Open Life OS → Money → Discount codes.` }));
 }
 
 export async function handleCouponsApi(db, email, method, p, body, log = async () => {}) {
@@ -45,15 +53,22 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
     return { today, coupons: items, usable: items.filter((c) => c.state === "unused" || c.state === "expiring").length, expiring: items.filter((c) => c.state === "expiring").length };
   };
   const clean = (b, cur = {}) => {
-    const store = b.store !== undefined ? text(b.store, 60) : cur.store;
+    const platform = b.platform !== undefined ? (String(b.platform ?? "").trim().toLowerCase() || null) : cur.platform ?? null;
+    if (platform && !PLATFORMS[platform]) return { error: "Platform must be shopee, tiktok, lazada or other." };
+    const store = (b.store !== undefined ? text(b.store, 60) : cur.store) || (platform ? PLATFORMS[platform].label : "");
     if (!store) return { error: "Give the store or brand a name (up to 60 characters)." };
-    const code = b.code !== undefined ? String(b.code ?? "").trim().slice(0, 80) : cur.code;
-    if (!code || /\s/.test(code)) return { error: "Enter the code with no spaces (up to 80 characters)." };
+    const code = b.code !== undefined ? String(b.code ?? "").trim().slice(0, 80) : cur.code ?? "";
+    // A code is needed unless this is an in-app voucher (a platform is chosen): those live in the shop's app and have nothing to copy.
+    if (code ? /\s/.test(code) : !platform) return { error: platform ? "A code cannot contain spaces." : "Enter the code with no spaces (up to 80 characters), or choose a platform for an in-app voucher." };
     const expires = b.expires_on !== undefined ? (b.expires_on || null) : cur.expires_on ?? null;
     if (expires && !validDay(expires)) return { error: "Invalid expiry date." };
     let link = b.link !== undefined ? (String(b.link ?? "").trim() || null) : cur.link ?? null;
     if (link && !(/^https?:\/\/[^\s]+$/i.test(link) && link.length <= 300)) return { error: "The link must start with http:// or https://." };
-    return { store, code, expires, link, description: b.description !== undefined ? (text(b.description, 120) || null) : cur.description ?? null,
+    const rawMin = b.min_spend !== undefined ? b.min_spend : cur.min_spend;
+    const minSpend = rawMin === null || rawMin === undefined || rawMin === "" ? null : Number(rawMin);
+    if (minSpend !== null && !(Number.isInteger(minSpend) && minSpend >= 0 && minSpend <= 1000000)) return { error: "Minimum spend must be a whole number of baht." };
+    const discount = b.discount !== undefined ? (text(b.discount, 60) || null) : cur.discount ?? null;
+    return { store, code, platform, discount, minSpend, expires, link, description: b.description !== undefined ? (text(b.description, 120) || null) : cur.description ?? null,
       note: b.note !== undefined ? (text(b.note, 200) || null) : cur.note ?? null };
   };
   if (!p[2] && method === "GET") return J(await out());
@@ -62,8 +77,8 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
     const n = await first("SELECT COUNT(*) AS n FROM coupons WHERE user_email=? AND deleted_at IS NULL", email);
     if (n.n >= MAX_COUPONS) return err(400, "too_many", `Up to ${MAX_COUPONS} codes.`);
     const id = uid(), t = nowIso();
-    await run("INSERT INTO coupons (id,user_email,store,code,description,expires_on,link,note,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'unused',?,?)",
-      id, email, c.store, c.code, c.description, c.expires, c.link, c.note, t, t);
+    await run("INSERT INTO coupons (id,user_email,store,code,description,expires_on,link,note,platform,discount,min_spend,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unused',?,?)",
+      id, email, c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, t, t);
     await log("user", "coupon_create", "coupon", id);
     return J(await out(), 201);
   }
@@ -76,8 +91,8 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
       if (!["unused", "used"].includes(body.status)) return err(400, "invalid_coupon", "Status must be unused or used.");
       if (body.status !== row.status) { status = body.status; usedAt = status === "used" ? nowIso() : null; }
     }
-    await run("UPDATE coupons SET store=?, code=?, description=?, expires_on=?, link=?, note=?, status=?, used_at=?, updated_at=? WHERE id=? AND user_email=?",
-      c.store, c.code, c.description, c.expires, c.link, c.note, status, usedAt, nowIso(), row.id, email);
+    await run("UPDATE coupons SET store=?, code=?, description=?, expires_on=?, link=?, note=?, platform=?, discount=?, min_spend=?, status=?, used_at=?, updated_at=? WHERE id=? AND user_email=?",
+      c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, status, usedAt, nowIso(), row.id, email);
     await log("user", status !== row.status ? `coupon_${status}` : "coupon_edit", "coupon", row.id);
     return J(await out());
   }

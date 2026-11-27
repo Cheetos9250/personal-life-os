@@ -196,9 +196,12 @@
         <ul class="plain cpn-list" id="cpnList"></ul>
         <details class="bill-add"><summary>Add a code</summary>
           <form id="cpnForm" class="bill-form">
-            <label>Store or brand <input type="text" id="cpnStore" maxlength="60" autocomplete="off" required></label>
-            <label>Code <input type="text" id="cpnCode" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-            <label>Discount <input type="text" id="cpnDesc" maxlength="120" autocomplete="off" placeholder="e.g. 10% off"></label>
+            <label>In-app voucher from <select id="cpnPlatform"><option value="">No, it has a code</option><option value="shopee">Shopee</option><option value="tiktok">TikTok</option><option value="lazada">Lazada</option><option value="other">Other app</option></select></label>
+            <label>Store or brand <input type="text" id="cpnStore" maxlength="60" autocomplete="off" placeholder="Optional for in-app vouchers"></label>
+            <label>Code <input type="text" id="cpnCode" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave empty for in-app vouchers"></label>
+            <label>Title <input type="text" id="cpnDesc" maxlength="120" autocomplete="off" placeholder="e.g. 10% off"></label>
+            <label>Discount <input type="text" id="cpnDiscount" maxlength="60" autocomplete="off" placeholder="e.g. free shipping, ลด 40"></label>
+            <label>Min spend (฿) <input type="number" id="cpnMin" min="0" max="1000000" step="1" inputmode="numeric"></label>
             <label>Expires <input type="date" id="cpnExpires"></label>
             <label>Link <input type="url" id="cpnLink" maxlength="300" autocomplete="off" placeholder="https://"></label>
             <label>Note <input type="text" id="cpnNote" maxlength="200" autocomplete="off"></label>

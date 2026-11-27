@@ -3,7 +3,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
-import { findCodes, ingestCodes } from "./couponfind.js";
+import { findCodes, ingestCodes, findVoucher, ingestVouchers } from "./couponfind.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -108,9 +108,9 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     const left = (await db.prepare("SELECT COUNT(*) AS n FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL").bind(email).first()).n - notes.length;
     return left > 0 ? say(env, chat, `…and ${left} more in the app (Plan › Quick Inbox).`, fetchImpl) : null;
   }
-  if (cmd === "code" || cmd === "coupon") {
+  if (cmd === "code" || cmd === "coupon" || cmd === "voucher") {
     const body = text.replace(/^\/\w+(@\w+)?\s*/, "");
-    if (!body) return say(env, chat, "🏷️ Paste or forward a promo message after /code, or just send it. I look for a code, store, discount and expiry.", fetchImpl);
+    if (!body) return say(env, chat, "🏷️ Paste or forward a promo message after /code, or just send it. I look for a code, store, discount and expiry.\nNo code (a Shopee/TikTok/Lazada voucher in the app)? Send e.g. /voucher shopee ส่งฟรี ลด 40 หมด 30/11", fetchImpl);
     return saveCodes(env, db, email, chat, body, m, fetchImpl, true);
   }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
@@ -140,6 +140,8 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
 async function saveCodes(env, db, email, chat, text, m, fetchImpl, explicit) {
   const cands = findCodes(text, { from: m.forward_origin?.sender_user?.first_name || m.forward_origin?.chat?.title || m.forward_sender_name || m.forward_from_chat?.title || "" });
   if (!cands.length) {
+    const v = findVoucher(text, { explicit });
+    if (v) return saveVoucher(env, db, email, chat, v, fetchImpl);
     if (explicit) await say(env, chat, "I couldn't find a code in that. A code usually follows words like \"code\", \"coupon\", \"voucher\" or \"โค้ด\". Add it in the app: Money › Discount codes.", fetchImpl);
     return explicit;
   }
@@ -148,6 +150,16 @@ async function saveCodes(env, db, email, chat, text, m, fetchImpl, explicit) {
   const lines = r.added.map((c) => `• ${c.store}${c.description ? ` · ${c.description}` : ""}${c.expires_on ? ` · expires ${c.expires_on}` : " · no expiry found"}`);
   await say(env, chat, `🏷️ Saved ${r.added.length} code${r.added.length === 1 ? "" : "s"} to Money › Discount codes:\n${lines.join("\n")}${r.skipped ? `\n(${r.skipped} already saved)` : ""}`, fetchImpl,
     r.added.slice(0, 4).map((c, i) => ({ text: `↩️ Undo ${c.store}`.slice(0, 30), callback_data: `v:${c.id}` })));
+  return true;
+}
+
+/** An in-app voucher with no code ("shopee ส่งฟรี ลด 40 หมด 30/11"). Typed or forwarded text only: nothing is read from the shop's app. */
+async function saveVoucher(env, db, email, chat, v, fetchImpl) {
+  const r = await ingestVouchers(db, email, [v]);
+  if (!r.added.length) { await say(env, chat, "↩️ That voucher is already in your wallet. Skipped.", fetchImpl); return true; }
+  const c = r.added[0];
+  await say(env, chat, `🏷️ Saved ${c.store} voucher (no code, open the app) to Money › Discount codes:\n• ${[c.discount, c.min_spend != null ? `min ฿${c.min_spend}` : null].filter(Boolean).join(" · ")}${c.expires_on ? ` · expires ${c.expires_on}` : " · no expiry found"}`, fetchImpl,
+    [{ text: `↩️ Undo ${c.store}`.slice(0, 30), callback_data: `v:${c.id}` }]);
   return true;
 }
 
