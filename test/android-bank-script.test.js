@@ -9,7 +9,7 @@ const FX = JSON.parse(readFileSync(new URL("./fixtures/bank-notifications.json",
 const SCRIPT = new URL("../public/android/lifeos-bank.py", import.meta.url).pathname;
 const hasPy = spawnSync("python3", ["--version"]).status === 0;
 const py = (code, input) => {
-  const r = spawnSync("python3", ["-I", "-c", `import importlib.util,json,sys\ns=importlib.util.spec_from_file_location('m',${JSON.stringify(SCRIPT)});m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\n${code}`], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+  const r = spawnSync("python3", ["-I", "-B", "-c", `import importlib.util,json,sys\ns=importlib.util.spec_from_file_location('m',${JSON.stringify(SCRIPT)});m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\n${code}`], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 };
