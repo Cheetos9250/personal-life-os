@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const ORIGIN = "https://personal-life-os-staging.test.workers.dev";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/opps.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
 
 function mockResponse(status=200, headers={}) {
   const h=new Headers(headers);
@@ -113,5 +113,5 @@ test("PWA: activation only removes old plos shell caches, not unrelated caches",
   await h.caches.open("other-app-private");
   await h.fire("activate");
   assert.deepEqual(h.deletions,["plos-shell-v6"]);
-  assert.deepEqual(await h.caches.keys(),["plos-shell-v21","other-app-private"]);
+  assert.deepEqual(await h.caches.keys(),["plos-shell-v22","other-app-private"]);
 });
