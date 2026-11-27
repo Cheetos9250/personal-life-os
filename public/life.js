@@ -62,6 +62,17 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
         return `<button type="button" class="dot ${on ? "on" : ""} ${isToday ? "today" : ""}" data-check="${esc(day)}" aria-pressed="${on}" aria-label="${esc(fmtDay(day))}${on ? " done" : ""}"><span>${DOW[new Date(`${day}T12:00:00Z`).getUTCDay()]}</span></button>`; }).join("")}
         <button type="button" class="btn small quiet" data-habit-del>Remove</button></div></li>`).join("")
       || `<li class="empty">No habits yet. Add one above, e.g. drink 2L water, sleep before 23:00.</li>`;
+    renderHeat(d.heat);
+  }
+  // Heatmap: 12 weeks, one square a day, shade = share of habits done that day.
+  function renderHeat(h) {
+    const box = $("#habitHeat"); if (!box) return;
+    if (!h || !h.total) { box.innerHTML = ""; return; }
+    const lvl = (n) => (!n ? 0 : Math.min(4, Math.ceil((n / h.total) * 4)));
+    const pad = new Date(`${h.days[0]}T12:00:00Z`).getUTCDay(), active = h.counts.filter(Boolean).length;
+    box.innerHTML = `<h3>Last 12 weeks</h3><div class="heat" role="img" aria-label="Habit heatmap: ${active} of ${h.days.length} days with at least one habit done">`
+      + h.days.map((day, i) => `<i class="h${lvl(h.counts[i])}" title="${esc(fmtDay(day))}: ${h.counts[i]} of ${h.total}"${i === 0 ? ` style="grid-row:${pad + 1}"` : ""}></i>`).join("")
+      + `</div><p class="note">${active} active days · darker = more habits done</p>`;
   }
   async function loadHabits() { const ok = fresh(); const d = await api("/api/habits"); if (ok()) renderHabits(d); }
   $("#habitForm").addEventListener("submit", async (e) => {

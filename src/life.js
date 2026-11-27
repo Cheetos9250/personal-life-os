@@ -22,6 +22,14 @@ const MAX_PHOTO = 1_500_000; // data URL characters (~1.1 MB JPEG); the client s
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /** Current streak (ending today, or yesterday if today is not ticked yet) and best streak. */
+/** Habit heatmap: for the last `weeks` weeks (ending today), how many habits were done each day. Pure. */
+export function heatmap(daysPerHabit, today, weeks = 12) {
+  const n = weeks * 7, days = Array.from({ length: n }, (_, i) => addDays(today, i - (n - 1)));
+  const idx = new Map(days.map((d, i) => [d, i])), counts = new Array(n).fill(0);
+  for (const list of daysPerHabit) for (const d of new Set(list)) { const i = idx.get(d); if (i !== undefined) counts[i]++; }
+  return { days, counts, total: daysPerHabit.length };
+}
+
 export function streaks(days, today) {
   const set = new Set(days);
   let cur = 0, d = set.has(today) ? today : addDays(today, -1);
@@ -55,7 +63,7 @@ export async function handleLifeApi(db, email, method, p, body, url, log = async
       const by = new Map();
       for (const c of checks) { if (!by.has(c.habit_id)) by.set(c.habit_id, []); by.get(c.habit_id).push(c.day); }
       const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-      return { today, week, habits: habits.map((h) => {
+      return { today, week, heat: heatmap(habits.map((h) => by.get(h.id) || []), today), habits: habits.map((h) => {
         const days = by.get(h.id) || [];
         return { id: h.id, name: h.name, done: week.filter((d) => days.includes(d)), ...streaks(days, today) };
       }) };
