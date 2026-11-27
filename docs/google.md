@@ -57,6 +57,19 @@ Setup (iPad, Safari):
 The token can only read `GET /api/backup-export`. If it leaks: change the GitHub secret, deploy, update the Script property.
 The file holds all your data in plain JSON inside your own Drive, like Settings → Download all data.
 
+## Restore from a Drive backup
+Needs a computer (the university PC works) with Node 22+ and this repo; wrangler asks you to sign in to Cloudflare.
+1. Google Drive → folder "Life OS + Study OS backups" → download the `ecosystem-backup-….json` you want (older ones: Drive trash, 30 days).
+2. `node scripts/restore-from-backup.mjs backup.json --check` → row count per table. Nothing is written.
+3. `node scripts/restore-from-backup.mjs backup.json restore.sql --study study.json` → `restore.sql` (Life OS) and `study.json` (Study OS part).
+4. **Safest:** first load into a NEW database to look at it: `npx wrangler d1 create plos-restore-test`, then `npx wrangler d1 execute plos-restore-test --remote --file restore.sql`.
+   Real database (ask first, see the production runbook): `npx wrangler d1 execute plos-db --remote --file restore.sql`.
+5. `restore.sql` only adds or overwrites rows by id (INSERT OR REPLACE). It never deletes rows that are not in the file, and running it twice is safe.
+6. Delete `backup.json`, `restore.sql`, `study.json` afterwards: they are plain text with all your data.
+
+Limits: a single row over ~100 KB (a big skin photo) can be refused by D1. The Study OS part is the read-only export (tables for reading: questions, answers, notes, tasks, grades, exams), not a file the app can load.
+To bring Study OS progress back into the app use its own tools: Cloud sync (sign in on the device), or `progress-restore.html` with a JSON from **Back up now**. Study data that was never synced and not backed up on that device is not in this file.
+
 ## Check
 ```bash
 curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/google-sync \
