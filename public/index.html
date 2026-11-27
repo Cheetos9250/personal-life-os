@@ -166,6 +166,20 @@
         </form>
       </div>
 
+      <div class="card budgets-card">
+        <h2 class="card-title">Monthly budgets <small id="budgetTotal"></small></h2>
+        <ul class="bars budget-list" id="budgetList"></ul>
+        <p class="why" id="budgetNote"></p>
+        <details class="bill-add"><summary>Set a budget</summary>
+          <form id="budgetForm" class="bill-form">
+            <label>Category <select id="budgetCategory"></select></label>
+            <label>Limit per month (THB) <input type="text" inputmode="decimal" id="budgetLimit" maxlength="10" autocomplete="off" required></label>
+            <button type="submit" class="btn">Save budget</button>
+          </form>
+        </details>
+        <p class="why">Life OS warns you on Telegram when a category reaches 80% and again at 100%.</p>
+      </div>
+
       <div class="card bills-card">
         <h2 class="card-title">Bills &amp; subscriptions <small id="billTotal"></small></h2>
         <ul class="plain bill-list" id="billList"></ul>
