@@ -16,6 +16,7 @@ import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
+import { handleNewsApi, runNews } from "./news.js";
 import { systemStatus } from "./status.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
@@ -35,6 +36,7 @@ const nowIso = () => new Date().toISOString();
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "*/15 * * * *") ctx.waitUntil(runNotifications(env, ownerEmail(env), { ctx }).then((r) => console.log("notify", JSON.stringify(r))).catch((e) => console.error("notify_failed", e?.reason || e?.message)));
+    if (event.cron === "*/15 * * * *") ctx.waitUntil(runNews(env, ownerEmail(env), { ctx }).then((r) => console.log("news", JSON.stringify(r))).catch((e) => console.error("news_failed", e?.message)));
     if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
     if (event.cron === "15 0 * * *")
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
@@ -352,6 +354,9 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Clip library ----
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
 
+  // ---- Daily news digest: list, refresh, thumbs, topic weights, settings ----
+  if (p[1] === "news") return handleNewsApi(db, auth.email, env, method, p, body, { fetch: deps.fetch });
+
   // ---- Telegram notifications (status, connect, test) ----
   if (p[1] === "status" && !p[2] && method === "GET") return J(await systemStatus(env, auth.email, { fetchImpl: deps.fetch || fetch }));
   if (p[1] === "telegram") return handleTelegramApi(db, auth.email, env, method, p, { fetch: deps.fetch, origin: url.origin });
@@ -388,7 +393,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
       "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins"])
+      "inbox_notes", "projects", "bills", "checkins", "news_items", "news_prefs"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
