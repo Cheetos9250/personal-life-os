@@ -1,9 +1,14 @@
 name: Test and Deploy
 
+# Actions minutes are limited: tests run once per PR (not again on the push to main, because a
+# deploy is a manual run that tests first), docs-only PRs are skipped and a newer push cancels
+# the older PR run. A production deploy run is never cancelled.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "eval/**"
   workflow_dispatch:
     inputs:
       deploy_production:
@@ -16,17 +21,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'workflow_dispatch' && 'deploy-production' || format('test-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm test
 
@@ -55,6 +62,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
 
       - name: Require Cloudflare credentials
