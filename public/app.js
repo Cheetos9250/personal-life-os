@@ -6,6 +6,7 @@ import { initClipsUI } from "./clips.js";
 import { initLifeUI } from "./life.js";
 import { initSummaryUI } from "./summary.js";
 import { initPlanUI } from "./plan.js";
+import { initWeekUI } from "./week.js";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const thb = (n) => `฿${Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -52,7 +53,7 @@ function show(v, lifeTab) {
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
+  else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); weekUI.load().catch(quiet); }
   else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
@@ -225,7 +226,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   clipsUI.clear();
   lifeUI.clear();
   summaryUI.clear();
-  planUI.clear();
+  planUI.clear(); weekUI.clear();
   const stop = document.getElementById("setStop");
   if (stop) stop.checked = false;
   for (const id of ["stopBadge","inboxBanner","notionSync","notionWarning"]) {
@@ -556,6 +557,7 @@ const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked 
 const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
 const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
 const planUI = initPlanUI({ api, esc, thb, toast, isLocked: () => loginLocked });
+const weekUI = initWeekUI({ api, esc, toast, isLocked: () => loginLocked });
 const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked, onToday: (t) => planUI.renderToday(t) });
 planUI.onBillPaid(() => { if (view === "finance") loadFinance().catch(quiet); else if (view === "today") summaryUI.loadToday().catch(() => {}); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

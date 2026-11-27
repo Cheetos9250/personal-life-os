@@ -2,7 +2,8 @@
 // app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to.
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
-import { buildSummary } from "./life.js";
+import { buildSummary, addDays } from "./life.js";
+import { checkinStep, EXERCISE_Q, exerciseKeyboard, SLEEP_Q, sleepKeyboard, doneText } from "./checkin-chat.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -158,6 +159,20 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
     await tg(env, "editMessageText", { chat_id: chat, message_id: mid, text }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
   };
+  if (kind === "h") {
+    const step = checkinStep(cq.data);
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
+    if (!step) return;
+    const today = bkkClock().day, sent = Number.isFinite(cq.message.date) ? bkkClock(cq.message.date * 1000).day : today;
+    const day = sent > today ? today : sent < addDays(today, -6) ? today : sent;
+    const r = await handle("PUT", "/api/checkin", { day, ...step.patch });
+    const edit = (text, markup) => tg(env, "editMessageText", { chat_id: chat, message_id: mid, text, ...(markup ? { reply_markup: markup } : {}) }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
+    if (r.status !== 200) return edit(`⚠️ Not saved: ${r.body?.message || "error"}`);
+    if (step.next === "e") return edit(EXERCISE_Q, exerciseKeyboard());
+    if (step.next === "s") return edit(SLEEP_Q, sleepKeyboard());
+    const ck = (r.body?.days || []).find((x) => x.day === day) || r.body?.today_checkin || {};
+    return edit(doneText(ck));
+  }
   if (kind === "c" || kind === "d") {
     const r = await handle("POST", `/api/inbox/${encodeURIComponent(id)}`, { action: kind === "c" ? "confirm" : "discard" });
     if (r.status === 200) return finish(kind === "c" ? "✅ Saved" : "✖ Discarded");

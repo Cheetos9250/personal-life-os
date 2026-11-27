@@ -7,6 +7,9 @@ import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
 import { googleView } from "./googlefeed.js";
 import { systemStatus, statusAlertLines } from "./status.js";
+import { weekReminders } from "./weekplan.js";
+import { weekReviewBlock } from "./weekreview.js";
+import { MOOD_Q, moodKeyboard } from "./checkin-chat.js";
 
 const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 export const tgConfigured = (env) => typeof env.TELEGRAM_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_BOT_TOKEN);
@@ -21,8 +24,8 @@ async function tg(env, method, payload, fetchImpl = fetch) {
 }
 
 /** Plain text only (no Markdown), so nothing in a task title can break the message. */
-export async function tgSend(env, chatId, text, fetchImpl = fetch) {
-  await tg(env, "sendMessage", { chat_id: chatId, text: String(text).slice(0, 3900), disable_web_page_preview: true }, fetchImpl);
+export async function tgSend(env, chatId, text, fetchImpl = fetch, markup) {
+  await tg(env, "sendMessage", { chat_id: chatId, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : {}) }, fetchImpl);
 }
 
 export const linkedChat = async (db, email) => (await db.prepare("SELECT chat_id FROM telegram_link WHERE user_email=?").bind(email).first())?.chat_id || null;
@@ -52,6 +55,7 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
     out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
   }
+  for (const r of await weekReminders(db, email, clock.day).catch(() => [])) out.push(r);
   const g = await googleView(db, email, clock.day, clock.ms).catch(() => null);
   for (const e of g?.upcoming || []) out.push({ key: `gcal:${e.id}:${e.start}`, text: `📅 Soon: ${e.title} at ${new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16)}${e.location ? ` (${e.location})` : ""}` });
   const tasks = (await db.prepare("SELECT id,title FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND substr(due,1,10)=?").bind(email, clock.day).all()).results;
@@ -74,7 +78,7 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
 export async function digestMessage(env, db, email, kind, { today, ctx, fetchImpl = fetch, cacheMinutes = 0 } = {}) {
   const parts = [`${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today, ctx, fetchImpl, cacheMinutes })).text}`];
   if (kind !== "evening") { const study = studyProgressText(await fetchStudyDigest(env, fetchImpl).catch(() => null)); if (study) parts.push(study); }
-  if (kind === "week") parts.push(reviewPrompt());
+  if (kind === "week") { const day = today || bkkClock().day; try { parts.push(await weekReviewBlock(db, email, day)); } catch (e) { console.error("week_review_block_failed", e?.message); } parts.push(reviewPrompt()); }
   return parts.join("\n\n");
 }
 
@@ -103,6 +107,13 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
   if (c.hour >= 21) {
     await once(`digest:evening:${c.day}`, digest("evening"));
     if (c.dow === 0) await once(`digest:week:${c.day}`, digest("week"));
+  }
+  // Daily check-in prompt from 20:00 (once a day, skipped when mood is already filled in); the answers arrive as button taps.
+  if (c.hour >= 20 && c.hour < 23 && await claim(db, email, `checkin:${c.day}`)) {
+    try {
+      if ((await db.prepare("SELECT mood FROM checkins WHERE user_email=? AND day=?").bind(email, c.day).first())?.mood) throw Object.assign(new Error("already"), { skip: true });
+      await tgSend(env, chat, MOOD_Q, fetchImpl, moodKeyboard()); sent.push(`checkin:${c.day}`);
+    } catch (e) { if (!e.skip) { await release(db, email, `checkin:${c.day}`).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); } }
   }
   // System check once an hour (the :45 tick, 07:45-22:45): one message per broken part per day.
   if (c.hour >= 7 && c.hour < 23 && new Date(now).getUTCMinutes() >= 45) {
