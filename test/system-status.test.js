@@ -32,7 +32,7 @@ test("nothing set up: Life OS and the Study site are checked, the rest are 'off'
   const f = net(), st = await systemStatus(env(makeD1()), ME, { fetchImpl: f });
   const s = byId(st);
   assert.equal(s.life_os.state, "ok"); assert.equal(s.study_site.state, "ok");
-  for (const k of ["study_mcp", "study_sync", "telegram", "google"]) assert.equal(s[k].state, "off", k);
+  for (const k of ["study_mcp", "study_sync", "telegram", "google", "github_actions"]) assert.equal(s[k].state, "off", k);
   assert.equal(st.overall, "ok");
   assert.ok(f.calls.every((c) => c.method === "GET"));
 });
@@ -43,7 +43,7 @@ test("all set up and healthy: GET only, /health without the token, /digest with 
   await db.prepare("INSERT INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(ME, "digest:morning:2030-01-02", new Date(now - 3 * 3600000).toISOString()).run();
   const f = net(), st = await systemStatus(env(db, { STUDY_OS_TOKEN: STUDY, STUDY_OS_URL: "https://study.example", TELEGRAM_BOT_TOKEN: TG }), ME, { now, fetchImpl: f });
   const s = byId(st);
-  for (const k of Object.keys(s)) assert.equal(s[k].state, "ok", `${k}: ${s[k].detail}`);
+  for (const k of Object.keys(s).filter((k) => k !== "github_actions")) assert.equal(s[k].state, "ok", `${k}: ${s[k].detail}`);
   assert.match(s.google.detail, /10 min ago/); assert.match(s.telegram.detail, /3 h ago/);
   assert.ok(f.calls.every((c) => c.method === "GET"));
   assert.equal(f.calls.find((c) => c.url.endsWith("/health")).auth, null);
@@ -68,7 +68,7 @@ test("GET /api/status returns the checks", async () => {
   const res = await handleApi(new Request(url), env(db), url, { fetch: net() });
   assert.equal(res.status, 200);
   const body = JSON.parse(await res.text());
-  assert.equal(body.items.length, 6); assert.ok(["ok", "warn", "down"].includes(body.overall));
+  assert.equal(body.items.length, 7); assert.ok(["ok", "warn", "down"].includes(body.overall));
 });
 
 test("hourly check at :45 sends one alert per broken part per day; no alert when all is well", async () => {

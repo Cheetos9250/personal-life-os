@@ -14,7 +14,12 @@ export const STATUS_LABELS = {
   study_site: "Study OS website (GitHub Pages)",
   telegram: "Telegram bot",
   google: "Google Calendar and Gmail sync",
+  github_actions: "GitHub Actions (CI and deploy runs, free minutes)",
 };
+// Optional: secret ACTIONS_STATUS_TOKEN (read-only fine-grained token, see docs/status-github.md) and var STATUS_REPOS ("owner/name,owner/name").
+const DEFAULT_REPOS = ["Cheetos9250/personal-life-os", "Cheetos9250/study-os"];
+const INSTANT_FAIL_MS = 20000;   // a run that failed this fast never really started (no minutes left, billing lock, bad workflow file)
+const RUN_WINDOW_MS = 48 * HOUR;
 
 const ago = (iso, now) => (iso ? now - Date.parse(iso) : null);
 const fmtAgo = (ms) => (ms == null ? "never" : ms < HOUR ? `${Math.max(1, Math.round(ms / 60000))} min ago` : ms < 48 * HOUR ? `${Math.round(ms / HOUR)} h ago` : `${Math.round(ms / (24 * HOUR))} days ago`);
@@ -24,6 +29,56 @@ async function probe(doFetch) {
   const t0 = Date.now(), ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
   try { const res = await doFetch(ac.signal); return { ok: res.ok, status: res.status, ms: Date.now() - t0 }; }
   catch (e) { return { ok: false, status: e?.name === "AbortError" ? "timeout" : "error", ms: Date.now() - t0 }; }
+  finally { clearTimeout(timer); }
+}
+
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const ghHeaders = (token) => ({ accept: "application/vnd.github+json", "user-agent": "personal-life-os-status", "x-github-api-version": "2022-11-28", ...(token ? { authorization: `Bearer ${token}` } : {}) });
+
+/** Pure: how many of the recent finished runs failed instantly. Only counts and times, never run names or commit text. */
+export function instantFailures(runs, now) {
+  const done = (runs || []).filter((r) => r && r.status === "completed" && Date.parse(r.updated_at) >= now - RUN_WINDOW_MS);
+  const instant = done.filter((r) => ["failure", "startup_failure"].includes(r.conclusion)
+    && Date.parse(r.updated_at) - Date.parse(r.run_started_at || r.created_at) < INSTANT_FAIL_MS);
+  return { checked: done.length, instant: instant.length };
+}
+
+/** Pure: Actions minutes used / included from GET /users/{owner}/settings/billing/actions (null when the shape is unknown). */
+export function minutesUsage(b) {
+  const used = Number(b?.total_minutes_used), inc = Number(b?.included_minutes);
+  return Number.isFinite(used) && Number.isFinite(inc) && inc > 0 ? { used, inc, pct: Math.round((used / inc) * 100) } : null;
+}
+
+/** GitHub Actions: failed-instantly runs and (when the token may read billing) free minutes used. GET only. */
+async function githubActionsItem(env, { now, fetchImpl }) {
+  const token = env.ACTIONS_STATUS_TOKEN;
+  if (!token) return { state: "off", detail: "Not set up (ACTIONS_STATUS_TOKEN, optional read-only token)." };
+  const repos = String(env.STATUS_REPOS || DEFAULT_REPOS.join(",")).split(",").map((x) => x.trim()).filter((x) => REPO_RE.test(x));
+  let state = "ok";
+  const parts = [], bump = (s) => { if (s === "down" || (s === "warn" && state === "ok")) state = s; };
+  let alert = false;
+  for (const repo of repos) {
+    const r = await probeJson((signal) => fetchImpl(`https://api.github.com/repos/${repo}/actions/runs?per_page=10`, { headers: ghHeaders(token), signal }));
+    if (!r.ok) { parts.push(`${repo.split("/")[1]}: can't read runs (${r.status})`); bump("warn"); continue; }
+    const f = instantFailures(r.body?.workflow_runs, now);
+    if (f.instant >= 2) { parts.push(`${repo.split("/")[1]}: ${f.instant} runs failed instantly (check free minutes / billing)`); bump("down"); }
+    else if (f.instant === 1) { parts.push(`${repo.split("/")[1]}: 1 run failed instantly`); bump("warn"); }
+  }
+  const owner = (repos[0] || DEFAULT_REPOS[0]).split("/")[0];
+  const b = await probeJson((signal) => fetchImpl(`https://api.github.com/users/${owner}/settings/billing/actions`, { headers: ghHeaders(token), signal }));
+  const u = b.ok ? minutesUsage(b.body) : null;
+  if (u) {
+    parts.push(`${u.used} of ${u.inc} free minutes used (${u.pct}%)`);
+    if (u.pct >= 100) { bump("down"); } else if (u.pct >= 85) { bump("warn"); alert = true; }
+  } else parts.push("free minutes: token can't read billing");
+  return { state, alert, detail: parts.length ? parts.join(" · ") : "No failed runs in the last 2 days." };
+}
+
+/** Like probe, but also returns the parsed JSON body (never throws). */
+async function probeJson(doFetch) {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  try { const res = await doFetch(ac.signal); return { ok: res.ok, status: res.status, body: res.ok ? await res.json().catch(() => null) : null }; }
+  catch (e) { return { ok: false, status: e?.name === "AbortError" ? "timeout" : "error", body: null }; }
   finally { clearTimeout(timer); }
 }
 
@@ -76,11 +131,12 @@ export async function systemStatus(env, email, { now = Date.now(), fetchImpl = f
     // The Apps Script pushes every 15 minutes: 1 hour late is a warning, 6 hours means it stopped.
     add("google", age > 6 * HOUR ? "down" : age > HOUR ? "warn" : "ok", `Last update ${fmtAgo(age)}`);
   }
+  { const g2 = await githubActionsItem(env, { now, fetchImpl }); add("github_actions", g2.state, g2.detail); if (g2.alert) items[items.length - 1].alert = true; }
   const worst = items.some((x) => x.state === "down") ? "down" : items.some((x) => x.state === "warn") ? "warn" : "ok";
   return { checked_at: new Date(now).toISOString(), overall: worst, items };
 }
 
-/** Telegram text for the parts that are down and were not announced today; [] when all is well. */
+/** Telegram text for the parts that are down (or flagged `alert`, e.g. free minutes nearly gone) and were not announced today; [] when all is well. */
 export function statusAlertLines(status) {
-  return status.items.filter((x) => x.state === "down").map((x) => ({ key: x.id, text: `⚠️ ${x.label}: ${x.detail}` }));
+  return status.items.filter((x) => x.state === "down" || x.alert).map((x) => ({ key: x.id, text: `⚠️ ${x.label}: ${x.detail}` }));
 }

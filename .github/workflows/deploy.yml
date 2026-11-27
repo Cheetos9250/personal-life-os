@@ -47,6 +47,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
+      ACTIONS_STATUS_TOKEN: ${{ secrets.ACTIONS_STATUS_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -151,6 +152,11 @@ jobs:
           if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
             printf '%s' "$GOOGLE_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GOOGLE_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GOOGLE_SYNC_TOKEN" | npx wrangler secret put GOOGLE_SYNC_TOKEN
+          fi
+          # Optional read-only GitHub token for System status (Actions runs + free minutes), see docs/status-github.md.
+          if [ -n "$ACTIONS_STATUS_TOKEN" ]; then
+            printf '%s' "$ACTIONS_STATUS_TOKEN" | grep -Eq '^[A-Za-z0-9_]{20,255}$' || { echo "::error::ACTIONS_STATUS_TOKEN looks wrong"; exit 1; }
+            printf '%s' "$ACTIONS_STATUS_TOKEN" | npx wrangler secret put ACTIONS_STATUS_TOKEN
           fi
 
       - name: Smoke test
