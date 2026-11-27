@@ -1,6 +1,6 @@
 // Telegram notifications (send only). The bot token is a Worker secret; the chat is stored in D1 after
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
-import { buildDigest } from "./digest.js";
+import { buildDigest, reviewPrompt } from "./digest.js";
 import { planSummary } from "./plan.js";
 import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
 import { addDays } from "./life.js";
@@ -66,6 +66,18 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
 }
 
 /**
+ * One digest message. The morning and week messages end with a Study OS block (counts from Study OS /digest), added
+ * outside the AI text so the numbers are always exact; if Study OS is off or unreachable the message is sent without it.
+ * The week message (the Sunday weekly review) also ends with three questions; a reply to it is saved to Journal.
+ */
+export async function digestMessage(env, db, email, kind, { today, ctx, fetchImpl = fetch, cacheMinutes = 0 } = {}) {
+  const parts = [`${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today, ctx, fetchImpl, cacheMinutes })).text}`];
+  if (kind !== "evening") { const study = studyProgressText(await fetchStudyDigest(env, fetchImpl).catch(() => null)); if (study) parts.push(study); }
+  if (kind === "week") parts.push(reviewPrompt());
+  return parts.join("\n\n");
+}
+
+/**
  * Called every 15 minutes. Sends at most: the morning digest (07:00-11:59), the evening digest (from 21:00),
  * the week digest (Sunday from 21:00) and one batched reminder message. Date-only items start from 07:00
  * so nothing pings at midnight. A failed send is retried on the next tick.
@@ -85,13 +97,7 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
     try { await tgSend(env, chat, await build(), fetchImpl); sent.push(key); }
     catch (e) { await release(db, email, key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
   };
-  // The morning message ends with a Study OS block (counts from Study OS /digest). It is added here, outside the AI text,
-  // so the numbers are always exact; if Study OS is off or unreachable the message is sent without it.
-  const digest = (kind) => async () => {
-    const text = `${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today: c.day, ctx, fetchImpl })).text}`;
-    const study = kind === "morning" ? studyProgressText(await fetchStudyDigest(env, fetchImpl)) : "";
-    return study ? `${text}\n\n${study}` : text;
-  };
+  const digest = (kind) => () => digestMessage(env, db, email, kind, { today: c.day, ctx, fetchImpl });
   if (c.hour >= 7 && c.hour < 12) await once(`digest:morning:${c.day}`, digest("morning"));
   if (c.hour >= 21) {
     await once(`digest:evening:${c.day}`, digest("evening"));
