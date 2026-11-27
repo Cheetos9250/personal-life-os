@@ -14,6 +14,7 @@ import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
 import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
+import { snapshotBills } from "./subs.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
@@ -27,6 +28,7 @@ const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_E
 import { handleGemini } from "./gemini.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
+const bkkMonthNow = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 const err = (status, code, message) => J({ error: code, message }, status);
@@ -36,6 +38,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "*/15 * * * *") ctx.waitUntil(runNotifications(env, ownerEmail(env), { ctx }).then((r) => console.log("notify", JSON.stringify(r))).catch((e) => console.error("notify_failed", e?.reason || e?.message)));
     if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
+    if (event.cron === "15 0 * * *") ctx.waitUntil(snapshotBills(env.DB, ownerEmail(env), bkkMonthNow()).catch((e) => console.error("bill_snapshot_failed", e?.message)));
     if (event.cron === "15 0 * * *")
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
   },
@@ -388,7 +391,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
       "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins"])
+      "inbox_notes", "projects", "bills", "checkins", "bill_snapshots"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
