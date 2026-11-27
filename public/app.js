@@ -106,7 +106,8 @@ async function loadToday() {
   const exams = d.study_exams || [];
   const inDays = (x) => Math.round((Date.parse(`${x.date}T00:00:00Z`) - Date.parse(`${d.date}T00:00:00Z`)) / 864e5);
   const examText = exams.slice(0, 3).map((x) => { const n = inDays(x); return `${x.title} ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`; }).join(" · ");
-  $("#studyExams").innerHTML = exams.length ? `<a class="inbox-banner" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener"><span>Exams: ${esc(examText)}</span><span aria-hidden="true">›</span></a>` : "";
+  const sc = d.study_card;
+  $("#studyExams").innerHTML = sc ? studyCardHtml(sc, examText) : exams.length ? `<a class="inbox-banner" href="https://cheetos9250.github.io/study-os/" target="_blank" rel="noopener"><span>Exams: ${esc(examText)}</span><span aria-hidden="true">›</span></a>` : "";
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
@@ -554,3 +555,18 @@ if (sharedLink) {
   $("#clipUrl").value = sharedLink;
   $("#clipMsg").textContent = "Tap “Save + summarise” to keep the shared clip";
 } else show("today");
+
+/* Today's Study card from Study OS (read-only): next exam, what is due, accuracy per course, weakest chapter. */
+function studyCardHtml(sc, examText) {
+  const n = sc.next_exam ? sc.next_exam.days : null;
+  const when = n === null ? "" : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+  const due = sc.cards_due || sc.quiz_due ? `${sc.cards_due} card${sc.cards_due === 1 ? "" : "s"} · ${sc.quiz_due} review question${sc.quiz_due === 1 ? "" : "s"} due` : "Nothing due";
+  const acc = (sc.courses || []).map((c) => `${esc(c.name)} <b>${c.pct === null ? "–" : `${c.pct}%`}</b>`).join(" · ");
+  return `<section class="card study-card" aria-labelledby="studyCardTitle"><h2 class="card-title" id="studyCardTitle">Study</h2>
+    ${sc.next_exam ? `<p class="study-exam"><strong>${esc(sc.next_exam.title)}</strong> <span>${esc(when)}</span></p>` : ""}
+    ${examText && examText.includes(" · ") ? `<p class="why">${esc(examText)}</p>` : ""}
+    <p class="study-due">${esc(due)}</p>
+    ${acc ? `<p class="why">Right so far: ${acc}</p>` : ""}
+    ${sc.weakest ? `<p class="why">Weakest: ${esc(sc.weakest.course)} · ${esc(sc.weakest.label)} ${sc.weakest.pct}%</p>` : ""}
+    <div class="actions"><a class="btn small ghost" href="${esc(sc.site)}" target="_blank" rel="noopener">Open Study OS</a></div></section>`;
+}
