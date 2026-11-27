@@ -16,6 +16,7 @@ import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
+import { systemStatus } from "./status.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
@@ -352,6 +353,7 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "clips") return handleClipsApi(db, auth.email, env, method, p, body, url, deps);
 
   // ---- Telegram notifications (status, connect, test) ----
+  if (p[1] === "status" && !p[2] && method === "GET") return J(await systemStatus(env, auth.email, { fetchImpl: deps.fetch || fetch }));
   if (p[1] === "telegram") return handleTelegramApi(db, auth.email, env, method, p, { fetch: deps.fetch, origin: url.origin });
 
   // ---- AI digest (morning / evening / week). Read-only; falls back to plain text without AI ----

@@ -57,7 +57,7 @@ function show(v, lifeTab) {
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
-  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); loadStatus(); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; $("#phLink").hidden = v !== "study"; }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
@@ -537,6 +537,19 @@ for (const [id, path, method, msg] of [["#tgConnect", "/api/telegram/link", "POS
     loadTelegram();
   });
 }
+
+const STATUS_WORD = { ok: "OK", warn: "Late", down: "Down", off: "Not set up" };
+async function loadStatus() {
+  if (loginLocked) return;
+  $("#statusCheck").disabled = true; $("#statusCheck").textContent = "Checking…";
+  try {
+    const st = await api("/api/status");
+    $("#statusList").innerHTML = st.items.map((x) => `<li class="status-row ${esc(x.state)}"><span class="dot" aria-hidden="true"></span><span class="status-main"><b>${esc(x.label)}</b><small>${esc(x.detail)}</small></span><span class="status-word">${esc(STATUS_WORD[x.state] || x.state)}</span></li>`).join("");
+    $("#statusText").textContent = `${st.overall === "ok" ? "Everything is answering." : st.overall === "warn" ? "Working, but something is late." : "Something is down."} Checked ${new Date(st.checked_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`;
+  } catch { $("#statusText").textContent = "Could not run the checks. Try again in a moment."; }
+  $("#statusCheck").disabled = false; $("#statusCheck").textContent = "Check now";
+}
+$("#statusCheck").addEventListener("click", () => loadStatus());
 
 const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: () => loginLocked });
 const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
