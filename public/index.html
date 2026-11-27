@@ -184,6 +184,37 @@
         <p class="why">Tap <b>Paid</b> when a charge goes through: it is saved as an expense here. <b>Skip</b> moves on without an entry.</p>
       </div>
 
+      <div class="card loy-card">
+        <h2 class="card-title">Points &amp; rewards <small id="loySummary"></small></h2>
+        <ul class="plain loy-list" id="loyList"></ul>
+        <details class="bill-add"><summary>Add a program</summary>
+          <form id="loyForm" class="bill-form">
+            <div class="chips" id="loyPresets" aria-label="Common programs"></div>
+            <label>Program <input type="text" id="loyName" maxlength="60" autocomplete="off" placeholder="e.g. AIS Points" required></label>
+            <label>Points now <input type="text" inputmode="numeric" id="loyBalance" maxlength="10" autocomplete="off" placeholder="0"></label>
+            <label>Worth (THB per point) <input type="text" inputmode="decimal" id="loyRate" maxlength="8" autocomplete="off" value="0.1"></label>
+            <label>Member no. (optional, only last 4 kept) <input type="text" id="loyMember" maxlength="30" autocomplete="off" inputmode="numeric"></label>
+            <label>Points expire on <input type="date" id="loyExpires"></label>
+            <label>How many expire <input type="text" inputmode="numeric" id="loyExpPts" maxlength="10" autocomplete="off" placeholder="all"></label>
+            <button type="submit" class="btn">Add program</button>
+          </form>
+        </details>
+        <h3 class="loy-sub">Promotions <small id="loyPromoCount"></small></h3>
+        <ul class="plain loy-list" id="loyPromos"></ul>
+        <details class="bill-add"><summary>Add a promotion</summary>
+          <form id="loyPromoForm" class="bill-form">
+            <label>Brand or program <select id="loyPromoProg"></select></label>
+            <label>Brand name (if not in the list) <input type="text" id="loyPromoBrand" maxlength="60" autocomplete="off"></label>
+            <label>Promotion <input type="text" id="loyPromoTitle" maxlength="120" autocomplete="off" placeholder="e.g. free bag when you sign up" required></label>
+            <label>Conditions <input type="text" id="loyPromoCond" maxlength="300" autocomplete="off" placeholder="e.g. spend ฿500 in first month"></label>
+            <label>Ends on <input type="date" id="loyPromoEnds"></label>
+            <label>Link <input type="url" id="loyPromoLink" maxlength="300" autocomplete="off" placeholder="https://"></label>
+            <button type="submit" class="btn">Save promotion</button>
+          </form>
+        </details>
+        <p class="why">Enter points by hand: these apps have no way to share them. You get a Telegram reminder 30, 14, 7, 3 and 1 days before points expire, 7, 3 and 1 days before a promotion ends, and when you have enough for a reward. In Telegram: <b>/points ais +120</b>, <b>/points ais -500</b>.</p>
+      </div>
+
       <div class="card">
         <h2 class="card-title">Where the money went</h2>
         <ul class="bars" id="finCats"></ul>

@@ -511,3 +511,19 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .status-main b, .status-main small { overflow-wrap: anywhere; }
 .status-word { flex: none; font-weight: 800; font-size: 14px; }
 .status-row.down .status-word { color: #b3261e; }
+
+/* Points & rewards */
+.loy-list > li { display: grid; gap: 6px; padding: 10px 0; border-top: 2px solid var(--ink); }
+.loy-list > li:first-child { border-top: 0; }
+.loy-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.loy-head b, .loy-list small { overflow-wrap: anywhere; }
+.loy-bal { font-weight: 800; font-size: 18px; }
+.loy-list .acts { justify-content: flex-start; gap: 4px; flex-wrap: wrap; }
+.loy-rw { display: grid; gap: 2px; }
+.loy-bar { height: 8px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.loy-bar i { display: block; height: 100%; background: var(--ink); }
+.loy-warn { font-weight: 700; }
+.loy-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.loy-form input { width: 7.5em; box-sizing: border-box; }
+.loy-sub { margin: 14px 0 4px; font-size: 15px; }
+.loy-promo.expired, .loy-promo.claimed, .loy-promo.skipped { opacity: .6; }

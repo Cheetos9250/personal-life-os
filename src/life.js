@@ -2,6 +2,7 @@
 // daily/weekly summary shown on Today and Progress. Every query is scoped to the signed-in user.
 import { googleView } from "./googlefeed.js";
 import { planSummary } from "./plan.js";
+import { loyaltySummary } from "./loyalty.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -311,6 +312,7 @@ export async function buildSummary(db, email, today = bkkDay()) {
       money_now_thb: bal.n ? bal.s / 100 : null,
       google: await googleView(db, email, today),
       clips_unwatched: unwatched.n,
+      loyalty: await loyaltySummary(db, email, today).catch(() => null),
       habits_done: habitRows.filter((h) => h.today).length, habits_total: habitRows.length,
       journal_written: journal.some((j) => j.day === today),
       skin: { am: !!skinToday?.am, pm: !!skinToday?.pm, rating: skinToday?.rating ?? null },
