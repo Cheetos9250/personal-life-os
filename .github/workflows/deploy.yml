@@ -46,6 +46,7 @@ jobs:
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
+      QUICK_ADD_TOKEN: ${{ secrets.QUICK_ADD_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
@@ -146,6 +147,11 @@ jobs:
           if [ -n "$QUICK_NOTE_TOKEN" ]; then
             printf '%s' "$QUICK_NOTE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_NOTE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$QUICK_NOTE_TOKEN" | npx wrangler secret put QUICK_NOTE_TOKEN
+          fi
+          # Shortcut money entry ("coffee 65"): a long random token that can only add entries.
+          if [ -n "$QUICK_ADD_TOKEN" ]; then
+            printf '%s' "$QUICK_ADD_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_ADD_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$QUICK_ADD_TOKEN" | npx wrangler secret put QUICK_ADD_TOKEN
           fi
           # Google Apps Script push (calendar + mail headers): a long random token that can only push that feed.
           if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
