@@ -34,15 +34,52 @@ function fromExport(x) {
   });
 }
 
+// GET-only reader. Service binding when present (production); a plain fetch otherwise (tests, other accounts via STUDY_OS_URL).
+const getter = (env, fetchImpl) => {
+  const headers = { authorization: `Bearer ${env.STUDY_OS_TOKEN}`, accept: "application/json" };
+  return (path) => (env.STUDY_OS && !env.STUDY_OS_URL
+    ? env.STUDY_OS.fetch(new Request(`${DEFAULT_URL}${path}`, { headers }))
+    : fetchImpl(`${base(env)}${path}`, { headers }));
+};
+
+const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(Math.round(Number(v)), 1e6) : 0);
+const pct = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(100, Math.round(Number(v)))));
+/** Keeps only counts and short chapter names from the Study OS /digest feed. */
+export function cleanStudyDigest(d) {
+  const courses = (Array.isArray(d?.courses) ? d.courses : []).slice(0, 10).filter((c) => c && c.name).map((c) => ({
+    name: str(c.name, 40), cards_due: num(c.cards_due), quiz_due: num(c.quiz_due), answered: num(c.answered), pct: pct(c.pct),
+    recent: { answered: num(c.recent?.answered), correct: num(c.recent?.correct) },
+    weak: (Array.isArray(c.weak) ? c.weak : []).slice(0, 3).filter((w) => w && w.label && pct(w.pct) !== null).map((w) => ({ label: str(w.label, 60), pct: pct(w.pct) })) }));
+  return { courses };
+}
+/** Study progress from Study OS (read-only GET /digest). null when not configured, old Worker (404) or unreachable. */
+export async function fetchStudyDigest(env, fetchImpl = fetch) {
+  if (!studyConfigured(env)) return null;
+  try {
+    const res = await getter(env, fetchImpl)("/digest");
+    if (!res.ok) return null;
+    return cleanStudyDigest(await res.json());
+  } catch { return null; }
+}
+/** Short Telegram lines for the morning message. Empty string when there is nothing worth saying. */
+export function studyProgressText(dg) {
+  const cs = dg?.courses || [];
+  if (!cs.length) return "";
+  const cards = cs.reduce((n, c) => n + c.cards_due, 0), quiz = cs.reduce((n, c) => n + c.quiz_due, 0);
+  const ans = cs.reduce((n, c) => n + c.recent.answered, 0), ok = cs.reduce((n, c) => n + c.recent.correct, 0);
+  const weak = cs.flatMap((c) => c.weak.map((w) => ({ ...w, course: c.name }))).sort((a, b) => a.pct - b.pct).slice(0, 3);
+  const L = [];
+  if (cards || quiz) L.push(`${cards} card${cards === 1 ? "" : "s"} and ${quiz} review question${quiz === 1 ? "" : "s"} due`);
+  if (weak.length) L.push(`Weakest: ${weak.map((w) => `${w.course} ${w.label} ${w.pct}%`).join(", ")}`);
+  if (ans) L.push(`Last 7 days: ${ans} answered, ${Math.round((ok / ans) * 100)}% right`);
+  return L.length ? `📚 Study OS\n${L.map((x) => `- ${x}`).join("\n")}` : "";
+}
+
 export async function syncStudyOs(env, email, fetchImpl = fetch) {
   const db = env.DB, at = nowIso();
   if (!studyConfigured(env)) return { ok: false, error: "not_configured" };
   await db.prepare("INSERT INTO study_feed (user_email, attempted_at) VALUES (?,?) ON CONFLICT(user_email) DO UPDATE SET attempted_at=excluded.attempted_at").bind(email, at).run();
-  const headers = { authorization: `Bearer ${env.STUDY_OS_TOKEN}`, accept: "application/json" };
-  // Service binding when present (production); a plain fetch otherwise (tests, other accounts via STUDY_OS_URL).
-  const get = (path) => (env.STUDY_OS && !env.STUDY_OS_URL
-    ? env.STUDY_OS.fetch(new Request(`${DEFAULT_URL}${path}`, { headers }))
-    : fetchImpl(`${base(env)}${path}`, { headers }));
+  const get = getter(env, fetchImpl);
   try {
     let res = await get("/plan"), feed;
     if (res.status === 404) { res = await get("/export"); if (!res.ok) throw new Error(`study_http_${res.status}`); feed = fromExport(await res.json()); }
