@@ -2,7 +2,7 @@
 // personal URLs or responses marked private/no-store.
 const CACHE = "plos-shell-v22";
 const PREFIX = "plos-shell-";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/coupons.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/coupons.js", "/opps.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
 const ALLOWED = new Set(SHELL);
 
 self.addEventListener("install", (event) => event.waitUntil(
