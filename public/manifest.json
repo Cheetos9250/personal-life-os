@@ -11,5 +11,6 @@
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ],
+  "shortcuts": [{ "name": "Quick add", "short_name": "Quick add", "description": "Type one line, e.g. coffee 65", "url": "/?add=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }],
   "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
 }
