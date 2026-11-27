@@ -4,6 +4,7 @@ import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 import { findCodes, ingestCodes } from "./couponfind.js";
+import { looksLikeChance, saveChance, undoChance, markInterested } from "./oppcapture.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -34,7 +35,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /code (save a promo code from a message; or just paste or forward the message), /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /chance (save a scholarship or promo announcement; or just paste or forward it), /code (save a promo code from a message; or just paste or forward the message), /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -113,8 +114,14 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     if (!body) return say(env, chat, "🏷️ Paste or forward a promo message after /code, or just send it. I look for a code, store, discount and expiry.", fetchImpl);
     return saveCodes(env, db, email, chat, body, m, fetchImpl, true);
   }
+  if (cmd === "chance" || cmd === "opp") {
+    const body = text.replace(/^\/\w+(@\w+)?\s*/, "");
+    if (!body) return say(env, chat, "🎓 Paste or forward a scholarship / promo announcement after /chance, or just send it (text and/or link). I save the title, organizer, deadline and link to Chances.", fetchImpl);
+    return saveChanceMsg(env, db, email, chat, body, m, fetchImpl);
+  }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
   if (await saveCodes(env, db, email, chat, text, m, fetchImpl, false)) return;
+  if (looksLikeChance(text)) return saveChanceMsg(env, db, email, chat, text, m, fetchImpl);
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
   if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
   const items = r.body?.items || [];
@@ -149,6 +156,25 @@ async function saveCodes(env, db, email, chat, text, m, fetchImpl, explicit) {
   await say(env, chat, `🏷️ Saved ${r.added.length} code${r.added.length === 1 ? "" : "s"} to Money › Discount codes:\n${lines.join("\n")}${r.skipped ? `\n(${r.skipped} already saved)` : ""}`, fetchImpl,
     r.added.slice(0, 4).map((c, i) => ({ text: `↩️ Undo ${c.store}`.slice(0, 30), callback_data: `v:${c.id}` })));
   return true;
+}
+
+/**
+ * A pasted or forwarded announcement (text and/or link) becomes a Chances item with status New. Only a normal public web
+ * page is read; Facebook / Instagram / X links are saved as links only. Replies with title, deadline and Undo / Interested.
+ */
+async function saveChanceMsg(env, db, email, chat, text, m, fetchImpl) {
+  const today = bkkClock().day;
+  const fwd = m.forward_origin?.chat?.title || m.forward_origin?.sender_user?.first_name || m.forward_sender_name || m.forward_from_chat?.title || "";
+  const r = await saveChance(db, email, text, { today, forwardedFrom: fwd, fetchImpl });
+  if (r.empty) return say(env, chat, "I couldn't find a title in that. Send the announcement text, or add it in the app: Chances › Add one.", fetchImpl);
+  if (!r.added) { const e = r.existing; return say(env, chat, `↩️ Already in Chances: ${clip(e.title, 100)} (${e.status}${e.deadline ? `, deadline ${e.deadline}` : ""}). Skipped.`, fetchImpl); }
+  const c = r.item, past = c.deadline && c.deadline < today;
+  const lines = [`🎓 Saved to Chances (New): ${clip(c.title, 120)}`,
+    c.organizer ? `🏢 ${clip(c.organizer, 80)}` : null,
+    `⏳ ${c.deadline ? `Deadline ${c.deadline}${past ? " (already passed)" : ""}` : "No deadline found. Set it in Chances"}`,
+    c.url ? `🔗 ${c.url}${c.hasPage ? "" : "  (link saved; page not read)"}` : null,
+    "Tap Interested to get deadline reminders."].filter(Boolean);
+  await say(env, chat, lines.join("\n"), fetchImpl, [{ text: "⭐ Interested", callback_data: `w:${r.item.id}` }, { text: "↩️ Undo", callback_data: `q:${r.item.id}` }]);
 }
 
 /** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
@@ -207,6 +233,8 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     const r = await db.prepare("DELETE FROM coupons WHERE id=? AND user_email=? AND note=?").bind(id, email, "Added automatically").run();
     return finish(r.meta.changes === 1 ? "↩️ Code removed from your wallet." : "Already handled.");
   }
+  if (kind === "q") return finish((await undoChance(db, email, id)) ? "↩️ Removed from Chances." : "Already handled (or you changed it in the app).");
+  if (kind === "w") return finish((await markInterested(db, email, id)) ? "⭐ Marked Interested. You'll get reminders 7, 3, 1 days and on the deadline." : "Already handled.");
   if (kind === "b" || kind === "n") {
     const parts = String(cq.data).split(":"); // b:<account>:<satang> | n:<satang>
     const satang = Number(kind === "b" ? parts[2] : parts[1]);

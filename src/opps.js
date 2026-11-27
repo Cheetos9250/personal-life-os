@@ -127,7 +127,7 @@ export function cleanUrl(u) {
   try { const x = new URL(u); x.hash = ""; for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$)/i.test(k)) x.searchParams.delete(k); return x.toString(); } catch { return null; }
 }
 export const titleKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9ก-๙]+/g, "").slice(0, 80);
-async function hashId(s) {
+export async function hashId(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return "opp_" + [...new Uint8Array(d)].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -238,7 +238,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const validDay = (d) => typeof d === "string" && ISO_DAY.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && d >= "2000-01-01";
 const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const list = async (db, email, today) => {
-  const rows = (await db.prepare("SELECT id,kind,title,url,source,summary,deadline,score,status,note,found_at FROM opportunities WHERE user_email=? ORDER BY CASE status WHEN 'interested' THEN 0 WHEN 'applied' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, deadline IS NULL, deadline, score DESC, found_at DESC LIMIT 300").bind(email).all()).results;
+  const rows = (await db.prepare("SELECT id,kind,title,url,source,organizer,summary,deadline,score,status,note,found_at FROM opportunities WHERE user_email=? ORDER BY CASE status WHEN 'interested' THEN 0 WHEN 'applied' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, deadline IS NULL, deadline, score DESC, found_at DESC LIMIT 300").bind(email).all()).results;
   return { today, statuses: OPP_STATUSES, kinds: OPP_KINDS, items: rows };
 };
 

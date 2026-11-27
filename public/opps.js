@@ -15,7 +15,7 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
   const card = (o) => `<li class="clip opp ${o.status === "skip" ? "done" : ""}" data-opp="${esc(o.id)}">
     <div class="clip-meta"><span class="pill">${esc(KIND[o.kind] || "Other")}</span> <span class="pill ai">${esc(STATUS[o.status])}</span>
       <div class="clip-title">${link(o.url) ? `<a href="${esc(link(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.title)}</a>` : esc(o.title)}</div>
-      <small>${esc(dueText(o.deadline))}${o.source ? ` · ${esc(o.source)}` : ""}</small></div>
+      <small>${esc(dueText(o.deadline))}${o.organizer ? ` · ${esc(o.organizer)}` : ""}${o.source ? ` · ${esc(o.source)}` : ""}</small></div>
     ${o.summary ? `<p class="clip-sum">${esc(o.summary)}</p>` : ""}
     ${o.note ? `<p class="clip-note"><b>Note</b> ${esc(o.note)}</p>` : ""}
     <div class="acts">${["interested", "applied", "skip", "new"].filter((s) => s !== o.status).map((s) => `<button type="button" class="btn small ${s === "skip" ? "quiet" : s === "new" ? "ghost" : ""}" data-opp-set="${s}">${s === "new" ? "Back to New" : STATUS[s]}</button>`).join("")}
