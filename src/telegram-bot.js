@@ -3,6 +3,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
+import { matchProgram, parsePointsArgs, pointsList } from "./loyalty.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -33,7 +34,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /today (morning plan or evening review), /points (loyalty points), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -94,6 +95,7 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;
     return say(env, chat, `💰 ${t.money_now_thb != null ? `Money now ${baht(t.money_now_thb)} (last recorded)` : "No balance recorded yet (send: balance 100)"}\nSpent today ${baht(t.spend_thb)} · last 7 days ${baht(w.spend_thb)}`, fetchImpl);
   }
+  if (cmd === "points") return onPoints(chat, text.replace(/^\/\w+(@\w+)?\s*/, ""), handle, fetchImpl, env);
   if (cmd === "tasks") {
     const rows = (await db.prepare("SELECT id,title,due,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY status='in_progress' DESC, due IS NULL, due, created_at LIMIT 8").bind(email).all()).results;
     if (!rows.length) return say(env, chat, "🎉 No open tasks.", fetchImpl);
@@ -124,6 +126,22 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
       await say(env, chat, `📝 ${line}`, fetchImpl, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
     } else await say(env, chat, `⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`, fetchImpl);
   }
+}
+
+/** /points → list; /points ais +120 earned; /points ais -500 used; /points ais 3400 sets the balance. */
+async function onPoints(chat, arg, handle, fetchImpl, env) {
+  const state = (await handle("GET", "/api/loyalty")).body, programs = state?.programs || [];
+  const a = parsePointsArgs(arg);
+  if (!a) return say(env, chat, `${pointsList(programs)}\n\nTo update: /points ais +120 (earned), /points ais -500 (used), /points ais 3400 (set balance).`, fetchImpl);
+  if (a.error) return say(env, chat, "Try: /points ais +120 (earned), /points ais -500 (used) or /points ais 3400 (set balance).", fetchImpl);
+  const m = matchProgram(programs, a.word);
+  if (!m.program) return say(env, chat, m.error === "several" ? `Which one? ${m.options.map((p) => p.name).join(", ")}. Type more of the name.` : `I don't know "${a.word}". Add the program in Life OS → Money → Points & rewards first.`, fetchImpl);
+  const path = `/api/loyalty/programs/${encodeURIComponent(m.program.id)}/points`;
+  const r = await handle("POST", path, a.op === "=" ? { set_balance: a.n } : { kind: a.op === "+" ? "earn" : "redeem", points: a.n });
+  if (r.status >= 400) return say(env, chat, `⚠️ ${r.body?.message || "Not saved."}`, fetchImpl);
+  const p = r.body.programs.find((x) => x.id === m.program.id);
+  const ready = p.rewards.filter((x) => x.can_redeem).map((x) => x.title), next = p.rewards.find((x) => !x.can_redeem);
+  return say(env, chat, `✅ ${p.name}: ${p.balance.toLocaleString("en-US")} ${p.unit} (≈ ${baht(p.value_thb)})${ready.length ? `\n🎁 You can redeem now: ${ready.slice(0, 3).join(", ")}` : ""}${next ? `\nNext: ${next.title}, ${next.short_by.toLocaleString("en-US")} more` : ""}`, fetchImpl);
 }
 
 /** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
