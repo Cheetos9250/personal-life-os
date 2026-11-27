@@ -2,10 +2,23 @@ name: Browser E2E (offline and public-device privacy)
 
 on:
   pull_request:
+    paths:
+      - "public/**"
+      - "src/**"
+      - "migrations/**"
+      - "scripts/browser-offline-e2e.mjs"
+      - "scripts/staging-resource-guard.mjs"
+      - "wrangler*.toml"
+      - "package*.json"
+      - ".github/workflows/browser-e2e.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   browser:
@@ -20,6 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install app dependencies and pinned Playwright
         env:
           PLOS_BROWSER_ENGINE: ${{ matrix.engine }}

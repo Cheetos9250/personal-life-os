@@ -2,10 +2,19 @@ name: Synthetic Notion CPU profile (no Cloudflare access)
 
 on:
   pull_request:
+    paths:
+      - "src/notion.js"
+      - "scripts/notion-cpu-profile.mjs"
+      - "test/notion-cpu-profile.test.js"
+      - ".github/workflows/notion-cpu-profile.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   profile:
