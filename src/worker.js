@@ -14,6 +14,7 @@ import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
 import { handleLifeApi } from "./life.js";
 import { handlePlanApi } from "./plan.js";
+import { handleNutritionApi } from "./nutrition.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
@@ -368,6 +369,10 @@ export async function handleApi(request, env, url, deps = {}) {
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
     return handleLifeApi(db, auth.email, method, p, body, url, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));
 
+  // ---- Food log: calories and macros (estimates) ----
+  if (p[1] === "food")
+    return handleNutritionApi(db, auth.email, env, method, p, body, url, { fetch: deps.fetch, estimatePhoto: deps.estimatePhoto }, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));
+
   // ---- Plan (inbox, projects, board), bills & subscriptions, daily check-in ----
   if (["plan", "bills", "checkin"].includes(p[1]))
     return handlePlanApi(db, auth.email, method, p, body, url, settings, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null), { env, ctx: deps.ctx, fetch: deps.fetch });
@@ -388,7 +393,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
       "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins"])
+      "inbox_notes", "projects", "bills", "checkins", "food_log", "food_custom", "nutrition_target"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });

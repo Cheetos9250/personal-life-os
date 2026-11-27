@@ -2,6 +2,7 @@
 // daily/weekly summary shown on Today and Progress. Every query is scoped to the signed-in user.
 import { googleView } from "./googlefeed.js";
 import { planSummary } from "./plan.js";
+import { foodWeekSummary } from "./nutrition.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -320,6 +321,7 @@ export async function buildSummary(db, email, today = bkkDay()) {
       from, to: today,
       spend_thb: spendWeek.s / 100, spend_prev_thb: spendPrev.s / 100, income_thb: incomeWeek.s / 100,
       top_categories: cats.map((c) => ({ category: c.category, thb: c.s / 100 })),
+      food: await foodWeekSummary(db, email, from, today),
       clips_saved: clipsSaved.n, clips_watched: clipsWatched.n, clips_unwatched: unwatched.n,
       habits: habitRows.map(({ name, week, streak, best }) => ({ name, week, streak, best })),
       habit_rate: habitRows.length ? Math.round((habitRows.reduce((a, h) => a + h.week, 0) / (habitRows.length * 7)) * 100) : null,

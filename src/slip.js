@@ -41,7 +41,7 @@ export function slipDate({ day, month, year }, now = new Date()) {
   return t.getUTCDate() === d ? iso : null;
 }
 
-async function runVision(env, prompt, img, fetchImpl) {
+export async function runVision(env, prompt, img, fetchImpl) {
   const p = visionProviderOf(env);
   if (p === "claude") {
     if (!env.ANTHROPIC_API_KEY) throw Object.assign(new Error("no key"), { reason: "ai_not_configured" });

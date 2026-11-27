@@ -3,6 +3,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
+import { dayText } from "./nutrition.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -33,7 +34,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes), /eat ข้าวมันไก่ 1 จาน (log food, calories and macros are estimates), /cal (today's calories).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -75,6 +76,7 @@ export async function handleTelegramWebhook(request, env, { email, handle, fetch
 async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   const m = u.message;
   const photo = m.photo?.length ? m.photo[m.photo.length - 1].file_id : /^image\/(jpeg|png|webp)$/.test(m.document?.mime_type || "") ? m.document.file_id : null;
+  if (photo && /^\/?(eat|food)\b|^อาหาร/i.test(String(m.caption || "").trim())) return onMealPhoto(env, chat, photo, handle, fetchImpl);
   if (photo) return onSlip(env, chat, photo, handle, fetchImpl);
   const text = String(m.text || "").trim();
   const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
@@ -89,6 +91,18 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     const r = await handle("POST", "/api/journal", { text: reviewJournalText(text), day: sentDay <= today ? sentDay : today });
     if (r.status !== 201) return say(env, chat, r.body?.message || "I couldn't save that to Journal.", fetchImpl);
     return say(env, chat, `📓 Saved your weekly review to Journal (${r.body.entry.day}). You can edit it in Life › Journal.`, fetchImpl);
+  }
+  if (cmd === "eat" || cmd === "food" || cmd === "cal") {
+    const arg = text.replace(/^\/\w+(?:@\w+)?\s*/, "").trim();
+    if (!arg) { const d = await handle("GET", "/api/food"); return say(env, chat, d.status === 200 ? dayText(d.body) : "Couldn't read your food log.", fetchImpl); }
+    const r = await handle("POST", "/api/food/log", { text: arg });
+    if (r.status !== 201 && r.status !== 200) return say(env, chat, r.body?.message || "I couldn't log that.", fetchImpl);
+    const { added = [], unknown = [] } = r.body;
+    for (const a of added) await say(env, chat, `🍽 ${a.name}${a.qty !== 1 ? ` ×${a.qty}` : ""}: ${a.kcal} kcal · P ${a.protein} · C ${a.carb} · F ${a.fat}${a.source === "ai" ? " (AI estimate)" : a.source === "manual" ? "" : " (estimate)"}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `f:${a.id}` }]);
+    for (const u of unknown) await say(env, chat, `❓ I don't know "${clip(u.text, 60)}" well enough.${u.guess ? ` Closest: ${u.guess.name} ≈ ${u.guess.kcal} kcal.` : ""}\nSend it with your own numbers, e.g. /eat ${clip(u.text, 40)} 450 kcal p20 c50 f10`, fetchImpl);
+    if (added.length) await say(env, chat, dayText(r.body), fetchImpl);
+    else if (!unknown.length) await say(env, chat, "I couldn't find food in that. Try /eat ข้าวมันไก่ 1 จาน", fetchImpl);
+    return;
   }
   if (cmd === "money") {
     const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;
@@ -137,6 +151,20 @@ async function proposeBalance(env, chat, amount, handle, fetchImpl) {
   await say(env, chat, `💰 Record ${label} as the money you have now. Which account? (Not income or spending.)`, fetchImpl, [...rows, { text: "✖ No", callback_data: "x:0" }]);
 }
 
+async function onMealPhoto(env, chat, fileId, handle, fetchImpl) {
+  let image;
+  try { image = await downloadImage(env, fileId, fetchImpl); }
+  catch (e) { return say(env, chat, e.reason === "too_big" ? "That photo is over 3 MB. Send a smaller one." : "I couldn't download that photo. Try again.", fetchImpl); }
+  const r = await handle("POST", "/api/food/photo", { image });
+  if (r.status !== 200) return say(env, chat, r.body?.message || "I couldn't read that photo.", fetchImpl);
+  if (!r.body.items?.length) return say(env, chat, "I couldn't see food in that photo. Type it instead: /eat ข้าวมันไก่ 1 จาน", fetchImpl);
+  const save = await handle("POST", "/api/food/entries", { items: r.body.items, source: "ai_photo" });
+  if (save.status !== 201) return say(env, chat, save.body?.message || "I couldn't save that.", fetchImpl);
+  const mine = save.body.entries.slice(-r.body.items.length);
+  for (const a of mine) await say(env, chat, `📷 ${a.name}: ${a.kcal} kcal · P ${a.protein} · C ${a.carb} · F ${a.fat} (rough estimate from a photo)`, fetchImpl, [{ text: "↩️ Undo", callback_data: `f:${a.id}` }]);
+  await say(env, chat, dayText(save.body), fetchImpl);
+}
+
 async function onSlip(env, chat, fileId, handle, fetchImpl) {
   let image;
   try { image = await downloadImage(env, fileId, fetchImpl); }
@@ -176,6 +204,10 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     if (r.status === 409 || r.status === 404) return finish("Already handled.");
     if (r.status >= 400) return finish(`⚠️ Couldn't update: ${r.body?.message || "error"}`);
     return finish(`${kind === "i" ? "→ Moved to Backlog" : kind === "o" ? "✓ Sorted" : "🗑 Deleted"}: ${clip(note, 120)}`);
+  }
+  if (kind === "f") {
+    const r = await handle("DELETE", `/api/food/entries/${encodeURIComponent(id)}`, {});
+    return finish(r.status === 200 ? "↩️ Removed from your food log." : r.status === 404 ? "Already removed." : `⚠️ Couldn't remove: ${r.body?.message || "error"}`);
   }
   if (kind === "x") return finish("✖ Not recorded.");
   if (kind === "b" || kind === "n") {
