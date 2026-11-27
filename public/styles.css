@@ -511,3 +511,14 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .status-main b, .status-main small { overflow-wrap: anywhere; }
 .status-word { flex: none; font-weight: 800; font-size: 14px; }
 .status-row.down .status-word { color: #b3261e; }
+
+/* Discount code wallet */
+.cpn-card input[type=search] { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.cpn-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.cpn-list li > span:first-child { display: grid; min-width: 0; }
+.cpn-list b, .cpn-list small { overflow-wrap: anywhere; }
+.cpn-code { font-family: ui-monospace, Menlo, monospace; font-weight: 800; border: 2px dashed var(--ink); padding: 2px 8px; border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
+.cpn-list .acts { grid-column: 1 / -1; justify-content: flex-end; gap: 2px; }
+.cpn-tag { font-style: normal; margin-left: 8px; font-size: 12px; padding: 0 8px; border-radius: 999px; border: 2px solid var(--ink); vertical-align: 2px; }
+.cpn.expired .cpn-tag { background: var(--ink); color: var(--paper); }
+.cpn.used, .cpn.expired { opacity: .6; }

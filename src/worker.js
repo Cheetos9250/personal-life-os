@@ -9,6 +9,7 @@ import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
+import { handleCouponsApi } from "./coupons.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
@@ -372,6 +373,10 @@ export async function handleApi(request, env, url, deps = {}) {
   if (["plan", "bills", "checkin"].includes(p[1]))
     return handlePlanApi(db, auth.email, method, p, body, url, settings, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null), { env, ctx: deps.ctx, fetch: deps.fetch });
 
+  // ---- Discount code wallet ----
+  if (p[1] === "coupons")
+    return handleCouponsApi(db, auth.email, method, p, body, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));
+
   // ---- Notion (read-only) ----
   if (p[1] === "notion" && p[2] === "status" && method === "GET")
     return J({ configured: notionConfigured(env), ...(await notionStatus(db, auth.email)) });
@@ -388,7 +393,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
     for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
       "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins"])
+      "inbox_notes", "projects", "bills", "checkins", "coupons"])
       out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
