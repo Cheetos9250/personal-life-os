@@ -2,6 +2,7 @@
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
 import { buildDigest, reviewPrompt } from "./digest.js";
 import { planSummary } from "./plan.js";
+import { couponReminders } from "./coupons.js";
 import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
@@ -52,6 +53,7 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
     out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
   }
+  out.push(...(await couponReminders(db, email, clock.day).catch(() => [])));
   const g = await googleView(db, email, clock.day, clock.ms).catch(() => null);
   for (const e of g?.upcoming || []) out.push({ key: `gcal:${e.id}:${e.start}`, text: `📅 Soon: ${e.title} at ${new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16)}${e.location ? ` (${e.location})` : ""}` });
   const tasks = (await db.prepare("SELECT id,title FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND substr(due,1,10)=?").bind(email, clock.day).all()).results;

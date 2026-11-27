@@ -184,6 +184,30 @@
         <p class="why">Tap <b>Paid</b> when a charge goes through: it is saved as an expense here. <b>Skip</b> moves on without an entry.</p>
       </div>
 
+      <div class="card cpn-card">
+        <h2 class="card-title">Discount codes <small id="cpnSummary"></small></h2>
+        <input type="search" id="cpnSearch" maxlength="60" autocomplete="off" placeholder="Search store or note" aria-label="Search codes">
+        <div class="chips" id="cpnTabs" role="group" aria-label="Show">
+          <button type="button" class="chip mini" data-cpn-tab="usable" aria-pressed="true">Usable</button>
+          <button type="button" class="chip mini" data-cpn-tab="used" aria-pressed="false">Used</button>
+          <button type="button" class="chip mini" data-cpn-tab="expired" aria-pressed="false">Expired</button>
+          <button type="button" class="chip mini" data-cpn-tab="all" aria-pressed="false">All</button>
+        </div>
+        <ul class="plain cpn-list" id="cpnList"></ul>
+        <details class="bill-add"><summary>Add a code</summary>
+          <form id="cpnForm" class="bill-form">
+            <label>Store or brand <input type="text" id="cpnStore" maxlength="60" autocomplete="off" required></label>
+            <label>Code <input type="text" id="cpnCode" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+            <label>Discount <input type="text" id="cpnDesc" maxlength="120" autocomplete="off" placeholder="e.g. 10% off"></label>
+            <label>Expires <input type="date" id="cpnExpires"></label>
+            <label>Link <input type="url" id="cpnLink" maxlength="300" autocomplete="off" placeholder="https://"></label>
+            <label>Note <input type="text" id="cpnNote" maxlength="200" autocomplete="off"></label>
+            <button type="submit" class="btn">Save code</button>
+          </form>
+        </details>
+        <p class="why">You get a Telegram reminder 7, 3 and 1 days before, and on the day. The message names the store, never the code.</p>
+      </div>
+
       <div class="card">
         <h2 class="card-title">Where the money went</h2>
         <ul class="bars" id="finCats"></ul>
