@@ -19,7 +19,7 @@ export const couponView = (c, today = bkkDay()) => {
   const days = c.expires_on ? daysBetween(today, c.expires_on) : null;
   const inApp = !c.code && !!c.platform;
   return { id: c.id, store: c.store, code: c.code, description: c.description, expires_on: c.expires_on, link: c.link || (inApp ? PLATFORMS[c.platform]?.link ?? null : null), note: c.note,
-    in_app: inApp, platform: c.platform || null, discount: c.discount || null, min_spend: c.min_spend ?? null,
+    in_app: inApp, opportunity_id: c.opportunity_id || null, platform: c.platform || null, discount: c.discount || null, min_spend: c.min_spend ?? null,
     used_at: c.used_at, days_left: days,
     state: c.status === "used" ? "used" : days != null && days < 0 ? "expired" : days != null && days <= 7 ? "expiring" : "unused" };
 };
@@ -46,11 +46,26 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
   const run = (sql, ...a) => db.prepare(sql).bind(...a).run();
   const out = async () => {
     const rows = await all("SELECT * FROM coupons WHERE user_email=? AND deleted_at IS NULL", email);
-    const items = rows.map((c) => couponView(c, today));
+    const opps = await oppChoices();
+    const title = new Map(opps.map((o) => [o.id, o.title]));
+    const items = rows.map((c) => ({ ...couponView(c, today), opportunity_title: c.opportunity_id ? title.get(c.opportunity_id) ?? null : null }));
     // Usable first (soonest expiry first, no expiry last), then used, then expired.
     const rank = { expiring: 0, unused: 0, used: 1, expired: 2 };
     items.sort((a, b) => rank[a.state] - rank[b.state] || (a.expires_on || "9999").localeCompare(b.expires_on || "9999") || a.store.localeCompare(b.store));
-    return { today, coupons: items, usable: items.filter((c) => c.state === "unused" || c.state === "expiring").length, expiring: items.filter((c) => c.state === "expiring").length };
+    return { today, chances: opps.filter((o) => o.status !== "skip"), coupons: items, usable: items.filter((c) => c.state === "unused" || c.state === "expiring").length, expiring: items.filter((c) => c.state === "expiring").length };
+  };
+  // Chances the owner can link a code to. The table comes from a separate migration, so a missing table just means "no choices".
+  const oppChoices = async () => {
+    try { return await all("SELECT id,title,status FROM opportunities WHERE user_email=? ORDER BY CASE status WHEN 'interested' THEN 0 WHEN 'applied' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, found_at DESC LIMIT 200", email); }
+    catch { return []; }
+  };
+  /** `opportunity_id` from the body: undefined = keep, ""/null = unlink, otherwise it must be one of this user's Chances. */
+  const oppLink = async (b, cur = {}) => {
+    if (b?.opportunity_id === undefined) return { id: cur.opportunity_id ?? null };
+    if (b.opportunity_id === null || b.opportunity_id === "") return { id: null };
+    const id = String(b.opportunity_id).slice(0, 80);
+    const ok = /^[\w-]{3,80}$/.test(id) && (await oppChoices()).some((o) => o.id === id);
+    return ok ? { id } : { error: "Pick one of your Chances to link, or none." };
   };
   const clean = (b, cur = {}) => {
     const platform = b.platform !== undefined ? (String(b.platform ?? "").trim().toLowerCase() || null) : cur.platform ?? null;
@@ -74,11 +89,12 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
   if (!p[2] && method === "GET") return J(await out());
   if (!p[2] && method === "POST") {
     const c = clean(body || {}); if (c.error) return err(400, "invalid_coupon", c.error);
+    const lk = await oppLink(body || {}); if (lk.error) return err(400, "invalid_chance", lk.error);
     const n = await first("SELECT COUNT(*) AS n FROM coupons WHERE user_email=? AND deleted_at IS NULL", email);
     if (n.n >= MAX_COUPONS) return err(400, "too_many", `Up to ${MAX_COUPONS} codes.`);
     const id = uid(), t = nowIso();
-    await run("INSERT INTO coupons (id,user_email,store,code,description,expires_on,link,note,platform,discount,min_spend,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unused',?,?)",
-      id, email, c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, t, t);
+    await run("INSERT INTO coupons (id,user_email,store,code,description,expires_on,link,note,platform,discount,min_spend,opportunity_id,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'unused',?,?)",
+      id, email, c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, lk.id, t, t);
     await log("user", "coupon_create", "coupon", id);
     return J(await out(), 201);
   }
@@ -86,13 +102,14 @@ export async function handleCouponsApi(db, email, method, p, body, log = async (
   if (!row) return err(404, "not_found", "Code not found.");
   if (method === "PATCH" && !p[3]) {
     const c = clean(body || {}, row); if (c.error) return err(400, "invalid_coupon", c.error);
+    const lk = await oppLink(body || {}, row); if (lk.error) return err(400, "invalid_chance", lk.error);
     let status = row.status, usedAt = row.used_at;
     if (body?.status !== undefined) {
       if (!["unused", "used"].includes(body.status)) return err(400, "invalid_coupon", "Status must be unused or used.");
       if (body.status !== row.status) { status = body.status; usedAt = status === "used" ? nowIso() : null; }
     }
-    await run("UPDATE coupons SET store=?, code=?, description=?, expires_on=?, link=?, note=?, platform=?, discount=?, min_spend=?, status=?, used_at=?, updated_at=? WHERE id=? AND user_email=?",
-      c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, status, usedAt, nowIso(), row.id, email);
+    await run("UPDATE coupons SET store=?, code=?, description=?, expires_on=?, link=?, note=?, platform=?, discount=?, min_spend=?, opportunity_id=?, status=?, used_at=?, updated_at=? WHERE id=? AND user_email=?",
+      c.store, c.code, c.description, c.expires, c.link, c.note, c.platform, c.discount, c.minSpend, lk.id, status, usedAt, nowIso(), row.id, email);
     await log("user", status !== row.status ? `coupon_${status}` : "coupon_edit", "coupon", row.id);
     return J(await out());
   }

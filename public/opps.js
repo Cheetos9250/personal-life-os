@@ -18,6 +18,7 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
       <small>${esc(dueText(o.deadline))}${o.source ? ` · ${esc(o.source)}` : ""}</small></div>
     ${o.summary ? `<p class="clip-sum">${esc(o.summary)}</p>` : ""}
     ${o.note ? `<p class="clip-note"><b>Note</b> ${esc(o.note)}</p>` : ""}
+    ${(o.coupons || []).length ? `<p class="clip-note"><b>Codes for this</b> ${o.coupons.map((c) => `${esc(c.store)}${c.label ? ` ${esc(c.label)}` : ""}${c.code ? ` <code>${esc(c.code)}</code>` : " (voucher in the app)"}${c.expires_on ? ` · until ${esc(c.expires_on)}` : ""}`).join("<br>")}</p>` : ""}
     <div class="acts">${["interested", "applied", "skip", "new"].filter((s) => s !== o.status).map((s) => `<button type="button" class="btn small ${s === "skip" ? "quiet" : s === "new" ? "ghost" : ""}" data-opp-set="${s}">${s === "new" ? "Back to New" : STATUS[s]}</button>`).join("")}
       <label class="why">Deadline <input type="date" data-opp-deadline value="${esc(o.deadline || "")}"></label></div></li>`;
 
