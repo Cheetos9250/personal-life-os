@@ -3,6 +3,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
+import { findCodes, ingestCodes } from "./couponfind.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -33,7 +34,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /code (save a promo code from a message; or just paste or forward the message), /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -107,7 +108,13 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     const left = (await db.prepare("SELECT COUNT(*) AS n FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL").bind(email).first()).n - notes.length;
     return left > 0 ? say(env, chat, `…and ${left} more in the app (Plan › Quick Inbox).`, fetchImpl) : null;
   }
+  if (cmd === "code" || cmd === "coupon") {
+    const body = text.replace(/^\/\w+(@\w+)?\s*/, "");
+    if (!body) return say(env, chat, "🏷️ Paste or forward a promo message after /code, or just send it. I look for a code, store, discount and expiry.", fetchImpl);
+    return saveCodes(env, db, email, chat, body, m, fetchImpl, true);
+  }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
+  if (await saveCodes(env, db, email, chat, text, m, fetchImpl, false)) return;
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
   if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
   const items = r.body?.items || [];
@@ -124,6 +131,24 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
       await say(env, chat, `📝 ${line}`, fetchImpl, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
     } else await say(env, chat, `⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`, fetchImpl);
   }
+}
+
+/**
+ * A pasted or forwarded promo message with a code goes to the discount wallet. Replies with store, discount and expiry
+ * only (never the code). Returns true when it answered, so a normal note falls through to the usual capture.
+ */
+async function saveCodes(env, db, email, chat, text, m, fetchImpl, explicit) {
+  const cands = findCodes(text, { from: m.forward_origin?.sender_user?.first_name || m.forward_origin?.chat?.title || m.forward_sender_name || m.forward_from_chat?.title || "" });
+  if (!cands.length) {
+    if (explicit) await say(env, chat, "I couldn't find a code in that. A code usually follows words like \"code\", \"coupon\", \"voucher\" or \"โค้ด\". Add it in the app: Money › Discount codes.", fetchImpl);
+    return explicit;
+  }
+  const r = await ingestCodes(db, email, cands);
+  if (!r.added.length) { await say(env, chat, "↩️ That code is already in your wallet. Skipped.", fetchImpl); return true; }
+  const lines = r.added.map((c) => `• ${c.store}${c.description ? ` · ${c.description}` : ""}${c.expires_on ? ` · expires ${c.expires_on}` : " · no expiry found"}`);
+  await say(env, chat, `🏷️ Saved ${r.added.length} code${r.added.length === 1 ? "" : "s"} to Money › Discount codes:\n${lines.join("\n")}${r.skipped ? `\n(${r.skipped} already saved)` : ""}`, fetchImpl,
+    r.added.slice(0, 4).map((c, i) => ({ text: `↩️ Undo ${c.store}`.slice(0, 30), callback_data: `v:${c.id}` })));
+  return true;
 }
 
 /** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
@@ -178,6 +203,10 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     return finish(`${kind === "i" ? "→ Moved to Backlog" : kind === "o" ? "✓ Sorted" : "🗑 Deleted"}: ${clip(note, 120)}`);
   }
   if (kind === "x") return finish("✖ Not recorded.");
+  if (kind === "v") { // Undo: the row is removed for real, so forwarding it again works
+    const r = await db.prepare("DELETE FROM coupons WHERE id=? AND user_email=? AND note=?").bind(id, email, "Added automatically").run();
+    return finish(r.meta.changes === 1 ? "↩️ Code removed from your wallet." : "Already handled.");
+  }
   if (kind === "b" || kind === "n") {
     const parts = String(cq.data).split(":"); // b:<account>:<satang> | n:<satang>
     const satang = Number(kind === "b" ? parts[2] : parts[1]);

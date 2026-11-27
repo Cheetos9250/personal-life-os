@@ -10,6 +10,7 @@ import { validateExtraction, CATEGORIES } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { handleCouponsApi } from "./coupons.js";
+import { handleCouponIngest } from "./couponfind.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
@@ -60,6 +61,7 @@ export default {
     // Token-only endpoint for iPhone Shortcuts: adds one line to the Quick Inbox, nothing else.
     // Token-only endpoint for the Google Apps Script: pushes calendar events and unread mail headers.
     if (url.pathname === "/api/google-sync") return handleGoogleSync(request, env, ownerEmail(env));
+    if (url.pathname === "/api/coupon-ingest") return handleCouponIngest(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {

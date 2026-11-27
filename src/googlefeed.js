@@ -8,7 +8,7 @@ const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").tri
 const STALE_MS = 3 * 3600000;
 
 export const googleConfigured = (env) => typeof env.GOOGLE_SYNC_TOKEN === "string" && TOKEN_RE.test(env.GOOGLE_SYNC_TOKEN);
-const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+export const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const okTime = (v) => typeof v === "string" && (DAY.test(v) || !Number.isNaN(Date.parse(v)));
 
 /** Keeps only the fields Life OS uses, whatever is pushed. */

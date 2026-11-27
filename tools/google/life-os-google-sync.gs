@@ -23,6 +23,12 @@ const EXAM_CALENDAR = "Study OS exams";
 const EXAM_TAG = "studyos_key";
 // Popup reminders, in minutes before the exam day starts (00:00): 900 = 09:00 the day before, 240 = 20:00 the day before.
 const EXAM_REMINDERS = [900, 240];
+// Discount codes from promo mail. false = nothing extra is read. Set to true after reading docs/coupons.md.
+// When on, for mail matching COUPON_QUERY the script sends sender, subject and the first 4,000 characters of the
+// plain text to Life OS, which looks for codes and throws the text away. Nothing else in your mailbox is read.
+const COUPONS_FROM_MAIL = false;
+const COUPON_QUERY = 'newer_than:3d (from:shopee OR from:lazada OR from:tiktok OR "promo code" OR "coupon code" OR "voucher code" OR "use code" OR โค้ดส่วนลด OR คูปอง)';
+const COUPON_LIMIT = 15;
 
 function iso(d) { return Utilities.formatDate(d, "UTC", "yyyy-MM-dd'T'HH:mm:ss'Z'"); }
 function day(d) { return Utilities.formatDate(d, TZ, "yyyy-MM-dd"); }
@@ -69,6 +75,31 @@ function sync() {
   console.log(res.getResponseCode() + " " + res.getContentText());
   if (res.getResponseCode() !== 200) throw new Error("Life OS answered " + res.getResponseCode());
   syncExams(JSON.parse(res.getContentText()).exams);
+  try { syncCoupons(token); } catch (e) { console.log("coupons failed: " + e.message); } // never stops the calendar sync
+}
+
+/** Pushes promo mail for code finding. Only when COUPONS_FROM_MAIL is true. Life OS skips mail it has already read. */
+function promoMessages() {
+  return GmailApp.search(COUPON_QUERY, 0, COUPON_LIMIT).map(function (t) {
+    const last = t.getMessages().slice(-1)[0];
+    return { id: last.getId(), from: String(last.getFrom()).replace(/<.*>/, "").replace(/"/g, "").trim(), subject: last.getSubject(), date: iso(last.getDate()), body: last.getPlainBody().slice(0, 4000) };
+  });
+}
+function syncCoupons(token) {
+  if (!COUPONS_FROM_MAIL) return;
+  const res = UrlFetchApp.fetch(LIFE_OS_URL + "/api/coupon-ingest", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + token },
+    payload: JSON.stringify({ messages: promoMessages() }),
+  });
+  console.log("coupons: " + res.getResponseCode() + " " + res.getContentText());
+}
+
+/** Lists which mails would be sent (sender and subject only). Sends nothing. Run it before turning COUPONS_FROM_MAIL on. */
+function previewCoupons() {
+  const list = GmailApp.search(COUPON_QUERY, 0, COUPON_LIMIT);
+  console.log(list.length + " mail(s) match COUPON_QUERY:");
+  list.forEach(function (t) { console.log("  " + String(t.getMessages().slice(-1)[0].getFrom()).replace(/<.*>/, "").trim() + " | " + t.getFirstMessageSubject()); });
 }
 
 /** The script's own exam calendar; created on first use. Never any other calendar. */
