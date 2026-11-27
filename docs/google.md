@@ -39,6 +39,24 @@ Turn it on (iPad, Safari, desktop site):
 
 Turn it off: set it back to `false`. To remove everything it made, delete the "Study OS exams" calendar.
 
+## Weekly backup to Drive (optional)
+Every Sunday around 03:00 the same script saves **one JSON file with all Life OS data plus the Study OS export**
+(tasks, exams, notes, grades and question progress from the read-only Gemini MCP Worker) into the Drive folder
+**"Life OS + Study OS backups"**, and keeps the newest 8 (older ones go to the Drive trash, 30 days to undo).
+Only files named `ecosystem-backup-…` in that folder are ever trashed.
+
+Setup (iPad, Safari):
+1. Make a new long random token (40+ letters/digits, e.g. in Bitwarden). Use a different one from `GOOGLE_SYNC_TOKEN`.
+2. GitHub app or github.com → personal-life-os → Settings → Secrets and variables → Actions → New secret
+   `BACKUP_TOKEN` = that token. Then Actions → **Test and Deploy** → Run workflow, tick `deploy_production`.
+3. script.google.com → the Life OS project → paste the new `tools/google/life-os-google-sync.gs` → Save.
+4. Project settings → Script properties → add `BACKUP_TOKEN` = the same token.
+5. Choose `installBackup` → Run. Google asks for Drive access (it creates one folder): allow.
+   It makes the first backup right away; check the folder in Google Drive.
+
+The token can only read `GET /api/backup-export`. If it leaks: change the GitHub secret, deploy, update the Script property.
+The file holds all your data in plain JSON inside your own Drive, like Settings → Download all data.
+
 ## Check
 ```bash
 curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/google-sync \

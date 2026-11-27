@@ -35,7 +35,7 @@ function fromExport(x) {
 }
 
 // GET-only reader. Service binding when present (production); a plain fetch otherwise (tests, other accounts via STUDY_OS_URL).
-const getter = (env, fetchImpl) => {
+export const getter = (env, fetchImpl) => {
   const headers = { authorization: `Bearer ${env.STUDY_OS_TOKEN}`, accept: "application/json" };
   return (path) => (env.STUDY_OS && !env.STUDY_OS_URL
     ? env.STUDY_OS.fetch(new Request(`${DEFAULT_URL}${path}`, { headers }))

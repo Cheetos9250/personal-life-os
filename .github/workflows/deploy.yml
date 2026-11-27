@@ -47,6 +47,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -151,6 +152,11 @@ jobs:
           if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
             printf '%s' "$GOOGLE_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GOOGLE_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GOOGLE_SYNC_TOKEN" | npx wrangler secret put GOOGLE_SYNC_TOKEN
+          fi
+          # Weekly Drive backup (Apps Script): a long random token that can only read GET /api/backup-export.
+          if [ -n "$BACKUP_TOKEN" ]; then
+            printf '%s' "$BACKUP_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::BACKUP_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$BACKUP_TOKEN" | npx wrangler secret put BACKUP_TOKEN
           fi
 
       - name: Smoke test
