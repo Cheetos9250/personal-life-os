@@ -39,7 +39,7 @@ test("pushed events/mail show up in the summary for today, tomorrow and stale fl
     { id: "e2", title: "Holiday", start: today, end: addDays(today, 1), all_day: true },
     { id: "e3", title: "Dentist", start: at(addDays(today, 1), 14), end: at(addDays(today, 1), 15) }],
     mail: [{ id: "m1", from: "Prof", subject: "Exam room", date: at(today, 8), unread: true }, { id: "m2", from: "X", subject: "read", unread: false }] });
-  assert.deepEqual(r.body, { ok: true, events: 3, mail: 2 });
+  assert.deepEqual(r.body, { ok: true, events: 3, mail: 2, exams: [] });
   const g = (await buildSummary(db, ME, today)).today.google;
   assert.deepEqual(g.events_today.map((e) => e.title), ["Holiday", "Lecture"]);
   assert.deepEqual(g.events_tomorrow.map((e) => e.title), ["Dentist"]);
