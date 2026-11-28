@@ -1,9 +1,10 @@
 name: Test and Deploy
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
     inputs:
       deploy_production:
@@ -16,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  # PR test runs cancel older runs of the same PR; production deploys never cancel each other.
+  group: ${{ github.event_name == 'pull_request' && format('test-{0}', github.event.pull_request.number) || 'deploy-production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
