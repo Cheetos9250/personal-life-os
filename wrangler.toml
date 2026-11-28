@@ -30,6 +30,8 @@ service = "study-os-gemini-mcp"
 
 [vars]
 NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
+# 📰 News Digest database (written daily by a Claude scheduled task; read-only here, sent by the news bot).
+NEWS_DATA_SOURCE = "426f0298-4125-8127-a737-000b25de7be7"
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"
