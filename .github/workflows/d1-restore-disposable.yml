@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Verify fail-closed local D1 restore guards without credentials
         run: node --test test/d1-time-travel-rehearsal.test.js

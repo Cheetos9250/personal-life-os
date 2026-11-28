@@ -27,12 +27,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        # PRs: WebKit only (the iPad engine). Run manually for both engines.
+        engine: ${{ github.event_name == 'pull_request' && fromJSON('["webkit"]') || fromJSON('["chromium","webkit"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.65.0-${{ matrix.engine }}-${{ runner.os }}
       - name: Install app dependencies and pinned Playwright
         env:
           PLOS_BROWSER_ENGINE: ${{ matrix.engine }}

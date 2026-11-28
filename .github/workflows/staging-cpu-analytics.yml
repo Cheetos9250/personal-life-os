@@ -28,6 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Verify read-only GraphQL response isolation with synthetic tests
         run: node --test test/staging-cpu-analytics.test.js

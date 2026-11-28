@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Validate deterministic 150/1000-task fixtures
         run: node --test test/notion-cpu-profile.test.js
       - name: Profile JSON decode and task field mapping with synthetic data

@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Verify no-credential CPU parsing tests
         run: node --test test/staging-cpu-analytics.test.js
       - name: Query Cloudflare Analytics (read-only and Staging-only)

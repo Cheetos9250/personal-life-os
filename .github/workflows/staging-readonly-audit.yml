@@ -30,6 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Verify audit scripts with synthetic tests first
         run: node --test test/staging-readonly-audit.test.js
       - name: Read staging D1 metadata and current Time Travel bookmark only
