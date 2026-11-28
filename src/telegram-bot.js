@@ -5,6 +5,8 @@ import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 import { findCodes, ingestCodes } from "./couponfind.js";
 import { looksLikeChance, saveChance, undoChance, markInterested } from "./oppcapture.js";
+import { isSocialShare, propose, savePending, getPending, latestPending, setPendingDeadline, dropPending, card, commit, undoNote, readPostImage, catFromCode } from "./socialpost.js";
+import { findDeadline } from "./oppcapture.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -35,7 +37,7 @@ function describe(type, d = {}) {
   if (type === "idea") return `Idea: ${clip(d.text || d.title)}`;
   return `${type}: ${clip(JSON.stringify(d))}`;
 }
-const HELP = "Commands: /chance (save a scholarship or promo announcement; or just paste or forward it), /code (save a promo code from a message; or just paste or forward the message), /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
+const HELP = "Commands: /post (sort a Facebook / Instagram / X post you forward or paste, or a screenshot with the caption /post, into Chances, promo, event or note; you confirm first), /chance (save a scholarship or promo announcement; or just paste or forward it), /code (save a promo code from a message; or just paste or forward the message), /today (morning plan or evening review), /week (week in review; reply to it to save a weekly review to Journal), /money (balance and spending), /tasks (tick tasks done), /inbox (sort your quick notes).\n\nSend me a note and I'll propose what to save, for example:\n• lunch 65\n• hand in report on Friday\n• how much did I spend this week?\nOr send a photo of a transfer slip. I save it right away; tap Undo if I got it wrong.";
 
 function b64(buf) { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); }
 async function downloadImage(env, fileId, fetchImpl) {
@@ -77,6 +79,7 @@ export async function handleTelegramWebhook(request, env, { email, handle, fetch
 async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   const m = u.message;
   const photo = m.photo?.length ? m.photo[m.photo.length - 1].file_id : /^image\/(jpeg|png|webp)$/.test(m.document?.mime_type || "") ? m.document.file_id : null;
+  if (photo && /^\/(post|chance)\b/i.test(String(m.caption || ""))) return onPostPhoto(env, db, email, chat, photo, m, fetchImpl);
   if (photo) return onSlip(env, chat, photo, handle, fetchImpl);
   const text = String(m.text || "").trim();
   const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
@@ -114,6 +117,20 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     if (!body) return say(env, chat, "🏷️ Paste or forward a promo message after /code, or just send it. I look for a code, store, discount and expiry.", fetchImpl);
     return saveCodes(env, db, email, chat, body, m, fetchImpl, true);
   }
+  if (cmd === "post") {
+    const body = text.replace(/^\/\w+(@\w+)?\s*/, "");
+    if (!body) return say(env, chat, "📌 Forward or paste a Facebook / Instagram / X post after /post (text and/or link), or send a screenshot with the caption /post. I suggest a category (Chance, Promo, Event or Note); nothing is saved until you tap.", fetchImpl);
+    return proposeSocial(env, db, email, chat, body, m, fetchImpl);
+  }
+  // A reply to a social-post card with a date fixes the deadline of the newest card.
+  if (text && !text.startsWith("/") && re?.from?.is_bot && String(re.text || "").includes("📌") && String(re.text || "").includes("Nothing is saved yet")) {
+    const day = findDeadline(text, bkkClock().day), row = await latestPending(db, email);
+    if (!row) return say(env, chat, "That card has expired. Forward the post again.", fetchImpl);
+    if (!day) return say(env, chat, "I couldn't read a date from that. Try for example: 15 ธ.ค. 2569 or 2026-12-15.", fetchImpl);
+    const up = await setPendingDeadline(db, email, row.id, day);
+    const c = card(up, bkkClock().day);
+    return say(env, chat, c.text, fetchImpl, c.buttons);
+  }
   if (cmd === "chance" || cmd === "opp") {
     const body = text.replace(/^\/\w+(@\w+)?\s*/, "");
     if (!body) return say(env, chat, "🎓 Paste or forward a scholarship / promo announcement after /chance, or just send it (text and/or link). I save the title, organizer, deadline and link to Chances.", fetchImpl);
@@ -122,6 +139,7 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
   if (await saveCodes(env, db, email, chat, text, m, fetchImpl, false)) return;
   if (looksLikeChance(text)) return saveChanceMsg(env, db, email, chat, text, m, fetchImpl);
+  if (text.length >= 20 && isSocialShare(text, m)) return proposeSocial(env, db, email, chat, text, m, fetchImpl);
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
   if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
   const items = r.body?.items || [];
@@ -177,6 +195,30 @@ async function saveChanceMsg(env, db, email, chat, text, m, fetchImpl) {
   await say(env, chat, lines.join("\n"), fetchImpl, [{ text: "⭐ Interested", callback_data: `w:${r.item.id}` }, { text: "↩️ Undo", callback_data: `q:${r.item.id}` }]);
 }
 
+/**
+ * A post forwarded or pasted from Facebook / Instagram / X: suggest a category (keywords; the AI helper only when keywords
+ * are unclear) and wait for a tap. Nothing is saved until then. Only what you sent is stored, and only until you tap.
+ */
+async function proposeSocial(env, db, email, chat, text, m, fetchImpl) {
+  const today = bkkClock().day;
+  const fwd = m.forward_origin?.chat?.title || m.forward_origin?.sender_user?.first_name || m.forward_sender_name || m.forward_from_chat?.title || "";
+  const p = await propose(env, text, { today, fetchImpl });
+  const id = await savePending(db, email, p, fwd);
+  const c = card({ id, category: p.category, fields: JSON.stringify({ ...p.fields, by: p.by, guess: p.guess }) }, today);
+  return say(env, chat, c.text, fetchImpl, c.buttons);
+}
+async function onPostPhoto(env, db, email, chat, fileId, m, fetchImpl) {
+  let image;
+  try { image = await downloadImage(env, fileId, fetchImpl); }
+  catch (e) { return say(env, chat, e.reason === "too_big" ? "That photo is over 3 MB. Send a smaller one." : "I couldn't download that photo. Try again.", fetchImpl); }
+  const read = await readPostImage(env, image, fetchImpl);
+  const caption = String(m.caption || "").replace(/^\/\w+(@\w+)?\s*/, "").trim();
+  if (read === null && !caption) return say(env, chat, "I can't read text from pictures yet because no AI is set up. Paste the post text instead (/post then the text), or add it in the app.", fetchImpl);
+  const text = [caption, read].filter(Boolean).join("\n");
+  if (!text) return say(env, chat, "I couldn't read any text in that picture. Send a sharper one, or paste the text after /post.", fetchImpl);
+  return proposeSocial(env, db, email, chat, text, m, fetchImpl);
+}
+
 /** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
 async function proposeBalance(env, chat, amount, handle, fetchImpl) {
   const satang = Math.round(Number(amount) * 100);
@@ -229,6 +271,21 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     return finish(`${kind === "i" ? "→ Moved to Backlog" : kind === "o" ? "✓ Sorted" : "🗑 Deleted"}: ${clip(note, 120)}`);
   }
   if (kind === "x") return finish("✖ Not recorded.");
+  if (kind === "s") { // s:<pending id>:<c|p|e|n|x>
+    const choice = String(cq.data).split(":")[2], today = bkkClock().day;
+    const row = await getPending(db, email, id);
+    if (!row) return finish("Already handled (or the card expired). Forward the post again.");
+    if (choice === "x") { await dropPending(db, email, id); return finish("✖ Not saved."); }
+    const cat = catFromCode(choice);
+    if (!cat) return finish("Unknown choice.");
+    const r = await commit(db, email, row, cat, { today, fetchImpl });
+    if (!r.ok) return finish(`⚠️ ${r.msg}`);
+    await dropPending(db, email, id);
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
+    const keyboard = [r.interested ? { text: "⭐ Interested", callback_data: r.interested } : null, r.undo ? { text: "↩️ Undo", callback_data: r.undo } : null].filter(Boolean);
+    return tg(env, "editMessageText", { chat_id: chat, message_id: mid, text: r.msg, ...(keyboard.length ? { reply_markup: { inline_keyboard: [keyboard] } } : {}) }, fetchImpl).catch(() => say(env, chat, r.msg, fetchImpl));
+  }
+  if (kind === "y") return finish((await undoNote(db, email, id)) ? "↩️ Removed from Quick Inbox." : "Already handled.");
   if (kind === "v") { // Undo: the row is removed for real, so forwarding it again works
     const r = await db.prepare("DELETE FROM coupons WHERE id=? AND user_email=? AND note=?").bind(id, email, "Added automatically").run();
     return finish(r.meta.changes === 1 ? "↩️ Code removed from your wallet." : "Already handled.");

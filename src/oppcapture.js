@@ -190,10 +190,13 @@ export function buildChance(text, { today, forwardedFrom = "", page = null } = {
  * Save one captured chance. Status is always "new" (reminders start when you mark it Interested). Deduped by link and by title.
  * Returns { added, item } or { added:false, existing }.
  */
-export async function saveChance(db, email, text, { today, forwardedFrom = "", fetchImpl = fetch } = {}) {
+export async function saveChance(db, email, text, { today, forwardedFrom = "", fetchImpl = fetch, kind = null, deadline = null, noteTag = "" } = {}) {
   const link = urlsIn(text).map(cleanUrl).find(Boolean) || null;
   const page = link && isPublicPage(link) ? await fetchPage(link, fetchImpl) : null;
   const c = buildChance(text, { today, forwardedFrom, page });
+  if (kind) c.kind = kind; // chosen by you on a Telegram card (scholarship | deal | other)
+  if (deadline && !c.deadline) c.deadline = deadline;
+  if (noteTag) c.note = short(`${noteTag} ${c.note || ""}`, 240);
   if (!c.title) return { added: false, empty: true };
   const tk = titleKey(c.title), stamp = nowIso();
   const id = await hashId(c.url || `${tk}`);
