@@ -71,7 +71,10 @@ async function balances(db, email) {
 
 async function tasks(db, email) {
   const own = await all(db, "SELECT title, due, priority, status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 200", email);
-  const notion = await all(db, "SELECT title, due, priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 200", email).catch(() => []);
+  // Notion rows only while the Notion sync is alive (turned off 2026-11-28), so stale copies never look current.
+  const notion = await all(db, `SELECT title, due, priority FROM external_tasks WHERE user_email=? AND status='open'
+    AND EXISTS (SELECT 1 FROM sync_state WHERE user_email=? AND source='notion' AND last_ok_at >= ?) ORDER BY due IS NULL, due LIMIT 200`,
+    email, email, new Date(Date.now() - 86400000).toISOString()).catch(() => []);
   return [...own.map((t) => ({ ...t, source: "Life OS" })), ...notion.map((t) => ({ ...t, status: "open", source: "Notion" }))];
 }
 
@@ -145,10 +148,9 @@ function lifeMd(L, priv = false) {
 
 export async function overview(db, email, now = Date.now(), priv = false) {
   const iso = bkk(now), day = iso.slice(0, 10), month = day.slice(0, 7);
-  const [m, recent, bal, open, ev, cl, ideas] = await Promise.all([
+  const [m, recent, bal, open, ev, cl] = await Promise.all([
     money(db, email, month), transactions(db, email, { month, limit: 20 }), balances(db, email), tasks(db, email),
     events(db, email, `${day}T00:00:00+07:00`, 30), clips(db, email, { limit: 30 }),
-    all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20", email).catch(() => []),
   ]);
   const trend = [];
   for (let i = 5; i >= 0; i--) trend.push(await money(db, email, addMonths(month, -i)));
@@ -171,16 +173,15 @@ export async function overview(db, email, now = Date.now(), priv = false) {
     "## Schedule (from today)", ...(ev.length ? ev.map((e) => `- ${e.start.slice(0, 16).replace("T", " ")}–${e["end"].slice(11, 16)} ${one(e.title)}${e.location ? ` @ ${one(e.location)}` : ""}${e.schedule_type === "flexible" ? " (flexible)" : ""}`) : ["- Nothing scheduled"]), "",
     "## Open tasks", ...(open.length ? open.map((t) => `- ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.status === "in_progress" ? " · in progress" : ""} (${t.source})`) : ["- None"]), "",
     "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : ["- No clips yet"]), "",
-    "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...plan, ...study, ...life];
+    ...plan, ...study, ...life];
   return out.join("\n");
 }
 
 export async function exportSheets(db, email, now = Date.now(), priv = false) {
   const day = bkk(now).slice(0, 10);
-  const [txns, cl, bal, open, ev, ideas] = await Promise.all([
+  const [txns, cl, bal, open, ev] = await Promise.all([
     transactions(db, email, { limit: 5000 }), clips(db, email, { limit: 2000 }), balances(db, email), tasks(db, email),
     events(db, email, `${addMonths(day.slice(0, 7), -3)}-01T00:00:00+07:00`, 1000),
-    all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 2000", email).catch(() => []),
   ]);
   const md = await overview(db, email, now, priv);
   const L = await lifeData(db, email, day);
@@ -195,7 +196,6 @@ export async function exportSheets(db, email, now = Date.now(), priv = false) {
     Tasks: [["Task", "Due", "Priority", "Status", "Source"], ...open.map((t) => [cell(t.title), t.due || "", t.priority || "", t.status || "", t.source])],
     Events: [["Start", "End", "Event", "Type", "Location"], ...ev.map((e) => [e.start, e["end"], cell(e.title), e.schedule_type, cell(e.location)])],
     Balances: [["Account", "Kind", "Last balance (THB)", "Recorded at"], ...bal.map((b) => [b.name, b.kind, b.balance_satang == null ? "" : String(b.balance_satang / 100), b.observed_at || ""])],
-    Ideas: [["Saved", "Text", "Tags"], ...ideas.map((i) => [i.created_at.slice(0, 10), cell(i.text), list(i.tags).join(", ")])],
     Habits: [["Habit", "Last 7 days (x = done)", "Streak", "Best streak"], ...L.habits.map((h) => [cell(h.name), h.last7, String(h.streak), String(h.best)])],
     Journal: [["Date", "Mood (1-5)", "Entry"], ...L.journal.map((j) => [j.day, j.mood == null ? "" : String(j.mood), cell(j.text)])],
     Goals: [["Goal", "Status", "Progress %", "Target date", "Why", "Steps"], ...L.goals.map((g) => [cell(g.title), g.status, String(g.progress), g.target_date || "", cell(g.why), cell(g.steps.map((x) => (x.done ? "[x] " : "[ ] ") + x.text).join(" / "))])],
@@ -215,7 +215,7 @@ export async function exportSheets(db, email, now = Date.now(), priv = false) {
 
 const RO = { readOnlyHint: true, openWorldHint: false };
 export const TOOLS = [
-  { name: "get_overview", title: "Life OS overview", description: "Live summary of the owner's Life OS: this month's spending by category, 6-month trend, latest entries, account balances, schedule, open tasks, saved video clips with AI summaries, and recent ideas. Call this first.",
+  { name: "get_overview", title: "Life OS overview", description: "Live summary of the owner's Life OS: this month's spending by category, 6-month trend, latest entries, account balances, schedule, open tasks, saved video clips with AI summaries, and the Quick Inbox. Call this first.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: RO },
   { name: "get_transactions", title: "Money entries", description: "Income and expense entries (amounts in THB), newest first. Filter by month (YYYY-MM) and category.",
     inputSchema: { type: "object", properties: { month: { type: "string", pattern: "^\\d{4}-\\d{2}$" }, category: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 500 } }, additionalProperties: false }, annotations: RO },

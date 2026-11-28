@@ -16,9 +16,11 @@
 
 **การแก้ความปลอดภัย (28 พ.ย.):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชีอีกต่อไป เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on`; ล็อกอินผิดจากหลาย IP ไม่ล็อกเจ้าของออกแล้ว (5 ครั้ง/IP, เพดานรวม 200); ผูก Telegram ต้องส่งรหัส 6 หลัก; เตือนก่อนปิดแอปถ้ามีข้อความค้าง; จำกัด AI ต่อวัน (ข้อความ 80, สลิป 30)
 
+**ผู้ใช้ตัดสินใจ (28 พ.ย.):** ปิด Notion sync (ลบ `NOTION_TASK_DATA_SOURCE` จาก wrangler.toml; โค้ดยังอยู่ เปิดคืนได้) และรวม Ideas เข้า Quick Inbox: AI บันทึกไอเดียเป็น `ibx_…` ใน `inbox_notes`; migration `0024_ideas_into_inbox.sql` คัดลอกไอเดียเก่าเข้า Inbox ครั้งเดียว ตาราง `ideas` ไม่ถูกแตะ
+
 ## ลำดับ merge PR ที่ค้าง (เลข migration ห้ามซ้ำ — `test/migrations-numbering.test.js` จะล้มถ้าซ้ำ)
 1. #51 Drive backup → #72 restore (retarget เป็น main หลัง #51 merge) — ทำก่อนเพื่อมี backup
-2. PR ความปลอดภัยจากเธรด "Find weaknesses of Life OS"
+2. #78 ความปลอดภัย + ปิด Notion + Ideas→Inbox (มี migration `0024`, จองเลข 0017–0023 ไว้ให้ PR ด้านล่าง)
 3. ไม่มี migration: #52, #53, #58 → #71, #59, #65, #67
 4. สาย Chances (เก็บเลขเดิม): #54 `0017_opportunities` → #61 `0018_opp_sources` → #77 → #63 `0019_opp_organizer` → #62 → #76 `0020_social_pending`
 5. สายคูปอง (**เปลี่ยนเลขตอน merge**): #56 `0017_coupons`→`0021_coupons` → #57 → #60 `0018_coupon_in_app`→`0022_coupon_in_app` → #68 `0040_coupon_opportunity_link` (คงเลข)

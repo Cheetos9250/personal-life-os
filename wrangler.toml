@@ -17,7 +17,7 @@ migrations_dir = "migrations"
 
 [triggers]
 # 00:15 UTC = 07:15 Asia/Bangkok, after the Workers AI free allocation resets
-crons = ["15 0 * * *", "*/15 * * * *"]  # 2nd: read-only Notion task sync
+crons = ["15 0 * * *", "*/15 * * * *"]  # 2nd: Telegram digests/reminders (and Notion sync when turned on)
 
 [ai]
 binding = "AI"
@@ -29,7 +29,8 @@ binding = "STUDY_OS"
 service = "study-os-gemini-mcp"
 
 [vars]
-NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
+# Notion task sync is OFF (owner decision 2026-11-28; Study OS retired Notion too). To turn it back on, add
+# NOTION_TASK_DATA_SOURCE = "<data source id>" here; the NOTION_READ_TOKEN secret is also needed.
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"

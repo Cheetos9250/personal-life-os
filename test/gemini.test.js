@@ -49,7 +49,7 @@ test("summary and export show money, clips and balances without writing", async 
   assert.match(md, /Save 3000 a month/);
   assert.match(md, /Split money into three pots\./);
   const x = await (await gem(e, "GET", "/gemini/export")).json();
-  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas", "Habits", "Journal", "Goals", "Skincare", "Products", "Inbox", "Projects", "Board", "Bills", "Checkins"]);
+  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Habits", "Journal", "Goals", "Skincare", "Products", "Inbox", "Projects", "Board", "Bills", "Checkins"]);
   assert.equal(x.sheets.Transactions.length, 3);
   assert.ok(x.sheets.Transactions.some((r) => r.slice(0, 4).join() === [day, "expense", "120", "Skincare"].join()));
   assert.ok(x.sheets.Transactions.some((r) => r[3] === "Salary" && r[2] === "15000"));
