@@ -38,6 +38,13 @@ export const DEFAULT_FEEDS = [
   { id: "off-th-ocsc", official: true, kind: "scholarship", label: "ก.พ. ทุนรัฐบาล (stscholar)", url: site("stscholar.nstda.or.th", "ทุน OR scholarship") },
   { id: "off-th-mfa", official: true, kind: "scholarship", label: "กระทรวงการต่างประเทศ (ทุนจากต่างประเทศ)", url: site("mfa.go.th", "ทุน OR scholarship") },
   { id: "off-chula-oia", official: true, kind: "scholarship", label: "จุฬาฯ สำนักการระหว่างประเทศ", url: site("inter.chula.ac.th", "ทุน OR scholarship") },
+  { id: "off-mfu", official: true, kind: "scholarship", label: "มฟล. ข่าวทุน (English site)", url: site("en.mfu.ac.th", "scholarship", "en") },
+  { id: "off-bot", official: true, kind: "scholarship", label: "ธนาคารแห่งประเทศไทย (ทุนการศึกษา)", url: site("bot.or.th", "ทุน OR scholarship") },
+  { id: "off-kpmg-th", official: true, kind: "scholarship", label: "KPMG Thailand scholarship", url: site("kpmg.com", "Thailand scholarship", "en") },
+  { id: "off-tw-teco", official: true, kind: "scholarship", label: "สถานทูตไต้หวัน (TECO) Taiwan scholarship", url: site("roc-taiwan.org", "scholarship Thai students", "en") },
+  { id: "off-tr-burslari", official: true, kind: "scholarship", label: "Türkiye Burslari", url: site("turkiyeburslari.gov.tr", "scholarship", "en") },
+  { id: "off-sut-cia", official: true, kind: "scholarship", label: "มทส. งานต่างประเทศ (CSC, DAAD ฯลฯ)", url: site("cia.sut.ac.th", "scholarship OR ทุน") },
+  { id: "off-eef", official: true, kind: "scholarship", label: "กสศ. (EEF) ทุนเพื่อความเสมอภาค", url: site("eef.or.th", "ทุน OR scholarship") },
 ];
 
 // Manual links: official pages worth opening by hand. Never fetched by the scanner, shown in Chances → Sources.
@@ -50,6 +57,17 @@ export const MANUAL_LINKS = [
   { id: "man-th-stscholar", label: "ทุนรัฐบาล ก.พ. (stscholar.nstda.or.th)", url: "https://stscholar.nstda.or.th/", why: "ประกาศรับสมัครทุน ก.พ. ทุนทั่วไป" },
   { id: "man-th-mfa", label: "กระทรวงการต่างประเทศ", url: "https://www.mfa.go.th/", why: "ประกาศทุนที่รัฐบาลต่างประเทศเสนอให้นักเรียนไทย" },
   { id: "man-chula-oia", label: "จุฬาฯ สำนักการระหว่างประเทศ", url: "https://www.inter.chula.ac.th/", why: "ข่าวทุนแลกเปลี่ยน/ทุนต่างประเทศ (ดูว่าเปิดระดับ ป.ตรีหรือไม่)" },
+  // Added 28 Nov 2026. Each URL was returned by a public web search; dates were NOT confirmed from the page (opens/closes null = ไม่ทราบ, open the page).
+  { id: "man-mfu-scholar", label: "มฟล. Scholarship FAQs", url: "https://en.mfu.ac.th/admission/faqs/scholarship-faqs.html", why: "ทุนของมหาวิทยาลัยตัวเอง ดูเงื่อนไขและช่องทางสมัคร", region: "ไทย (มฟล.)", level: "ป.ตรี", opens: null, closes: null },
+  { id: "man-bot-scholar", label: "ธนาคารแห่งประเทศไทย: ประกาศทุน ป.ตรี ปี 2-4 (2569)", url: "https://www.bot.or.th/content/dam/bot/documents/th/about-us/recruitment/scholarship/Announcement-Scholarship-Y2-Y4-2569.pdf", why: "ประกาศทุนสำหรับนักศึกษา ป.ตรี ชั้นปี 2-4 (ไฟล์ปี 2569) ตรวจสาขา/เกรดที่รับในไฟล์", region: "ไทย", level: "ป.ตรี ปี 2-4", opens: null, closes: null },
+  { id: "man-kpmg-th", label: "KPMG Thailand Scholarship", url: "https://www.kpmg.com/th/en/home/careers/kpmg-scholarship-program.html", why: "ทุนจากบริษัทบัญชีใหญ่ ดูเกณฑ์ผู้สมัครในหน้า Eligibility", region: "ไทย (บริษัทบัญชี)", level: "ดูเกณฑ์ในหน้า", opens: null, closes: null },
+  { id: "man-eef", label: "กสศ. (EEF) ทุนการศึกษา", url: "https://www.eef.or.th/", why: "ทุนเพื่อความเสมอภาคทางการศึกษา เหมาะถ้าเข้าเกณฑ์ขาดแคลนทุนทรัพย์", region: "ไทย", level: "ดูในประกาศ", opens: null, closes: null },
+  { id: "man-tw-moe", label: "Taiwan Scholarship for Thai Students (TECO ไทย)", url: "https://roc-taiwan.org/th_en/post/6398.html", why: "ทุนกระทรวงศึกษาธิการไต้หวันสำหรับนักเรียนไทย (โพสต์ปี 2024 ใช้ดูขั้นตอน รอบใหม่ดูหน้าสถานทูต)", region: "ไต้หวัน", level: "ดูในประกาศ (มีหลายระดับ)", opens: null, closes: null },
+  { id: "man-sg-moe-asean", label: "Singapore MOE ASEAN Scholarship (Thailand)", url: "https://www.moe.gov.sg/financial-matters/awards-scholarships/asean-scholarships/thailand", why: "ทุนรัฐบาลสิงคโปร์สำหรับนักเรียนอาเซียน (ระดับรับสมัครตามหน้า MOE)", region: "สิงคโปร์", level: "ดูในหน้า MOE", opens: null, closes: null },
+  { id: "man-sg-ntu-asean", label: "NTU ASEAN Undergraduate Scholarship", url: "https://www.ntu.edu.sg/admissions/undergraduate/scholarships/asean-scholarship", why: "ทุน ป.ตรี มหาวิทยาลัยเทคโนโลยีนันยาง สำหรับผู้สมัครอาเซียน", region: "สิงคโปร์", level: "ป.ตรี", opens: null, closes: null },
+  { id: "man-sg-smu-asean", label: "SMU ASEAN Undergraduate Scholarship", url: "https://admissions.smu.edu.sg/financial-matters/financial-aid/asean-undergraduate-scholarship", why: "ทุน ป.ตรี SMU (มีคณะบัญชี/ธุรกิจ) สำหรับผู้สมัครอาเซียน", region: "สิงคโปร์", level: "ป.ตรี", opens: null, closes: null },
+  { id: "man-tr-asean", label: "Türkiye Burslari: ASEAN Joint Scholarship", url: "https://turkiyeburslari.gov.tr/duyurular/turkiye-burslari-asean-ortak-burs-programi-56", why: "ทุนรัฐบาลตุรกีโครงการร่วมอาเซียน ตรวจว่ารอบนี้เปิดระดับใดในประกาศ", region: "ตุรกี", level: "ดูในประกาศ", opens: null, closes: null },
+  { id: "man-cn-csc-sut", label: "CSC (ทุนรัฐบาลจีน) ประกาศผ่าน มทส.", url: "https://cia.sut.ac.th/?p=19468", why: "ตัวอย่างประกาศรอบ 2026/2027 (Type A) ปิดรับ 9 ก.พ. 2026 ผ่านไปแล้ว ใช้ดูขั้นตอน รอบ 2027 ตามดูหน้าเดียวกัน", region: "จีน", level: "ดูในประกาศ", opens: null, closes: "2026-02-09" },
 ];
 
 /** Default feeds that are switched on, plus OPP_FEEDS extras. `off` = Set of source ids the user turned off. */

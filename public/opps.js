@@ -33,7 +33,7 @@ export function initOppsUI({ api, esc, toast, isLocked }) {
   function renderSources() {
     const s = $("#oppSources"), l = $("#oppLinks");
     if (s) s.innerHTML = (data?.sources || []).map((f) => `<li class="clip"><label><input type="checkbox" data-src="${esc(f.id)}" ${f.on ? "checked" : ""}> ${esc(f.label)}</label> <small>${f.official ? "official site" : "news search"}</small></li>`).join("");
-    if (l) l.innerHTML = (data?.links || []).filter((x) => link(x.url)).map((x) => `<li class="clip"><a href="${esc(link(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.label)}</a><p class="clip-sum">${esc(x.why)}</p></li>`).join("");
+    if (l) l.innerHTML = (data?.links || []).filter((x) => link(x.url)).map((x) => `<li class="clip"><a href="${esc(link(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.label)}</a><p class="clip-sum">${esc(x.why)}</p>${x.region||x.level?`<p class="clip-sum">${esc([x.region,x.level,"เปิด–ปิดรับ: "+(x.opens||x.closes?(x.opens||"ไม่ทราบ")+" – "+(x.closes||"ไม่ทราบ"):"ไม่ทราบ (ดูหน้าทางการ)")].filter(Boolean).join(" · "))}</p>`:""}</li>`).join("");
   }
   async function load() { const t = ++ticket; const d = await api("/api/opps"); if (t === ticket && !isLocked()) { data = d; render(); renderSources(); } }
   async function send(path, method, body) { const t = ++ticket; const d = await api(path, { method, body }); if (t === ticket && !isLocked()) { data = d; render(); renderSources(); } return d; }
