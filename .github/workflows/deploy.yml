@@ -50,6 +50,7 @@ jobs:
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+      GEMINI_SHARE_PRIVATE: ${{ vars.GEMINI_SHARE_PRIVATE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,6 +118,7 @@ jobs:
           [ -n "$ALLOWED_EMAIL" ] && ARGS="$ARGS --var ALLOWED_EMAIL:$ALLOWED_EMAIL"
           [ -n "$ACCESS_TEAM_DOMAIN" ] && ARGS="$ARGS --var ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
+          [ "$GEMINI_SHARE_PRIVATE" = "on" ] && ARGS="$ARGS --var GEMINI_SHARE_PRIVATE:on"
           npx wrangler deploy $ARGS | tee deploy.log
 
       - name: Set secrets (login passphrase, optional paid AI key)

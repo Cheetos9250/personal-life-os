@@ -3,7 +3,7 @@
  * Runs in YOUR Google account (script.google.com). Every 15 minutes it reads your Life OS data from the
  * read-only endpoints of the Life OS Worker and writes:
  *   - a Google Doc "Life OS live" (money this month and last 6 months, balances, schedule, tasks, clips, ideas, inbox, projects, bills, check-ins, habits, journal, goals, skincare)
- *   - a Google Sheet "Life OS data" with tabs Summary, Transactions, Clips, Tasks, Events, Balances, Ideas, Habits, Journal, Goals, Skincare, Products, Inbox, Projects, Board, Bills, Checkins (new tabs appear by themselves; no script change needed).
+ *   - a Google Sheet "Life OS data" with tabs Summary, Transactions, Clips, Tasks, Events, Balances, Ideas, Habits, Journal, Goals, Skincare, Products, Inbox, Projects, Board, Bills, Checkins (new tabs appear by themselves; no script change needed). Journal, Checkins, Skincare, Products and Balances come only when the Worker variable GEMINI_SHARE_PRIVATE=on; otherwise their old copies are wiped.
  * Once a day it also copies the app's source code (from the Worker, because the repo is private) into Docs
  * "Life OS code – <part>" plus "Life OS code – index". Everything lands in one Drive folder "Life OS for Gemini".
  * In Gemini: "@Google Drive read my Life OS live doc, where did my money go this month?"
@@ -68,6 +68,11 @@ function refreshSheet() {
     var data = rows.map(function (r) { var x = r.slice(); while (x.length < width) x.push(''); return x; });
     sh.getRange(1, 1, data.length, width).setNumberFormat('@').setValues(data);
     sh.setFrozenRows(name === 'Summary' ? 0 : 1);
+  });
+  // Private tabs the Worker no longer sends (GEMINI_SHARE_PRIVATE is off): wipe the old copy so it does not linger in Drive.
+  ['Journal', 'Checkins', 'Skincare', 'Products', 'Balances'].forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (sh && !sheets[name]) sh.clearContents();
   });
   // remove the empty default tab ("Sheet1" / "ชีต1"), never a tab with content
   ss.getSheets().forEach(function (sh) {

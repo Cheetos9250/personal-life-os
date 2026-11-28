@@ -35,7 +35,9 @@ WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"
 # Slip reading: Claude is used when ANTHROPIC_API_KEY is set, otherwise this Workers AI vision model.
 WORKERS_AI_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
-DAILY_CAPTURE_LIMIT = "300"
+# Daily caps on AI calls (each can cost money when ANTHROPIC_API_KEY is set). Raise here if you hit them.
+DAILY_CAPTURE_LIMIT = "80"
+DAILY_SLIP_LIMIT = "30"
 # Set at deploy time from GitHub repository variables (never committed):
 # ALLOWED_EMAIL, ACCESS_TEAM_DOMAIN, ACCESS_AUD
 

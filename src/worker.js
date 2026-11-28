@@ -133,7 +133,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const useRules = env.EXTRACT_MODE === "rules" && env.AUTH_MODE === "dev";
     if (!useRules) {
       const used = await db.prepare("SELECT COUNT(*) AS n FROM captures WHERE user_email=? AND created_at >= ?").bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
-      if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 300)) return err(429, "daily_limit", "You have reached today's message limit.");
+      if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 80)) return err(429, "daily_limit", "You have reached today's message limit.");
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
@@ -339,6 +339,9 @@ export async function handleApi(request, env, url, deps = {}) {
     const img = parseDataUrl(body.image);
     if (!img) return err(400, "invalid_image", "Invalid image (JPG/PNG/WebP up to 3 MB).");
     if (visionProviderOf(env) === "none") return err(503, "ai_not_configured", "AI for reading slips is not set up yet.");
+    // Each slip is one paid vision call when ANTHROPIC_API_KEY is set, so cap them per day like messages.
+    const read = await db.prepare("SELECT COUNT(*) AS n FROM activity_log WHERE user_email=? AND action='slip_read' AND at >= ?").bind(auth.email, new Date(Date.now() - 86400000).toISOString()).first();
+    if (read.n >= Number(env.DAILY_SLIP_LIMIT || 30)) return err(429, "daily_limit", "You have read today's maximum number of slips. Type the amount instead, or try again tomorrow.");
     try {
       const proposal = await (deps.readSlip || readSlip)(env, img, settings.categories, deps.fetch);
       await store.logActivity("ai", "slip_read", "transaction", null, null, { amount: proposal.amount, missing: proposal.missing });

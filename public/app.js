@@ -201,6 +201,12 @@ const pendingQueue = createEphemeralQueue();
 let removedLegacyQueue = false;
 try { removedLegacyQueue = purgeLegacyPersistentQueue(window.localStorage); }
 catch { /* Storage may be disabled by privacy or public-computer browser policies. */ }
+// The queue lives only in this tab, so closing the app while offline would drop unsent entries: ask first.
+window.addEventListener("beforeunload", (e) => {
+  if (!pendingQueue.size) return;
+  e.preventDefault();
+  e.returnValue = "Some entries have not reached the server yet. Leave anyway?";
+});
 function clearCaptureSession({ discardPending = true } = {}) {
   if (discardPending) pendingQueue.clear();
   input.value = "";
@@ -522,7 +528,7 @@ async function loadTelegram() {
     const t = await api("/api/telegram");
     $("#tgText").textContent = !t.configured ? "Not set up yet: add the TELEGRAM_BOT_TOKEN secret and deploy."
       : t.linked ? `Connected. Morning plan ~07:00, evening review ~21:00, weekly review on Sundays, and reminders when something is due.${t.replies ? " Bot replies are on: send the bot a note (lunch 65) or a slip photo and it saves it, with an Undo button." : " Turn on bot replies to send notes and slip photos to the bot."}`
-      : "Open your bot in Telegram, send it any message, then press Connect.";
+      : "Press Connect to get a 6-digit code, send it to your bot in Telegram, then press Connect again.";
     $("#tgConnect").hidden = !t.configured || t.linked; $("#tgTest").hidden = !t.linked; $("#tgReplies").hidden = !t.linked; $("#tgReplies").textContent = t.replies ? "Turn off bot replies" : "Turn on bot replies"; $("#tgReplies").dataset.on = t.replies ? "1" : ""; $("#tgOff").hidden = !t.linked;
   } catch { /* leave the default text */ }
 }
@@ -533,7 +539,12 @@ $("#tgReplies").addEventListener("click", async () => {
 });
 for (const [id, path, method, msg] of [["#tgConnect", "/api/telegram/link", "POST", "Telegram connected"], ["#tgTest", "/api/telegram/test", "POST", "Test sent"], ["#tgOff", "/api/telegram/link", "DELETE", "Telegram disconnected"]]) {
   $(id).addEventListener("click", async () => {
-    try { await api(path, { method }); toast(msg); } catch (e) { toast(e.message || "Telegram failed"); }
+    try { await api(path, { method }); toast(msg); }
+    catch (e) {
+      // Show the one-time link code where it stays visible (a toast disappears too fast to copy it).
+      if (e.data?.error === "send_code") { $("#tgText").textContent = e.message; return; }
+      toast(e.message || "Telegram failed");
+    }
     loadTelegram();
   });
 }
