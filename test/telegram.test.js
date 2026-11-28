@@ -38,20 +38,23 @@ test("token format check; not configured → nothing happens", async () => {
   assert.equal(f.calls.length, 0);
 });
 
-test("connect: needs a message first, links the single private chat, refuses several", async () => {
+test("connect: needs the one-time code first, links the single private chat, refuses several", async () => {
   const db = makeD1();
-  assert.equal((await api(env(db), "POST", "/api/telegram/link", fakeTelegram())).body.error, "no_message");
-  const f = fakeTelegram({ updates: [priv(4242), priv(4242)] });
+  const first = (await api(env(db), "POST", "/api/telegram/link", fakeTelegram())).body;
+  assert.equal(first.error, "send_code"); assert.match(first.code, /^\d{6}$/);
+  const code = first.code, privCode = (id) => ({ message: { chat: { id, type: "private" }, text: `/start ${code}` } });
+  const f = fakeTelegram({ updates: [priv(777), privCode(4242), privCode(4242)] });
   const r = await api(env(db), "POST", "/api/telegram/link", f);
   assert.equal(r.body.linked, true);
   assert.equal((await db.prepare("SELECT chat_id FROM telegram_link").first()).chat_id, "4242");
   assert.ok(f.calls.some((c) => c.method === "sendMessage" && c.body.chat_id === "4242"));
   const db2 = makeD1();
-  const two = await api(env(db2), "POST", "/api/telegram/link", fakeTelegram({ updates: [priv(1), priv(2)] }));
+  const code2 = (await api(env(db2), "POST", "/api/telegram/link", fakeTelegram())).body.code;
+  const two = await api(env(db2), "POST", "/api/telegram/link", fakeTelegram({ updates: [1, 2].map((id) => ({ message: { chat: { id, type: "private" }, text: code2 } })) }));
   assert.equal(two.status, 400); assert.equal(two.body.error, "several_chats");
   assert.equal(await db2.prepare("SELECT 1 FROM telegram_link").first(), null);
   const group = await api(env(makeD1()), "POST", "/api/telegram/link", fakeTelegram({ updates: [{ message: { chat: { id: 9, type: "group" } } }] }));
-  assert.equal(group.body.error, "no_message");
+  assert.equal(group.body.error, "send_code");
 });
 
 test("status without token says not configured; disconnect removes the link", async () => {

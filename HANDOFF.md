@@ -9,13 +9,25 @@
 ## เริ่มเซสชันใหม่ — วางข้อความนี้
 > อ่าน README.md กับ HANDOFF.md ใน repo นี้ แล้วทำงานต่อจากหัวข้อ "สถานะล่าสุด" ตอบเป็นไทยสั้นๆ ห้ามใส่ความลับหรือข้อมูลส่วนตัวใน repo หรือแชต
 
-## สถานะล่าสุด (อัปเดต 26 พ.ย. 2026)
-**ใช้งานได้ (merge แล้ว):** Capture/Today, การเงิน + สลิป, คลังคลิป, Habits/Journal/Goals/Skincare, Inbox/Tasks/Projects/Bills/Check-in, สรุปด้วย AI, Telegram, Google Calendar/Gmail sync, ดึงงาน/วันสอบจาก Study OS (service binding) — รายละเอียดใน README (V1–V4), PR ล่าสุด #37–#40
+## สถานะล่าสุด (อัปเดต 28 พ.ย. 2026)
+**ใช้งานได้ (merge แล้ว):** Capture/Today, การเงิน + สลิป, คลังคลิป, Habits/Journal/Goals/Skincare, Inbox/Tasks/Projects/Bills/Check-in, สรุปด้วย AI, Telegram, Google Calendar/Gmail sync, Study card จาก Study OS, Sunday review, System status, Exams → Google Calendar (ปิดไว้) — รายละเอียดใน README
 
-**ค้างอยู่ (ต้องให้ผู้ใช้ทำ):** ตรวจใน GitHub ว่า PR ที่เปิดอยู่ (`git fetch` / ดูหน้า Pull requests) merge หรือยัง; การ deploy production ต้องถามผู้ใช้ก่อนทุกครั้ง
+**GitHub Actions นาทีฟรีหมดถึงราว 1 ธ.ค. 2026:** CI ล้มในไม่กี่วินาที ไม่ใช่โค้ดพัง. หลังรีเซ็ต: รัน CI ใหม่ → merge ตามลำดับด้านล่าง → ผู้ใช้กด Test and Deploy (deploy_production) เอง
 
-## งานที่เปิดอยู่
-ยังไม่มีรายการอย่างเป็นทางการ — ถามผู้ใช้ว่าต้องการอะไรต่อ แล้วจดไว้ที่นี่
+**การแก้ความปลอดภัย (28 พ.ย.):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชีอีกต่อไป เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on`; ล็อกอินผิดจากหลาย IP ไม่ล็อกเจ้าของออกแล้ว (5 ครั้ง/IP, เพดานรวม 200); ผูก Telegram ต้องส่งรหัส 6 หลัก; เตือนก่อนปิดแอปถ้ามีข้อความค้าง; จำกัด AI ต่อวัน (ข้อความ 80, สลิป 30)
+
+## ลำดับ merge PR ที่ค้าง (เลข migration ห้ามซ้ำ — `test/migrations-numbering.test.js` จะล้มถ้าซ้ำ)
+1. #51 Drive backup → #72 restore (retarget เป็น main หลัง #51 merge) — ทำก่อนเพื่อมี backup
+2. PR ความปลอดภัยจากเธรด "Find weaknesses of Life OS"
+3. ไม่มี migration: #52, #53, #58 → #71, #59, #65, #67
+4. สาย Chances (เก็บเลขเดิม): #54 `0017_opportunities` → #61 `0018_opp_sources` → #77 → #63 `0019_opp_organizer` → #62 → #76 `0020_social_pending`
+5. สายคูปอง (**เปลี่ยนเลขตอน merge**): #56 `0017_coupons`→`0021_coupons` → #57 → #60 `0018_coupon_in_app`→`0022_coupon_in_app` → #68 `0040_coupon_opportunity_link` (คงเลข)
+6. #64 `0017_news`→`0023_news`
+7. #66 `0030`, #69 `0031`, #70 `0032`, #74 `0041`, #75 `0042` (คงเลข); #73 `0040_week_health`→`0043_week_health`
+8. PR เก่าฐานโค้ดเก่า (#13, #14, #15, #16, #17, #19, #20, #22): ล้าสมัย, #17/#19 มี `0010_routine_entries` ชนกับ `0010_clips` บน main → ควรปิด (ถามผู้ใช้ก่อน)
+
+## เอกสาร
+เอกสาร `docs/STAGING_*`, `PHASE1_STAGING_UAT.md`, `CLAUDE_REVIEW_*`, `NOTION_PERF_BASELINE.md` เป็นของ staging/การทดลองที่ยังไม่ได้ใช้ ไม่ต้องอ่านถ้าไม่ได้ทำ staging. ที่ใช้จริง: README, `docs/PRODUCTION_DEPLOY_RUNBOOK.md`, `docs/gemini.md`, `docs/google.md`, `docs/shortcuts.md`, `docs/D1_BACKUP.md`
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)

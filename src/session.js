@@ -56,11 +56,16 @@ export const setCookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnl
   (Number.isFinite(maxAge) && maxAge > 0 ? `; Max-Age=${Math.trunc(maxAge)}` : "");
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 
-/** Rate limit: ≤5 failures per IP and ≤20 overall in 15 minutes. */
+/**
+ * Rate limit: ≤5 failures per IP in 15 minutes, plus a high overall ceiling (≤200) against attacks from many IPs.
+ * The overall ceiling used to be 20, which let anyone who knew the URL lock the owner out by typing wrong
+ * passphrases from a few networks. The passphrase is 12+ characters, so 200 guesses per 15 minutes is harmless.
+ */
+export const LOGIN_MAX_PER_IP = 5, LOGIN_MAX_TOTAL = 200;
 export async function loginBlocked(db, ip) {
   const since = new Date(Date.now() - 15 * 60000).toISOString();
   const r = await db.prepare("SELECT SUM(CASE WHEN ip=? THEN 1 ELSE 0 END) AS mine, COUNT(*) AS total FROM login_attempts WHERE ok=0 AND at >= ?").bind(ip, since).first();
-  return (r?.mine || 0) >= 5 || (r?.total || 0) >= 20;
+  return (r?.mine || 0) >= LOGIN_MAX_PER_IP || (r?.total || 0) >= LOGIN_MAX_TOTAL;
 }
 export async function recordAttempt(db, ip, ok) {
   await db.prepare("INSERT INTO login_attempts (id, ip, at, ok) VALUES (?,?,?,?)").bind(crypto.randomUUID(), ip, new Date().toISOString(), ok ? 1 : 0).run();
