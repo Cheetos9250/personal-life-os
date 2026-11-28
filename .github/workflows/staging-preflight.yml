@@ -2,10 +2,20 @@ name: Staging preflight (no deploy)
 
 on:
   pull_request:
+    paths:
+      - "wrangler.toml"
+      - "migrations/**"
+      - "scripts/staging-*"
+      - "package*.json"
+      - ".github/workflows/staging-preflight.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   preflight:
