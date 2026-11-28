@@ -17,6 +17,7 @@ import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
+import { runNews, newsConfigured } from "./news.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
@@ -35,6 +36,7 @@ const nowIso = () => new Date().toISOString();
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "*/15 * * * *") ctx.waitUntil(runNotifications(env, ownerEmail(env), { ctx }).then((r) => console.log("notify", JSON.stringify(r))).catch((e) => console.error("notify_failed", e?.reason || e?.message)));
+    if (event.cron === "*/15 * * * *" && newsConfigured(env)) ctx.waitUntil(runNews(env, ownerEmail(env)).then((r) => console.log("news", JSON.stringify(r))).catch((e) => console.error("news_failed", e?.reason || e?.message)));
     if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
     if (event.cron === "15 0 * * *")
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
