@@ -9,10 +9,12 @@
 ## เริ่มเซสชันใหม่ — วางข้อความนี้
 > อ่าน README.md กับ HANDOFF.md ใน repo นี้ แล้วทำงานต่อจากหัวข้อ "สถานะล่าสุด" ตอบเป็นไทยสั้นๆ ห้ามใส่ความลับหรือข้อมูลส่วนตัวใน repo หรือแชต
 
-## สถานะล่าสุด (อัปเดต 26 พ.ย. 2026)
-**ใช้งานได้ (merge แล้ว):** Capture/Today, การเงิน + สลิป, คลังคลิป, Habits/Journal/Goals/Skincare, Inbox/Tasks/Projects/Bills/Check-in, สรุปด้วย AI, Telegram, Google Calendar/Gmail sync, ดึงงาน/วันสอบจาก Study OS (service binding) — รายละเอียดใน README (V1–V4), PR ล่าสุด #37–#40
+## สถานะล่าสุด (อัปเดต 29 พ.ย. 2026 เย็น)
+**PR #82 (branch `claude/practical-fermi-bpk2xq`) รอ merge:** Classroom เข้า Life OS ตรง (`/api/classroom-sync`) + Skincare ย้ายไปอยู่ใต้แท็บ Habits (ไม่มีแท็บ Skincare แล้ว; ข้อมูล/API เดิมไม่แตะ). เทสต์ในเครื่อง 325/325 ผ่าน
+**GitHub Actions ไม่รัน** (ทุก job จบใน 1–3 วิ ไม่มี log ตั้งแต่ 28 พ.ย.) — น่าจะนาที/บิลของบัญชี ไม่ใช่โค้ด. รอรอบบิลใหม่ 1 ธ.ค. แล้ว Re-run
 
-**ค้างอยู่ (ต้องให้ผู้ใช้ทำ):** ตรวจใน GitHub ว่า PR ที่เปิดอยู่ (`git fetch` / ดูหน้า Pull requests) merge หรือยัง; การ deploy production ต้องถามผู้ใช้ก่อนทุกครั้ง
+**ต้องให้ผู้ใช้ทำ (ตามลำดับ):** Re-run Actions → merge #82 → ตั้ง secret `CLASSROOM_SYNC_TOKEN` → deploy production (ผู้ใช้ยืนยันเอง) → อัปเดตสคริปต์ `Classroom - Course Sync` (โค้ดใหม่ + scope `script.external_request` + Script properties `LIFE_OS_URL`, `CLASSROOM_SYNC_TOKEN`) → ตรวจ 1–2 วัน → เริ่มเลิกใช้ Notion
+งานเล็กค้าง: rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
 ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ยังไม่ได้แก้โค้ดใดๆ ตามนี้ ให้ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ
@@ -31,10 +33,12 @@
 - Apps Script ตั้งชื่อแบบ `<ระบบ> - <หน้าที่>` แล้ว (เช่น `Life OS - Gemini Doc`, `Study OS - Question Inbox`) และย้ายไป `99_System`
 - **Classroom - Course Sync** (Apps Script ในบัญชีมหาวิทยาลัย) copy ไฟล์จาก Google Classroom ลงโฟลเดอร์วิชาใน Drive ส่วนตัวทุก 6 ชม.; เทอมใหม่สร้างโฟลเดอร์เทอมให้เอง
 
-**ยังไม่ได้ทำ:** Obsidian vault (iCloud) + ย้าย Second Brain จาก Drive; สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
+- **Second Brain (Obsidian)** อยู่ใน GitHub repo private `second-brain` (iCloud เต็ม จึงไม่ใช้). iPad ใช้ Obsidian + ปลั๊กอิน Git (pull/commit-and-sync ทุก 10 นาที) ทดสอบส่งขึ้นได้แล้ว; คอมมหาวิทยาลัยแก้บน github.com. token เก็บในเครื่อง iPad เท่านั้น
+
+**ยังไม่ได้ทำ:** สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
 
 ## งานที่เปิดอยู่
-ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): Obsidian → ข่าว/เลิก Notion → Skincare เข้า Habits → Money OS → คลังคลิป. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ข่าว/เลิก Notion (รอทาง Classroom ใหม่) → Money OS → คลังคลิป / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)
