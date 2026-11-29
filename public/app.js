@@ -123,8 +123,8 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">End time set automatically</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">No events today</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : "Notion"}">Open ›</a>`;
-  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
+  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : t.source === "classroom" ? "Google Classroom" : "Notion"}">Open ›</a>`;
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "classroom" ? '<span class="pill ai">Classroom</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">Done</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">Start</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
