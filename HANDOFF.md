@@ -14,8 +14,27 @@
 
 **ค้างอยู่ (ต้องให้ผู้ใช้ทำ):** ตรวจใน GitHub ว่า PR ที่เปิดอยู่ (`git fetch` / ดูหน้า Pull requests) merge หรือยัง; การ deploy production ต้องถามผู้ใช้ก่อนทุกครั้ง
 
+## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
+ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ยังไม่ได้แก้โค้ดใดๆ ตามนี้ ให้ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+
+**ทิศทาง: ทำให้ Life OS เล็กลง** (ผู้ใช้ไม่อยากให้ฟีเจอร์เยอะเกินไป)
+1. **แยก Money OS** เป็น repo/Worker/D1 ของตัวเอง: รายจ่าย/รายรับ, สลิป, ยอดบัญชี, บิล, หมวด. ย้ายข้อมูลแบบ copy + ตรวจยอดให้ตรงก่อน แล้วค่อยปิดหน้าเงินใน Life OS (ไม่ลบข้อมูลเดิม). **Telegram ใช้บอทเดิม** ส่งต่อ `lunch 65` / สลิป ไป Money OS. Today ของ Life OS แสดงแค่สรุป 1 บรรทัด (อ่านจาก Money OS แบบเดียวกับที่อ่าน Study OS)
+2. **แยกคลังคลิป** เป็นแอปของตัวเอง
+3. **รวม Skincare เข้า Habits** (ข้อมูลเดิมต้องอยู่ครบ)
+4. **เลิกใช้ Notion:** ปิด Notion task sync และบอทข่าว. ข่าวย้ายไป **Google Doc "News Digest"** (เขียนโดยงานตามเวลาของ Claude) เป็นที่เก็บหลัก; ข่าวที่มีประโยชน์ผู้ใช้คัดเข้า Obsidian เอง. ให้ผู้ใช้ export Notion ก่อน แล้วค่อยลบ secret `NOTION_*`
+5. **VocaBLoom แยก repo** ออกจาก study-os (ใช้ progress Worker เดิม ห้ามทำให้ข้อมูลที่ sync ไว้หาย)
+6. **ไม่ใช้ Anki** (Study OS มี spaced repetition แล้ว)
+7. **Inbox จุดเดียว = Life OS Quick Inbox** (Telegram / Shortcuts / แอป) คัดสัปดาห์ละครั้ง
+
+**ทำเสร็จแล้ว (นอก repo):**
+- Google Drive ทั้งบัญชีส่วนตัวและบัญชีมหาวิทยาลัยจัดเป็น **PARA**: `00_Inbox`, `01_Projects` (`<ปี>-<เทอม> Semester/<วิชา>`), `02_Areas`, `03_Resources`, `04_Archives`, `99_System`. โฟลเดอร์ `Life OS for Gemini`, `Study OS for Gemini`, `Study OS Questions` ยังอยู่ที่ root — **ห้ามย้าย/เปลี่ยนชื่อ** (Study OS inbox script หาโฟลเดอร์ Questions ด้วยชื่อ)
+- Apps Script ตั้งชื่อแบบ `<ระบบ> - <หน้าที่>` แล้ว (เช่น `Life OS - Gemini Doc`, `Study OS - Question Inbox`) และย้ายไป `99_System`
+- **Classroom - Course Sync** (Apps Script ในบัญชีมหาวิทยาลัย) copy ไฟล์จาก Google Classroom ลงโฟลเดอร์วิชาใน Drive ส่วนตัวทุก 6 ชม.; เทอมใหม่สร้างโฟลเดอร์เทอมให้เอง
+
+**ยังไม่ได้ทำ:** Obsidian vault (iCloud) + ย้าย Second Brain จาก Drive; สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
+
 ## งานที่เปิดอยู่
-ยังไม่มีรายการอย่างเป็นทางการ — ถามผู้ใช้ว่าต้องการอะไรต่อ แล้วจดไว้ที่นี่
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): Obsidian → ข่าว/เลิก Notion → Skincare เข้า Habits → Money OS → คลังคลิป. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)
