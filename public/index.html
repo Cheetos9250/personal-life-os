@@ -255,7 +255,6 @@
         <button type="button" class="chip active" role="tab" aria-selected="true" data-life-tab="habits">Habits</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="journal">Journal</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="goals">Goals</button>
-        <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="skin">Skincare</button>
       </div>
 
       <div id="life-habits" class="life-panel">
@@ -298,7 +297,8 @@
         <ul class="goals" id="goalList"></ul>
       </div>
 
-      <div id="life-skin" class="life-panel" hidden>
+      <div id="life-skin" class="life-panel" data-with="habits" hidden>
+        <h2 class="card-title">Skincare</h2>
         <div class="card">
           <h2 class="card-title">Today's skincare</h2>
           <div class="routines" id="skinRoutine"></div>
