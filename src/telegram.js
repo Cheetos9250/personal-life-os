@@ -2,7 +2,7 @@
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
 import { buildDigest, reviewPrompt } from "./digest.js";
 import { planSummary } from "./plan.js";
-import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
+import { studyFeed, fetchStudyDigest, studyProgressText, activeDigest } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
 import { googleView } from "./googlefeed.js";
@@ -73,7 +73,11 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
  */
 export async function digestMessage(env, db, email, kind, { today, ctx, fetchImpl = fetch, cacheMinutes = 0 } = {}) {
   const parts = [`${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today, ctx, fetchImpl, cacheMinutes })).text}`];
-  if (kind !== "evening") { const study = studyProgressText(await fetchStudyDigest(env, fetchImpl).catch(() => null)); if (study) parts.push(study); }
+  if (kind !== "evening") {
+    let exams = []; try { exams = (await studyFeed(env, email, ctx, fetchImpl)).exams || []; } catch { /* no filter */ }
+    const day = today || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const study = studyProgressText(activeDigest(await fetchStudyDigest(env, fetchImpl).catch(() => null), exams, day)); if (study) parts.push(study);
+  }
   if (kind === "week") parts.push(reviewPrompt());
   return parts.join("\n\n");
 }
