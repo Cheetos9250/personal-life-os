@@ -11,7 +11,7 @@ import { cleanFeed, cleanStudyDigest, studyCard, studyFeed, syncStudyOs } from "
 const FIX = JSON.parse(readFileSync(new URL("./fixtures/ecosystem-v1.json", import.meta.url), "utf8"));
 const ME = "me@example.com", TOKEN = "s".repeat(40), today = bkkDay();
 const env = (db) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, EXTRACT_MODE: "rules", STUDY_OS_TOKEN: TOKEN });
-const plan = { ...FIX.plan, exams: [{ title: "Eco final", date: addDays(today, 2), course: "eco" }, { title: "Math final", date: addDays(today, 5), course: "math" }] };
+const plan = { ...FIX.plan, exams: [{ title: "Eco final", date: addDays(today, 2), course: "eco" }, { title: "Math final", date: addDays(today, 5), course: "math" }, { title: "Acc final", date: addDays(today, 7), course: "acc" }] };
 const fetcher = (calls, { digest = 200, planStatus = 200 } = {}) => async (url, init) => {
   calls.push({ url, method: init?.method || "GET" });
   if (url.endsWith("/plan")) return planStatus === 200 ? new Response(JSON.stringify(plan)) : new Response("{}", { status: planStatus });

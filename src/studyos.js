@@ -61,6 +61,20 @@ export async function fetchStudyDigest(env, fetchImpl = fetch) {
     return cleanStudyDigest(await res.json());
   } catch { return null; }
 }
+/* Finished subjects (owner, 30 Nov 2026): Study OS sends only upcoming exams. While any exam is ahead, only courses with
+   an exam ahead count for review numbers and "Weakest" (Accounting and Economics drop out after their finals).
+   With no exam ahead (between terms) every course counts. */
+const KEY = { acc: "accounting", eco: "economics", econ: "economics", math: "math", eng: "english", zh: "chinese" };
+const examFor = (e, name) => {
+  const n = String(name || "").toLowerCase(), first = n.split(/\s+/)[0];
+  const k = KEY[String(e.course || "").toLowerCase()] || String(e.course || "").toLowerCase();
+  return (k && (n.includes(k) || k.includes(first))) || String(e.title || "").toLowerCase().includes(first);
+};
+export function activeDigest(dg, exams, day) {
+  const ahead = (Array.isArray(exams) ? exams : []).filter((e) => !day || e.date >= day);
+  if (!dg || !ahead.length) return dg;
+  return { ...dg, courses: (dg.courses || []).filter((c) => ahead.some((e) => examFor(e, c.name))) };
+}
 /** Short Telegram lines for the morning message. Empty string when there is nothing worth saying. */
 export function studyProgressText(dg) {
   const cs = dg?.courses || [];
@@ -115,7 +129,7 @@ export const studyTasks = (feed) => feed.tasks.filter((t) => !t.done).map((t) =>
 /** Today's Study card: next exam, what is due, accuracy per course and the weakest chapter. null when there is nothing to show. */
 export function studyCard(feed, day) {
   const exam = (feed.exams || []).filter((x) => x.date >= day).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
-  const cs = feed.digest?.courses || [];
+  const cs = activeDigest(feed.digest, feed.exams, day)?.courses || [];
   if (!exam && !cs.length) return null;
   const days = exam ? Math.round((Date.parse(`${exam.date}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 864e5) : null;
   const weak = cs.flatMap((c) => c.weak.map((w) => ({ course: c.name, label: w.label, pct: w.pct }))).sort((a, b) => a.pct - b.pct)[0] || null;
