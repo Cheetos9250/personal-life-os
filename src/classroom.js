@@ -29,7 +29,12 @@ export async function classroomActive(db, email) {
 }
 
 /** SQL filter for external_tasks reads: drop Notion rows copied from Classroom while the direct push is active. */
-export const hideNotionClassroom = (active) => active ? " AND NOT (source='notion' AND task_source='Google Classroom')" : "";
+/* Notion retired (owner, 30 Nov 2026): with NOTION_RETIRED="true" no Notion row is shown anywhere. Rows stay in D1 (not deleted).
+   Set once per request/cron from env by the Worker entry (one deploy = one env). */
+let notionRetired = false;
+export const setNotionRetired = (env) => { notionRetired = String(env?.NOTION_RETIRED) === "true"; };
+export const isNotionRetired = () => notionRetired;
+export const hideNotionClassroom = (active) => notionRetired ? " AND source!='notion'" : active ? " AND NOT (source='notion' AND task_source='Google Classroom')" : "";
 
 export async function handleClassroomSync(request, env, email) {
   if (request.method !== "POST") return J({ error: "method_not_allowed", message: "Use POST." }, 405);

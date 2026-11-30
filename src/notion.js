@@ -73,7 +73,7 @@ async function queryOpenTasks(env, fetchImpl) {
   }
   throw new Error("notion_incomplete_page_limit");
 }
-export const notionConfigured = (env) => !!(env.NOTION_READ_TOKEN && env.NOTION_TASK_DATA_SOURCE);
+export const notionConfigured = (env) => String(env.NOTION_RETIRED) !== "true" && !!(env.NOTION_READ_TOKEN && env.NOTION_TASK_DATA_SOURCE);
 
 /**
  * Read-only Notion import. A structurally complete pagination result may still

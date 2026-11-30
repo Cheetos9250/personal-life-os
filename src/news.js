@@ -10,7 +10,7 @@ const NOTION = "https://api.notion.com";
 const VERSION = "2025-09-03";
 
 const notionToken = (env) => env.NOTION_TOKEN || env.NOTION_READ_TOKEN;
-export const newsConfigured = (env) => typeof env.TELEGRAM_NEWS_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_NEWS_BOT_TOKEN)
+export const newsConfigured = (env) => String(env.NOTION_RETIRED) !== "true" && typeof env.TELEGRAM_NEWS_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_NEWS_BOT_TOKEN)
   && !!notionToken(env) && !!env.NEWS_DATA_SOURCE;
 
 const plain = (prop) => (prop?.[prop?.type] || []).map?.((x) => x.plain_text || "").join("") ?? "";
