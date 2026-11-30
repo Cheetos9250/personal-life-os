@@ -42,13 +42,10 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
-      NOTION_READ_TOKEN: ${{ secrets.NOTION_READ_TOKEN }}
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_NEWS_BOT_TOKEN: ${{ secrets.TELEGRAM_NEWS_BOT_TOKEN }}
-      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
       CLASSROOM_SYNC_TOKEN: ${{ secrets.CLASSROOM_SYNC_TOKEN }}
@@ -131,7 +128,6 @@ jobs:
           elif [ -n "$APP_PASSPHRASE" ]; then echo "::error::APP_PASSPHRASE must be at least 12 characters"; exit 1;
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
-          if [ -n "$NOTION_READ_TOKEN" ]; then printf '%s' "$NOTION_READ_TOKEN" | npx wrangler secret put NOTION_READ_TOKEN; fi
           if [ -n "$GEMINI_READ_TOKEN" ]; then
             printf '%s' "$GEMINI_READ_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GEMINI_READ_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
@@ -147,12 +143,9 @@ jobs:
             printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
             printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
           fi
-          # Daily news bot (a second bot from @BotFather) + Notion token that can read the News Digest database.
-          if [ -n "$TELEGRAM_NEWS_BOT_TOKEN" ]; then
-            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_NEWS_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
-            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | npx wrangler secret put TELEGRAM_NEWS_BOT_TOKEN
-          fi
-          if [ -n "$NOTION_TOKEN" ]; then printf '%s' "$NOTION_TOKEN" | npx wrangler secret put NOTION_TOKEN; fi
+          # Notion and the news bot were retired on 30 Nov 2026 (NOTION_RETIRED in wrangler.toml): their tokens are
+          # removed from the Worker on every deploy. Errors are ignored when a secret is already gone.
+          for s in NOTION_READ_TOKEN NOTION_TOKEN TELEGRAM_NEWS_BOT_TOKEN; do yes | npx wrangler secret delete "$s" >/dev/null 2>&1 || true; done
           # iPhone Shortcut quick notes: a long random token that can only add Inbox lines.
           if [ -n "$QUICK_NOTE_TOKEN" ]; then
             printf '%s' "$QUICK_NOTE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_NOTE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
