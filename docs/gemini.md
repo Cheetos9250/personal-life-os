@@ -32,6 +32,6 @@ Add a second secret, `GEMINI_API_KEY` (from Google AI Studio), and redeploy. You
 
 ## MCP (Gemini CLI or other MCP clients)
 
-Server URL: `https://personal-life-os.kasidit09022550.workers.dev/gemini/mcp/<token>`
+Server URL: `https://personal-life-os.<your-subdomain>.workers.dev/gemini/mcp/<token>`
 
 The Gemini app can only add custom MCP apps on US accounts in English, so in Thailand use the Drive Docs above. Treat the URL like a password: anyone who has it can read your data, but cannot change it.

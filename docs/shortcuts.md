@@ -11,7 +11,7 @@ The token can only add notes. It cannot read your data and it is not your login.
 ## Samsung / Android: HTTP Shortcuts app (free)
 Install **HTTP Shortcuts** from the Play Store, then:
 1. Create a new shortcut (the + button), name it **Life OS note**.
-2. *Basic Request Settings*: Method **POST**, URL `https://personal-life-os.kasidit09022550.workers.dev/api/quick-note`.
+2. *Basic Request Settings*: Method **POST**, URL `https://personal-life-os.<your-subdomain>.workers.dev/api/quick-note`.
 3. *Request Headers*: add `Authorization` = `Bearer <your token>`.
 4. *Request Body*: type **Custom Text**, content type **text/plain**. Insert a variable here (the `{}` button) of type **Text**, set to *ask every time*. (The body is just the note, no JSON needed.)
 5. Save, then long-press the shortcut → *Place on home screen* to get a one-tap icon. Samsung's Edge panel and Good Lock can also hold it.
@@ -22,7 +22,7 @@ The iPad has the Shortcuts app built in.
 1. New Shortcut, name it **Life OS note**.
 2. Add **Ask for Input** (type: Text, prompt: "Note?"). To dictate instead, add **Dictate Text** first.
 3. Add **Get Contents of URL**
-   - URL: `https://personal-life-os.kasidit09022550.workers.dev/api/quick-note`
+   - URL: `https://personal-life-os.<your-subdomain>.workers.dev/api/quick-note`
    - Method: **POST**
    - Headers: `Authorization` = `Bearer <your token>`
    - Request Body: **JSON**, one field: `text` (Text) = *Provided Input* from step 2
@@ -35,7 +35,7 @@ share input instead of Ask for Input.
 
 ## Check it works
 ```bash
-curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/quick-note \
+curl -X POST https://personal-life-os.<your-subdomain>.workers.dev/api/quick-note \
   -H "Authorization: Bearer $QUICK_NOTE_TOKEN" -H "content-type: application/json" \
   -d '{"text":"test note"}'
 # → {"ok":true,"id":"ibx_..."}

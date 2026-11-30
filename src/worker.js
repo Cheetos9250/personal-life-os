@@ -21,6 +21,7 @@ import { runNews, newsConfigured } from "./news.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
+import { handleClassroomSync, classroomActive, hideNotionClassroom } from "./classroom.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
@@ -61,6 +62,8 @@ export default {
     // Token-only endpoint for iPhone Shortcuts: adds one line to the Quick Inbox, nothing else.
     // Token-only endpoint for the Google Apps Script: pushes calendar events and unread mail headers.
     if (url.pathname === "/api/google-sync") return handleGoogleSync(request, env, ownerEmail(env));
+    // Token-only endpoint for the Classroom Apps Script: pushes open assignments (replaces Classroom → Notion).
+    if (url.pathname === "/api/classroom-sync") return handleClassroomSync(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {
@@ -180,6 +183,7 @@ export async function handleApi(request, env, url, deps = {}) {
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
     let ext = [];
     let notionSync = null;
+    const classroomOn = await classroomActive(db, auth.email);
     if (notionConfigured(env)) {
       const st = await notionStatus(db, auth.email);
       const importedAt = st?.last_import_at || st?.last_ok_at || null;
@@ -195,10 +199,14 @@ export async function handleApi(request, env, url, deps = {}) {
         stale: !Number.isFinite(okAt) || Date.now() - okAt > 30 * 60000 };
       const stale = !st?.last_attempt_at || Date.now() - new Date(st.last_attempt_at).getTime() > 10 * 60000;
       if (stale && deps.ctx) deps.ctx.waitUntil(syncNotionTasks(env, auth.email, deps.fetch));
-      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
+      ext = (await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND source='notion' AND status='open' AND (due IS NULL OR due <= ?)" + hideNotionClassroom(classroomOn) + " ORDER BY due IS NULL, due LIMIT 60")
         .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
         .map((x) => ({ ...x, status: "todo", source: "notion", read_only: true }));
     }
+    // Classroom assignments pushed directly by the Apps Script (no Notion needed).
+    ext = ext.concat((await db.prepare("SELECT id,title,due,priority,study_type,life_area,task_source,url FROM external_tasks WHERE user_email=? AND source='classroom' AND status='open' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 60")
+      .bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results
+      .map((x) => ({ ...x, status: "todo", source: "classroom", read_only: true })));
     const study = await studyFeed(env, auth.email, deps.ctx, deps.fetch);
     const soon = `${addDays(day, 2)}`;
     const st = studyTasks(study).filter((t) => !t.due || t.due <= soon);
@@ -460,6 +468,6 @@ async function chatContext(db, email) {
   const byCat = (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
   const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
-  const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
+  const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open'" + hideNotionClassroom(await classroomActive(db, email)) + " ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
 }

@@ -8,6 +8,7 @@
 import { displayCategory } from "./core/categories.js";
 import { buildSummary, streaks, addDays } from "./life.js";
 import { billView, checkinInsights, COLUMN } from "./plan.js";
+import { classroomActive, hideNotionClassroom } from "./classroom.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -66,8 +67,9 @@ async function balances(db, email) {
 
 async function tasks(db, email) {
   const own = await all(db, "SELECT title, due, priority, status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 200", email);
-  const notion = await all(db, "SELECT title, due, priority FROM external_tasks WHERE user_email=? AND status='open' ORDER BY due IS NULL, due LIMIT 200", email).catch(() => []);
-  return [...own.map((t) => ({ ...t, source: "Life OS" })), ...notion.map((t) => ({ ...t, status: "open", source: "Notion" }))];
+  const hide = hideNotionClassroom(await classroomActive(db, email));
+  const notion = await all(db, "SELECT title, due, priority, source FROM external_tasks WHERE user_email=? AND status='open'" + hide + " ORDER BY due IS NULL, due LIMIT 200", email).catch(() => []);
+  return [...own.map((t) => ({ ...t, source: "Life OS" })), ...notion.map((t) => ({ title: t.title, due: t.due, priority: t.priority, status: "open", source: t.source === "classroom" ? "Google Classroom" : "Notion" }))];
 }
 
 // Quick Inbox, projects, task board, bills & subscriptions, daily check-ins.
