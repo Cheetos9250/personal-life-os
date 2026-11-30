@@ -17,7 +17,7 @@ import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
 import { systemStatus } from "./status.js";
-import { runNews, newsConfigured } from "./news.js";
+import { runNews, newsConfigured, handleNewsPush } from "./news.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
@@ -66,6 +66,7 @@ export default {
     if (url.pathname === "/api/google-sync") return handleGoogleSync(request, env, ownerEmail(env));
     // Token-only endpoint for the Classroom Apps Script: pushes open assignments (replaces Classroom → Notion).
     if (url.pathname === "/api/classroom-sync") return handleClassroomSync(request, env, ownerEmail(env));
+    if (url.pathname === "/api/news-push") return handleNewsPush(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {

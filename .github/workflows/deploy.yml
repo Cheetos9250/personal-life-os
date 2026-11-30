@@ -49,6 +49,8 @@ jobs:
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
       CLASSROOM_SYNC_TOKEN: ${{ secrets.CLASSROOM_SYNC_TOKEN }}
+      TELEGRAM_NEWS_BOT_TOKEN: ${{ secrets.TELEGRAM_NEWS_BOT_TOKEN }}
+      NEWS_PUSH_TOKEN: ${{ secrets.NEWS_PUSH_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
@@ -143,9 +145,19 @@ jobs:
             printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
             printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
           fi
-          # Notion and the news bot were retired on 30 Nov 2026 (NOTION_RETIRED in wrangler.toml): their tokens are
-          # removed from the Worker on every deploy. Errors are ignored when a secret is already gone.
-          for s in NOTION_READ_TOKEN NOTION_TOKEN TELEGRAM_NEWS_BOT_TOKEN; do yes | npx wrangler secret delete "$s" >/dev/null 2>&1 || true; done
+          # Notion was retired on 30 Nov 2026 (NOTION_RETIRED in wrangler.toml): its tokens are removed from the Worker
+          # on every deploy. Errors are ignored when a secret is already gone.
+          for s in NOTION_READ_TOKEN NOTION_TOKEN; do yes | npx wrangler secret delete "$s" >/dev/null 2>&1 || true; done
+          # Daily news bot (a second bot from @BotFather). News now comes from the Google Doc via /api/news-push.
+          if [ -n "$TELEGRAM_NEWS_BOT_TOKEN" ]; then
+            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_NEWS_BOT_TOKEN looks wrong (expected 12345:AA...)"; exit 1; }
+            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | npx wrangler secret put TELEGRAM_NEWS_BOT_TOKEN
+          fi
+          # News push from the Apps Script tools/google/news-digest-push.gs: a long random token that can only push news.
+          if [ -n "$NEWS_PUSH_TOKEN" ]; then
+            printf '%s' "$NEWS_PUSH_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::NEWS_PUSH_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$NEWS_PUSH_TOKEN" | npx wrangler secret put NEWS_PUSH_TOKEN
+          fi
           # iPhone Shortcut quick notes: a long random token that can only add Inbox lines.
           if [ -n "$QUICK_NOTE_TOKEN" ]; then
             printf '%s' "$QUICK_NOTE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::QUICK_NOTE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
