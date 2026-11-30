@@ -19,3 +19,10 @@ test("no exam data → nothing filtered; the Today card uses the same rule", () 
   const card = studyCard({ exams, digest: dg }, "2026-11-30");
   assert.equal(card.quiz_due, 0); assert.equal(card.weakest, null); assert.equal(card.next_exam.title, "Math final");
 });
+
+test("finished flag from Study OS drops a course even with no exam ahead (next term)", async () => {
+  const { cleanStudyDigest } = await import("../src/studyos.js");
+  const d = cleanStudyDigest({ courses: [{ ...c("Accounting", 118, "Ch5"), finished: true }, c("English", 3, null)] });
+  assert.equal(d.courses[0].finished, true);
+  assert.deepEqual(activeDigest(d, [], "2027-01-10").courses.map((x) => x.name), ["English"]);
+});

@@ -48,7 +48,7 @@ const pct = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.max(0
 export function cleanStudyDigest(d) {
   const courses = (Array.isArray(d?.courses) ? d.courses : []).slice(0, 10).filter((c) => c && c.name).map((c) => ({
     name: str(c.name, 40), cards_due: num(c.cards_due), quiz_due: num(c.quiz_due), answered: num(c.answered), pct: pct(c.pct),
-    recent: { answered: num(c.recent?.answered), correct: num(c.recent?.correct) },
+    recent: { answered: num(c.recent?.answered), correct: num(c.recent?.correct) }, finished: c.finished === true,
     weak: (Array.isArray(c.weak) ? c.weak : []).slice(0, 3).filter((w) => w && w.label && pct(w.pct) !== null).map((w) => ({ label: str(w.label, 60), pct: pct(w.pct) })) }));
   return { courses };
 }
@@ -71,8 +71,11 @@ const examFor = (e, name) => {
   return (k && (n.includes(k) || k.includes(first))) || String(e.title || "").toLowerCase().includes(first);
 };
 export function activeDigest(dg, exams, day) {
+  if (!dg) return dg;
+  // Study OS marks a course finished once its final is past (automatic, works between terms too).
+  dg = { ...dg, courses: (dg.courses || []).filter((c) => !c.finished) };
   const ahead = (Array.isArray(exams) ? exams : []).filter((e) => !day || e.date >= day);
-  if (!dg || !ahead.length) return dg;
+  if (!ahead.length) return dg;
   return { ...dg, courses: (dg.courses || []).filter((c) => ahead.some((e) => examFor(e, c.name))) };
 }
 /** Short Telegram lines for the morning message. Empty string when there is nothing worth saying. */
