@@ -63,5 +63,5 @@ test("a failed send is retried on the next tick", async () => {
 
 test("message text is plain and capped", () => {
   const t = newsText({ title: "T", headlines: "x".repeat(5000), count: 3, url: "https://n" });
-  assert.ok(t.length <= 3900); assert.match(newsText({ title: "T", headlines: "", count: null, url: "u" }), /Notion/);
+  assert.ok(t.length <= 3900); assert.match(newsText({ title: "T", headlines: "", count: null, url: "https://u" }), /ยังไม่มีหัวข้อข่าว/);
 });
