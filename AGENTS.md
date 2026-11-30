@@ -1,0 +1,7 @@
+# Life OS — notes for AI agents (Claude, Codex, Gemini, Cursor …)
+Read README.md and HANDOFF.md first, then `STATUS.md` in the owner's private `second-brain` repo (status of every system). Reply to the owner in short Thai; UI in English.
+
+- Never put tokens, keys, emails, money entries, health or journal data in the repo, logs or chat. Only secret *names* (e.g. `GEMINI_READ_TOKEN`).
+- Run `npm test` before every PR. Migrations are add-only; never touch existing data.
+- **Deploying** (owner, 30 Nov 2026): the agent may deploy on its own, through the repo's deploy workflow only, when ALL tests pass, the change only adds behaviour (no change to stored data formats) and it tells the owner afterwards what it deployed. **Ask the owner first** for: changing data formats, moving or deleting real data, D1 migrations on production, secrets or keys, config that points at live services, or anything that cannot be undone.
+- Keep work in git (commit + push + PR): other sessions and other AI tools cannot see this chat.
