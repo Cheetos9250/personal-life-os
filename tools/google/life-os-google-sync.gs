@@ -11,7 +11,7 @@
  * as all-day events with reminders. It only ever creates, moves or removes events in that calendar that carry
  * its own tag, so running it again never makes duplicates. Your other calendars are never written.
  */
-const LIFE_OS_URL = "https://personal-life-os.kasidit09022550.workers.dev";
+const LIFE_OS_URL = "https://personal-life-os.<your-subdomain>.workers.dev";
 const TZ = "Asia/Bangkok";
 const DAYS_AHEAD = 7;
 // Gmail search for "important" unread mail. Set to "" to push no mail at all.

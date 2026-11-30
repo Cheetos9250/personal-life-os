@@ -4,4 +4,5 @@ Read README.md and HANDOFF.md first, then `STATUS.md` in the owner's private `se
 - Never put tokens, keys, emails, money entries, health or journal data in the repo, logs or chat. Only secret *names* (e.g. `GEMINI_READ_TOKEN`).
 - Run `npm test` before every PR. Migrations are add-only; never touch existing data.
 - **Deploying** (owner, 30 Nov 2026): the agent may deploy on its own, through the repo's deploy workflow only, when ALL tests pass, the change only adds behaviour (no change to stored data formats) and it tells the owner afterwards what it deployed. **Ask the owner first** for: changing data formats, moving or deleting real data, D1 migrations on production, secrets or keys, config that points at live services, or anything that cannot be undone.
+- This repo may be **public**: every push runs `scripts/secret-scan.mjs` (CI "Secret scan"). Docs use `<your-subdomain>` instead of the real Worker address. Personal data lives only in D1; backups are encrypted.
 - Keep work in git (commit + push + PR): other sessions and other AI tools cannot see this chat.

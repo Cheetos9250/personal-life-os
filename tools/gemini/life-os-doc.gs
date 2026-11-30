@@ -17,7 +17,7 @@
  * 4. Choose "setupCode" and press Run (copies the code).
  * To stop: run "stop" and "stopCode". To revoke: change the GitHub secret GEMINI_READ_TOKEN and redeploy.
  */
-var BASE_URL = 'https://personal-life-os.kasidit09022550.workers.dev';
+var BASE_URL = 'https://personal-life-os.<your-subdomain>.workers.dev';
 var DOC_NAME = 'Life OS live';
 var SHEET_NAME = 'Life OS data';
 var FOLDER_NAME = 'Life OS for Gemini';
