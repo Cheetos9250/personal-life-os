@@ -21,7 +21,7 @@ import { runNews, newsConfigured } from "./news.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
 import { handleGoogleSync } from "./googlefeed.js";
-import { handleClassroomSync, classroomActive, hideNotionClassroom } from "./classroom.js";
+import { handleClassroomSync, classroomActive, hideNotionClassroom, setNotionRetired } from "./classroom.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
@@ -36,6 +36,7 @@ const nowIso = () => new Date().toISOString();
 
 export default {
   async scheduled(event, env, ctx) {
+    setNotionRetired(env);
     if (event.cron === "*/15 * * * *") ctx.waitUntil(runNotifications(env, ownerEmail(env), { ctx }).then((r) => console.log("notify", JSON.stringify(r))).catch((e) => console.error("notify_failed", e?.reason || e?.message)));
     if (event.cron === "*/15 * * * *" && newsConfigured(env)) ctx.waitUntil(runNews(env, ownerEmail(env)).then((r) => console.log("news", JSON.stringify(r))).catch((e) => console.error("news_failed", e?.reason || e?.message)));
     if (event.cron === "*/15 * * * *" && notionConfigured(env)) ctx.waitUntil(syncNotionTasks(env, ownerEmail(env)).then((r) => console.log("notion_sync", JSON.stringify(r))));
@@ -43,6 +44,7 @@ export default {
       ctx.waitUntil(reprocessAll(env).then((r) => console.log("ai_reread", JSON.stringify(r))).catch((e) => console.error("ai_reread_failed", e?.stack || e)));
   },
   async fetch(request, env, ctx) {
+    setNotionRetired(env);
     const url = new URL(request.url);
     if (url.pathname.startsWith("/gemini/")) {
       try { return await handleGemini(request, env, url, ownerEmail(env)); }
