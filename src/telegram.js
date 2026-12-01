@@ -2,6 +2,7 @@
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
 import { buildDigest, reviewPrompt } from "./digest.js";
 import { planSummary } from "./plan.js";
+import { moneySummary } from "./moneyos.js";
 import { studyFeed, fetchStudyDigest, studyProgressText, activeDigest } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
@@ -46,7 +47,7 @@ const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFracti
 /** Things that are due and have not been announced yet. Each has a key that is unique per item and due date. */
 export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {}) {
   const out = [];
-  const plan = await planSummary(db, email, clock.day);
+  const plan = await planSummary(db, email, clock.day, { money: await moneySummary(env) });
   for (const b of plan.today.bills_due) {
     const stage = b.state === "overdue" ? "overdue" : b.days_left === 0 ? "today" : "soon";
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;

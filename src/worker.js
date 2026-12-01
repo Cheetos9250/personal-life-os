@@ -12,7 +12,7 @@ import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
 import { handleClipsApi } from "./clips.js";
-import { handleLifeApi } from "./life.js";
+import { handleLifeApi, buildSummary } from "./life.js";
 import { handlePlanApi } from "./plan.js";
 import { buildDigest, DIGEST_KINDS } from "./digest.js";
 import { handleTelegramApi, runNotifications } from "./telegram.js";
@@ -27,6 +27,8 @@ import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { handleGemini } from "./gemini.js";
+import { clipsOn, clipsSummary, clipsUrl, isClipsRoute, moved as clipsMoved, forward as clipsForward } from "./clipsos.js";
+import { moneyOn, moneyStore, remoteMoneySource, moneySummary, moneyCategories, isMoneyRoute, moved, forward, undoInMoney, isTxn, moneyUrl } from "./moneyos.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -127,10 +129,16 @@ export async function handleApi(request, env, url, deps = {}) {
   if (method !== "GET" && request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
 
   const db = env.DB;
-  const store = d1Store(db, auth.email);
-  const settings = await loadSettings(db, auth.email);
   const p = url.pathname.split("/").filter(Boolean); // ["api", ...]
   const body = method === "GET" ? null : await request.json().catch(() => ({}));
+  // Money OS switch (src/moneyos.js): money routes go to Money OS for the bot, and answer 410 to the browser.
+  const money = moneyOn(env);
+  if (money && isMoneyRoute(p, method)) return deps.trustedEmail ? forward(env, method, url, body) : moved(env);
+  // Clips OS switch (src/clipsos.js): same idea for /api/clips.
+  const clipsRemote = clipsOn(env);
+  if (clipsRemote && isClipsRoute(p)) return deps.trustedEmail ? clipsForward(env, method, url, body) : clipsMoved(env);
+  const store = money ? moneyStore(d1Store(db, auth.email), env) : d1Store(db, auth.email);
+  const settings = await loadSettings(db, auth.email);
 
   // ---- Capture (CAP-01..05) ----
   if (p[1] === "captures" && !p[2] && method === "POST") {
@@ -145,7 +153,7 @@ export async function handleApi(request, env, url, deps = {}) {
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
       client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
-      model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}`, categories: settings.categories };
+      model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}`, categories: (money && await moneyCategories(env)) || settings.categories };
     const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : async (r) => {
       try { return await extractWithAI(r, env, deps.fetch); }
       catch (e) {
@@ -158,7 +166,7 @@ export async function handleApi(request, env, url, deps = {}) {
     });
     const result = await processCapture(req, { extract, store, settings });
     if (result.items?.some((i) => i.type === "question") && !result.answer) {
-      const ctx = await chatContext(db, auth.email);
+      const ctx = await chatContext(db, auth.email, env);
       result.answer = useRules ? null : await answerWithAI(text, ctx, env, deps.fetch);
       if (!result.answer) result.answer = "Can't answer this yet (AI not ready). Check the Today page for your data.";
     }
@@ -182,7 +190,10 @@ export async function handleApi(request, env, url, deps = {}) {
     const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
     const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
     const done = (await db.prepare("SELECT id,title,completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at >= ?").bind(auth.email, new Date(new Date(dayStart).getTime()).toISOString()).all()).results;
-    const spend = await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first();
+    const ms = await moneySummary(env); // undefined when Money OS is off
+    const spend = ms === undefined
+      ? await db.prepare("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at=?").bind(auth.email, day).first()
+      : ms.unavailable || ms.today.date !== day ? { s: null, n: null } : { s: Math.round(ms.today.spend_thb * 100), n: ms.today.spend_count };
     const inbox = await db.prepare("SELECT COUNT(*) AS n FROM capture_items WHERE user_email=? AND status IN ('needs_info','needs_confirmation','needs_approval')").bind(auth.email).first();
     let ext = [];
     let notionSync = null;
@@ -217,7 +228,9 @@ export async function handleApi(request, env, url, deps = {}) {
     const nowStr = toBkk(new Date());
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
-      spend_today_thb: spend.s / 100, transactions_today: spend.n, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
+      spend_today_thb: spend.s == null ? null : spend.s / 100, transactions_today: spend.n,
+      money_os: money ? { url: moneyUrl(env), unavailable: !!ms?.unavailable } : null,
+      clips_os: clipsRemote ? { url: clipsUrl(env) } : null, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
       study_exams: study.exams.filter((x) => x.date >= day && x.date <= addDays(day, 7)), study_card: study.configured ? studyCard(study, day) : null });
   }
 
@@ -288,7 +301,10 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!rec) return err(404, "not_found", "Item not found.");
     if (!String(rec.created_by).startsWith("ai")) return err(409, "not_undoable", "Only items saved by AI can be undone.");
     if (Date.now() - new Date(rec.created_at).getTime() > ((deps.trustedEmail ? 3600 : settings.undoSeconds) + 5) * 1000) return err(409, "undo_window_passed", "The undo window has passed. You can delete it from the list instead.");
-    await softDelete(db, body.record_id, auth.email);
+    if (money && isTxn(body.record_id)) {
+      const r = await undoInMoney(env, body.record_id);
+      if (r.status !== 200) return err(r.status, r.body?.error || "undo_failed", r.body?.message || "Could not undo.");
+    } else await softDelete(db, body.record_id, auth.email);
     await store.logActivity("user", "undo", tableFor(body.record_id), body.record_id, rec.source_capture_id, null);
     return J({ record_id: body.record_id, status: "undone" });
   }
@@ -378,6 +394,13 @@ export async function handleApi(request, env, url, deps = {}) {
   }
 
   // ---- Habits, journal, goals, skincare, summary ----
+  if ((money || clipsRemote) && p[1] === "summary" && method === "GET") {
+    const [m, c] = await Promise.all([moneySummary(env), clipsSummary(env)]);
+    const s = await buildSummary(db, auth.email, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), { money: m, clips: c });
+    if (money) s.today.money_os = { url: moneyUrl(env) }; // bills are paid in Money OS now: Today shows a link instead of Paid / Skip
+    if (clipsRemote) s.today.clips_os = { url: clipsUrl(env) };
+    return J(s);
+  }
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
     return handleLifeApi(db, auth.email, method, p, body, url, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));
 
@@ -465,12 +488,18 @@ export function scoreTask(t, day) {
   return { ...t, score, reason: reason.charAt(0).toUpperCase() + reason.slice(1) };
 }
 
-async function chatContext(db, email) {
+async function chatContext(db, email, env) {
   const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-  const byCat = (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
+  const byCat = moneyOn(env) ? await moneyByCategory(env, month) : (await db.prepare("SELECT category, SUM(amount_satang)/100.0 AS thb, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at LIKE ? GROUP BY category").bind(email, `${month}-%`).all()).results;
   const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
   const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open'" + hideNotionClassroom(await classroomActive(db, email)) + " ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
+}
+
+/** This month's spending by category from Money OS, in the shape chatContext used before. */
+async function moneyByCategory(env, month) {
+  const m = await remoteMoneySource(env).money(month);
+  return m.unavailable ? [] : m.by.map(([category, thb]) => ({ category, thb }));
 }

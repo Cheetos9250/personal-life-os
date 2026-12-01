@@ -194,7 +194,8 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   function renderToday(t) {
     $("#billsDue").innerHTML = (t.bills_due || []).map((b) => `<div class="inbox-banner bill-due" data-bill="${esc(b.id)}" data-due="${esc(b.next_due)}">
         <span>${esc(b.name)} ${esc(thb(b.amount_thb))} · ${b.state === "overdue" ? "" : "due "}${esc(dueText(b.days_left))}</span>
-        <button type="button" class="btn small" data-bill-act="pay">Paid</button><button type="button" class="btn small quiet" data-bill-act="skip">Skip</button></div>`).join("");
+        ${t.money_os ? (t.money_os.url ? `<a class="btn small quiet" href="${esc(t.money_os.url)}" target="_blank" rel="noopener">Open Money OS</a>` : "")
+          : `<button type="button" class="btn small" data-bill-act="pay">Paid</button><button type="button" class="btn small quiet" data-bill-act="skip">Skip</button>`}</div>`).join("");
     ck = { ...(t.checkin || {}) };
     renderCheckin();
   }

@@ -45,6 +45,8 @@ jobs:
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
+      MONEY_SERVICE_TOKEN: ${{ secrets.MONEY_SERVICE_TOKEN }}
+      CLIPS_SERVICE_TOKEN: ${{ secrets.CLIPS_SERVICE_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
@@ -54,6 +56,8 @@ jobs:
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+      MONEY_OS_URL: ${{ vars.MONEY_OS_URL }}
+      CLIPS_OS_URL: ${{ vars.CLIPS_OS_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -121,6 +125,8 @@ jobs:
           [ -n "$ALLOWED_EMAIL" ] && ARGS="$ARGS --var ALLOWED_EMAIL:$ALLOWED_EMAIL"
           [ -n "$ACCESS_TEAM_DOMAIN" ] && ARGS="$ARGS --var ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
+          [ -n "$MONEY_OS_URL" ] && ARGS="$ARGS --var MONEY_OS_URL:$MONEY_OS_URL"
+          [ -n "$CLIPS_OS_URL" ] && ARGS="$ARGS --var CLIPS_OS_URL:$CLIPS_OS_URL"
           npx wrangler deploy $ARGS | tee deploy.log
 
       - name: Set secrets (login passphrase, optional paid AI key)
@@ -139,6 +145,18 @@ jobs:
           if [ -n "$STUDY_OS_TOKEN" ]; then
             printf '%s' "$STUDY_OS_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::STUDY_OS_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$STUDY_OS_TOKEN" | npx wrangler secret put STUDY_OS_TOKEN
+          fi
+          # Money OS service token: the same value as MONEY_SERVICE_TOKEN in the money-os Worker. Does nothing until the
+          # Money OS switch is on (MONEY_OS = "on" + the MONEY service binding in wrangler.toml; see docs/money-os.md).
+          if [ -n "$MONEY_SERVICE_TOKEN" ]; then
+            printf '%s' "$MONEY_SERVICE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::MONEY_SERVICE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$MONEY_SERVICE_TOKEN" | npx wrangler secret put MONEY_SERVICE_TOKEN
+          fi
+          # Clips OS service token: the same value as CLIPS_SERVICE_TOKEN in the clips-os Worker. Does nothing until the
+          # Clips OS switch is on (CLIPS_OS = "on" + the CLIPS service binding in wrangler.toml; see docs/clips-os.md).
+          if [ -n "$CLIPS_SERVICE_TOKEN" ]; then
+            printf '%s' "$CLIPS_SERVICE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::CLIPS_SERVICE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$CLIPS_SERVICE_TOKEN" | npx wrangler secret put CLIPS_SERVICE_TOKEN
           fi
           # Telegram notifications: token from @BotFather, e.g. 123456789:AA... (never commit it).
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then

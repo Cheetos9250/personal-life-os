@@ -45,6 +45,11 @@ const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money",
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
 const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
 let view = "today";
+// Set from /api/today when money has moved to Money OS: the Money tab then points there instead.
+let moneyOS = null;
+// Same for clips once they live in Clips OS.
+let clipsOS = null;
+const STUDY_LINK = { href: "https://cheetos9250.github.io/study-os/", text: "Open Study OS" };
 function show(v, lifeTab) {
   if (loginLocked) return;
   view = v;
@@ -53,12 +58,22 @@ function show(v, lifeTab) {
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
+  else if (v === "finance" && moneyOS) {
+    $("#view-placeholder").hidden = false;
+    $("#phText").textContent = "Money now lives in Money OS: spending, slips, balances and bills. Telegram works as before.";
+    Object.assign($("#phLink"), { href: moneyOS.url || "#", textContent: "Open Money OS", hidden: !moneyOS.url });
+  }
   else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "clips" && clipsOS) {
+    $("#view-placeholder").hidden = false;
+    $("#phText").textContent = "Clips now live in Clips OS. Send a video link to the Telegram bot, or open Clips OS.";
+    Object.assign($("#phLink"), { href: clipsOS.url || "#", textContent: "Open Clips OS", hidden: !clipsOS.url });
+  }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); loadStatus(); }
-  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; $("#phLink").hidden = v !== "study"; }
+  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; Object.assign($("#phLink"), { ...STUDY_LINK, hidden: v !== "study" }); }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
@@ -129,7 +144,9 @@ async function loadToday() {
     || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
-  $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
+  moneyOS = d.money_os || null;
+  clipsOS = d.clips_os || null;
+  $("#spendToday").textContent = d.spend_today_thb == null ? "Money: unavailable" : `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
   summaryUI.loadToday().catch(() => {});
 }
 document.addEventListener("click", async (e) => {
