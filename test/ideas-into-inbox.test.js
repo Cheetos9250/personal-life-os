@@ -27,15 +27,15 @@ test("an AI-saved idea goes to the Quick Inbox and can be undone", async () => {
   assert.ok(!(await call(env(db), "GET", "/api/plan")).body.inbox.some((n) => n.id === id));
 });
 
-test("migration 0024 copies open ideas into the inbox and keeps the ideas table", () => {
+test("migration 0017 copies open ideas into the inbox and keeps the ideas table", () => {
   const db = new DatabaseSync(":memory:");
   const dir = new URL("../migrations/", import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-  for (const f of files.filter((f) => f < "0024")) db.exec(readFileSync(new URL(f, dir), "utf8"));
+  for (const f of files.filter((f) => f < "0017")) db.exec(readFileSync(new URL(f, dir), "utf8"));
   const ins = db.prepare("INSERT INTO ideas (id,user_email,text,tags,created_by,inferred_fields,created_at,updated_at,deleted_at) VALUES (?,?,?,?,?,?,?,?,?)");
   ins.run("idea_aaaaaaaaaaaaaaaaaaaa", ME, "Learn Excel pivots", "[]", "ai", "[]", "2026-11-01T00:00:00Z", "2026-11-01T00:00:00Z", null);
   ins.run("idea_bbbbbbbbbbbbbbbbbbbb", ME, "deleted one", "[]", "ai", "[]", "2026-11-02T00:00:00Z", "2026-11-02T00:00:00Z", "2026-11-03T00:00:00Z");
-  for (const f of files.filter((f) => f >= "0024")) db.exec(readFileSync(new URL(f, dir), "utf8"));
+  for (const f of files.filter((f) => f >= "0017")) db.exec(readFileSync(new URL(f, dir), "utf8"));
   const rows = db.prepare("SELECT id, text, created_at FROM inbox_notes").all();
   assert.deepEqual(rows.map((r) => ({ ...r })), [{ id: "ibx_aaaaaaaaaaaaaaaaaaaa", text: "Learn Excel pivots", created_at: "2026-11-01T00:00:00Z" }]);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM ideas").get().n, 2, "ideas table untouched");

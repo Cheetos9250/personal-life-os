@@ -16,16 +16,18 @@
 
 **การแก้ความปลอดภัย (28 พ.ย.):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชีอีกต่อไป เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on`; ล็อกอินผิดจากหลาย IP ไม่ล็อกเจ้าของออกแล้ว (5 ครั้ง/IP, เพดานรวม 200); ผูก Telegram ต้องส่งรหัส 6 หลัก; เตือนก่อนปิดแอปถ้ามีข้อความค้าง; จำกัด AI ต่อวัน (ข้อความ 80, สลิป 30)
 
-**ผู้ใช้ตัดสินใจ (28 พ.ย.):** ปิด Notion sync (ลบ `NOTION_TASK_DATA_SOURCE` จาก wrangler.toml; โค้ดยังอยู่ เปิดคืนได้) และรวม Ideas เข้า Quick Inbox: AI บันทึกไอเดียเป็น `ibx_…` ใน `inbox_notes`; migration `0024_ideas_into_inbox.sql` คัดลอกไอเดียเก่าเข้า Inbox ครั้งเดียว ตาราง `ideas` ไม่ถูกแตะ
+**ผู้ใช้ตัดสินใจ (28 พ.ย.):** ปิด Notion sync (ลบ `NOTION_TASK_DATA_SOURCE` จาก wrangler.toml; โค้ดยังอยู่ เปิดคืนได้) และรวม Ideas เข้า Quick Inbox: AI บันทึกไอเดียเป็น `ibx_…` ใน `inbox_notes`; migration `0017_ideas_into_inbox.sql` คัดลอกไอเดียเก่าเข้า Inbox ครั้งเดียว ตาราง `ideas` ไม่ถูกแตะ
 
-## ลำดับ merge PR ที่ค้าง (เลข migration ห้ามซ้ำ — `test/migrations-numbering.test.js` จะล้มถ้าซ้ำ)
+## ลำดับ merge PR ที่ค้าง
+เลข migration ต้อง**เรียงต่อกันไม่เว้นและไม่ซ้ำ** (`scripts/check-migrations.py` ใน Staging preflight + `test/migrations-numbering.test.js`) → ตอน merge แต่ละ PR ให้เปลี่ยนชื่อไฟล์ migration เป็นเลขว่างถัดไปบน main (เนื้อหาไม่เปลี่ยน)
 1. #51 Drive backup → #72 restore (retarget เป็น main หลัง #51 merge) — ทำก่อนเพื่อมี backup
-2. #78 ความปลอดภัย + ปิด Notion + Ideas→Inbox (มี migration `0024`, จองเลข 0017–0023 ไว้ให้ PR ด้านล่าง)
+2. #78 ความปลอดภัย + ปิด Notion + Ideas→Inbox (`0017_ideas_into_inbox`)
 3. ไม่มี migration: #52, #53, #58 → #71, #59, #65, #67
-4. สาย Chances (เก็บเลขเดิม): #54 `0017_opportunities` → #61 `0018_opp_sources` → #77 → #63 `0019_opp_organizer` → #62 → #76 `0020_social_pending`
-5. สายคูปอง (**เปลี่ยนเลขตอน merge**): #56 `0017_coupons`→`0021_coupons` → #57 → #60 `0018_coupon_in_app`→`0022_coupon_in_app` → #68 `0040_coupon_opportunity_link` (คงเลข)
-6. #64 `0017_news`→`0023_news`
-7. #66 `0030`, #69 `0031`, #70 `0032`, #74 `0041`, #75 `0042` (คงเลข); #73 `0040_week_health`→`0043_week_health`
+4. สาย Chances: #54 opportunities→`0018` → #61 opp_sources→`0019` → #77 → #63 opp_organizer→`0020` → #62 → #76 social_pending→`0021`
+5. สายคูปอง: #56 coupons→`0022` → #57 → #60 coupon_in_app→`0023` → #68 coupon_opportunity_link→`0024`
+6. #64 news→`0025`
+7. #66 budgets→`0026`, #69 bill_snapshots→`0027`, #70 savings_goals→`0028`, #73 week_health→`0029`, #74 loyalty→`0030`, #75 nutrition→`0031`
+(ถ้า merge ไม่ครบหรือสลับลำดับ ก็แค่ใช้เลขว่างถัดไป)
 8. PR เก่าฐานโค้ดเก่า (#13, #14, #15, #16, #17, #19, #20, #22): ล้าสมัย, #17/#19 มี `0010_routine_entries` ชนกับ `0010_clips` บน main → ควรปิด (ถามผู้ใช้ก่อน)
 
 ## เอกสาร
