@@ -547,3 +547,16 @@ hr, .card [style*="dotted"] { border-color: var(--line-soft) !important; }
 /* easy on the eyes: soft hairlines instead of dark outlines; selected items stay filled */
 body *:not(.nav-item):not(.btn.primary):not(.send) { border-color: var(--line-soft) !important; }
 :root:root { --line-soft: #dfe4ee; }
+/* Tell AI is no longer a column or a + button (owner uses Telegram, 1 Dec 2026). The panel only slides in
+   when Jot it down or Money quick entry needs a confirm, then closes (× or Esc; on phones also tap outside).
+   On iPad/desktop it does not block the page. */
+#openCapture, .kbd-hint { display: none !important; }
+.bottombar { grid-template-columns: repeat(5, 1fr); }
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 224px 1fr; }
+  .capture-panel { position: fixed; top: 10px; right: 10px; bottom: 10px; left: auto; width: min(420px, calc(100vw - 20px)); height: auto; margin: 0;
+    transform: translateX(calc(100% + 20px)); transition: transform .26s cubic-bezier(.16,1,.3,1); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+  .capture-panel.open { transform: none; }
+  .capture-head #closeCapture.mobile-only { display: inline-grid !important; }
+}
+.capture-panel:not(.open) { visibility: hidden; box-shadow: none; }
