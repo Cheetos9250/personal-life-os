@@ -20,6 +20,13 @@ Updated 1 Dec 2026. Start with the root [README.md](../README.md) and [HANDOFF.m
 | [money-os-plan.md](money-os-plan.md) | Move money into Money OS (Life OS switch: PR #91) |
 | [clips-plan.md](clips-plan.md) | Move clips into Clips OS (Life OS switch: PR #90) |
 
-## Historical (Nov 2026 records, kept for reference; may not match the code)
-Staging and early reviews: `STAGING_*.md`, `PHASE1_STAGING_UAT.md`, `D1_TIME_TRAVEL_DISPOSABLE.md`, `WEBKIT_CROSS_BROWSER_UAT.md`, `CLAUDE_REVIEW_*.md`.
-Notion (retired 30 Nov 2026, `NOTION_RETIRED = "true"`): `NOTION_PERF_BASELINE.md`, `CLAUDE_REVIEW_NOTION_SYNC.md`.
+## Archive ([archive/](archive/), Nov 2026 records; may not match the code)
+Kept for reference only. Nothing reads these files.
+| File | About |
+| --- | --- |
+| [STAGING_PLAN.md](archive/STAGING_PLAN.md), [STAGING_DEPLOYMENT.md](archive/STAGING_DEPLOYMENT.md), [STAGING_PREVIEW_BOOTSTRAP.md](archive/STAGING_PREVIEW_BOOTSTRAP.md) | Staging setup (12-13 Nov) |
+| [STAGING_HTTP_CHECKS.md](archive/STAGING_HTTP_CHECKS.md), [STAGING_CPU_ANALYTICS.md](archive/STAGING_CPU_ANALYTICS.md), [STAGING_TIME_TRAVEL.md](archive/STAGING_TIME_TRAVEL.md) | Staging checks (the manual `staging-*` workflows) |
+| [PHASE1_STAGING_UAT.md](archive/PHASE1_STAGING_UAT.md), [WEBKIT_CROSS_BROWSER_UAT.md](archive/WEBKIT_CROSS_BROWSER_UAT.md) | Phase 1 acceptance tests |
+| [D1_TIME_TRAVEL_DISPOSABLE.md](archive/D1_TIME_TRAVEL_DISPOSABLE.md) | Restore drill on a throwaway D1 (workflow `d1-restore-disposable.yml`) |
+| [CLAUDE_REVIEW_N1.md](archive/CLAUDE_REVIEW_N1.md), [CLAUDE_REVIEW_NOTION_SYNC.md](archive/CLAUDE_REVIEW_NOTION_SYNC.md), [CLAUDE_REVIEW_OFFLINE_QUEUE.md](archive/CLAUDE_REVIEW_OFFLINE_QUEUE.md) | Early PR reviews |
+| [NOTION_PERF_BASELINE.md](archive/NOTION_PERF_BASELINE.md) | Notion speed test (Notion retired 30 Nov 2026, `NOTION_RETIRED = "true"`) |

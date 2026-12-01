@@ -4,7 +4,7 @@ Please independently review https://github.com/Cheetos9250/personal-life-os/pull
 Status: Draft; no production merge/deploy authorized.
 
 ## Your findings F1–F9
-- F1: STAGING NOT DONE — release blocker. See docs/STAGING_PLAN.md.
+- F1: STAGING NOT DONE — release blocker. See docs/archive/STAGING_PLAN.md.
 - F2: stable created_time sort, two consecutive full-miss snapshots before close, suspicious drop guard (old>=5, new count reduced >50%).
 - F3: JSON1 bulk upsert of max 40 changed rows/statement. REAL Workers Free CPU and D1 constraints still need staging test.
 - F4: D1 node:sqlite shim uses synchronous transactional batch; concurrent sync regression tests added.
