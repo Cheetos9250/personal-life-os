@@ -19,6 +19,8 @@
  *  3. Run dryRun, allow permissions, read the Execution log. Nothing is copied.
  *  4. Run syncNow to copy for real (if it stops at ~5 minutes, run it again: it continues).
  *  5. Run setup to make it run by itself every 6 hours.
+ *  7. (Study OS tasks, optional) Script properties: STUDY_OS_URL = https://<your-study-progress-worker>.workers.dev,
+ *     STUDY_OS_CLASSROOM_TOKEN = the same value as the Study OS GitHub secret CLASSROOM_PUSH_TOKEN.
  *  6. (Life OS tasks) Project Settings > Script properties: LIFE_OS_URL = https://<your-life-os>.workers.dev
  *     and CLASSROOM_SYNC_TOKEN = the same token as the GitHub secret CLASSROOM_SYNC_TOKEN. Never paste it in chat.
  *     Needs the oauthScopes in appsscript.json to include script.external_request.
@@ -196,7 +198,11 @@ var TASK_LOOKBACK_DAYS = 21;   // assignments due earlier than this are not sent
 function pushTasks_(courses) {
   var props = PropertiesService.getScriptProperties();
   var url = props.getProperty('LIFE_OS_URL'), token = props.getProperty('CLASSROOM_SYNC_TOKEN');
-  if (!url || !token) { log_('Life OS push skipped (LIFE_OS_URL / CLASSROOM_SYNC_TOKEN not set).'); return; }
+  var studyUrl = props.getProperty('STUDY_OS_URL'), studyToken = props.getProperty('STUDY_OS_CLASSROOM_TOKEN');
+  var toLife = !!(url && token), toStudy = !!(studyUrl && studyToken);
+  if (!toLife) log_('Life OS push skipped (LIFE_OS_URL / CLASSROOM_SYNC_TOKEN not set).');
+  if (!toStudy) log_('Study OS push skipped (STUDY_OS_URL / STUDY_OS_CLASSROOM_TOKEN not set).');
+  if (!toLife && !toStudy) return;
   var since = Date.now() - TASK_LOOKBACK_DAYS * 86400000, tasks = [], complete = true;
   courses.forEach(function (c) {
     var course = courseName_(c.name + ' ' + (c.section || ''));
@@ -216,10 +222,19 @@ function pushTasks_(courses) {
   // A partial list would close assignments that were not read: send only a complete one.
   if (!complete) { log_('Life OS push skipped: some submissions could not be read.'); return; }
   var open = tasks.filter(function (t) { return !t.done; }).length;
-  if (DRY) { log_('[would push to Life OS] ' + open + ' open assignment(s) of ' + tasks.length); return; }
-  var res = UrlFetchApp.fetch(url.replace(/\/+$/, '') + '/api/classroom-sync', { method: 'post', contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ tasks: tasks }), muteHttpExceptions: true });
-  log_('Life OS push: HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200));
+  if (DRY) { log_('[would push to ' + (toLife ? 'Life OS ' : '') + (toStudy ? 'Study OS' : '') + '] ' + open + ' open assignment(s) of ' + tasks.length); return; }
+  var body = JSON.stringify({ tasks: tasks });
+  if (toLife) {
+    var res = UrlFetchApp.fetch(url.replace(/\/+$/, '') + '/api/classroom-sync', { method: 'post', contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token }, payload: body, muteHttpExceptions: true });
+    log_('Life OS push: HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200));
+  }
+  // Study OS (1 Dec 2026): same list to the Study OS progress Worker, shown under Tasks on Today and on the calendar.
+  if (toStudy) {
+    var r2 = UrlFetchApp.fetch(studyUrl.replace(/\/+$/, '') + '/classroom', { method: 'post', contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + studyToken }, payload: body, muteHttpExceptions: true });
+    log_('Study OS push: HTTP ' + r2.getResponseCode() + ' ' + r2.getContentText().slice(0, 200));
+  }
 }
 
 /** Classroom due date/time (UTC) → ISO with +07:00, or null. */
