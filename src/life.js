@@ -275,7 +275,9 @@ const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.
 /** Today + last 7 days (vs the 7 days before), read-only. */
 // `money` (optional): Money OS /api/summary, or { unavailable: true } when it is down — then money numbers come from
 // Money OS (null + money_unavailable when down) and Life OS money tables are not read.
-export async function buildSummary(db, email, today = bkkDay(), { money } = {}) {
+// `clips` (optional): Clips OS /api/summary, or { unavailable: true } when it is down — then clip numbers come from
+// Clips OS (null + clips_unavailable when down) and the Life OS clips table is not read.
+export async function buildSummary(db, email, today = bkkDay(), { money, clips } = {}) {
   const remote = money !== undefined, down = !!money?.unavailable, mt = money?.today || {}, mw = money?.week || {};
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
@@ -286,10 +288,14 @@ export async function buildSummary(db, email, today = bkkDay(), { money } = {}) 
     : await Promise.all([sum("expense", today, today), sum("expense", from, today), sum("expense", prevFrom, prevTo), sum("income", from, today)]);
   const cats = remote ? [] : await all("SELECT category, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at>=? AND occurred_at<=? GROUP BY category ORDER BY s DESC LIMIT 3", email, from, today);
 
-  const unwatched = await first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND status='new'", email);
   const weekStartIso = new Date(Date.parse(`${from}T00:00:00+07:00`)).toISOString();
-  const clipsSaved = await first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND created_at>=?", email, weekStartIso);
-  const clipsWatched = await first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND status='done' AND updated_at>=?", email, weekStartIso);
+  const clipsDown = !!clips?.unavailable, cn = (v) => ({ n: clipsDown ? null : v });
+  const [unwatched, clipsSaved, clipsWatched] = clips !== undefined
+    ? [cn(clips.clips_unwatched), cn(clips.clips_saved_week), cn(clips.clips_watched_week)]
+    : await Promise.all([
+      first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND status='new'", email),
+      first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND created_at>=?", email, weekStartIso),
+      first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND status='done' AND updated_at>=?", email, weekStartIso)]);
 
   const habits = await all("SELECT id,name FROM habits WHERE user_email=? AND archived_at IS NULL ORDER BY created_at", email);
   const checks = await all("SELECT habit_id, day FROM habit_checks WHERE user_email=? AND day>=?", email, addDays(today, -400));
@@ -315,7 +321,7 @@ export async function buildSummary(db, email, today = bkkDay(), { money } = {}) 
       ...(remote ? { spend_thb: down ? null : mt.spend_thb, spend_count: down ? null : mt.spend_count, money_now_thb: down ? null : mt.money_now_thb ?? null, money_unavailable: down }
         : { spend_thb: spendToday.s / 100, spend_count: spendToday.n, money_now_thb: bal.n ? bal.s / 100 : null }),
       google: await googleView(db, email, today),
-      clips_unwatched: unwatched.n,
+      clips_unwatched: unwatched.n, ...(clipsDown ? { clips_unavailable: true } : {}),
       habits_done: habitRows.filter((h) => h.today).length, habits_total: habitRows.length,
       journal_written: journal.some((j) => j.day === today),
       skin: { am: !!skinToday?.am, pm: !!skinToday?.pm, rating: skinToday?.rating ?? null },
