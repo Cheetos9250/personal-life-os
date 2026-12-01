@@ -9,14 +9,17 @@
 ## เริ่มเซสชันใหม่ — วางข้อความนี้
 > อ่าน README.md กับ HANDOFF.md ใน repo นี้ แล้วทำงานต่อจากหัวข้อ "สถานะล่าสุด" ตอบเป็นไทยสั้นๆ ห้ามใส่ความลับหรือข้อมูลส่วนตัวใน repo หรือแชต
 
-## สถานะล่าสุด (อัปเดต 29 พ.ย. 2026 เย็น)
+## สถานะล่าสุด (อัปเดต 1 ธ.ค. 2026)
 > **สถานะรวมทุกระบบอยู่ที่ไฟล์เดียว: `STATUS.md` ใน repo private `second-brain`** — อ่านก่อนเริ่ม และอัปเดตที่นั่นเมื่อจบงาน. ที่นี่เก็บแค่รายละเอียดของ Life OS
 
-**PR #82 (branch `claude/practical-fermi-bpk2xq`) รอ merge:** Classroom เข้า Life OS ตรง (`/api/classroom-sync`) + Skincare ย้ายไปอยู่ใต้แท็บ Habits (ไม่มีแท็บ Skincare แล้ว; ข้อมูล/API เดิมไม่แตะ). เทสต์ในเครื่อง 325/325 ผ่าน
-**GitHub Actions ไม่รัน** (ทุก job จบใน 1–3 วิ ไม่มี log ตั้งแต่ 28 พ.ย.) — น่าจะนาที/บิลของบัญชี ไม่ใช่โค้ด. รอรอบบิลใหม่ 1 ธ.ค. แล้ว Re-run
+**Life OS ไม่มีงานค้าง.** deploy แล้วถึง #89 (ข้าม "Late submission" ของ Classroom). เทสต์ในเครื่อง 335/335 ผ่าน. repo เป็น **public**
+- Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ✅ ทำงานแล้ว; Skincare อยู่ใต้แท็บ Habits
+- Notion ปิดแล้ว (`NOTION_RETIRED=true`, #83–#84) — ข้อมูลเดิมยังอยู่ใน D1 ซ่อนไว้; ผู้ใช้ลบ trigger และ secret Notion แล้ว
+- ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอท Telegram 07:00 (#85). **ยังไม่มีงานเขียนข่าวลง Doc รายวัน** — ตั้งตาม prompt ใน `docs/news.md`
+- สรุปเรียนตัดวิชาที่ Study OS บอกว่าสอบจบแล้ว (#86–#87); สคริปต์ Classroom ส่งงานเข้า Study OS ด้วย (#88)
+- GitHub Actions กลับมาทำงานแล้ว
 
-**ต้องให้ผู้ใช้ทำ (ตามลำดับ):** Re-run Actions → merge #82 → ตั้ง secret `CLASSROOM_SYNC_TOKEN` → deploy production (ผู้ใช้ยืนยันเอง) → อัปเดตสคริปต์ `Classroom - Course Sync` (โค้ดใหม่ + scope `script.external_request` + Script properties `LIFE_OS_URL`, `CLASSROOM_SYNC_TOKEN`) → ตรวจ 1–2 วัน → เริ่มเลิกใช้ Notion
-งานเล็กค้าง: rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
+**งานถัดไป:** Money OS (repo `money-os`, ทำแล้วขั้น 1–3/8 ตาม `docs/money-os-plan.md`) — ขั้น 3 copy ข้อมูล ต้องถามผู้ใช้ก่อน
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
 ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ยังไม่ได้แก้โค้ดใดๆ ตามนี้ ให้ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ
@@ -40,7 +43,7 @@
 **ยังไม่ได้ทำ:** สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
 
 ## งานที่เปิดอยู่
-ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ข่าว/เลิก Notion (รอทาง Classroom ใหม่) → Money OS → คลังคลิป / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ~~ข่าว/เลิก Notion~~ ✓ (#83–#85) → **Money OS** (ขั้น 1–3/8) → คลังคลิป (Clips OS ขั้น 1–3/8) / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)
