@@ -9,23 +9,27 @@
 ## เริ่มเซสชันใหม่ — วางข้อความนี้
 > อ่าน README.md กับ HANDOFF.md ใน repo นี้ แล้วทำงานต่อจากหัวข้อ "สถานะล่าสุด" ตอบเป็นไทยสั้นๆ ห้ามใส่ความลับหรือข้อมูลส่วนตัวใน repo หรือแชต
 
-## สถานะล่าสุด (อัปเดต 29 พ.ย. 2026 เย็น)
+## สถานะล่าสุด (อัปเดต 1 ธ.ค. 2026)
 > **สถานะรวมทุกระบบอยู่ที่ไฟล์เดียว: `STATUS.md` ใน repo private `second-brain`** — อ่านก่อนเริ่ม และอัปเดตที่นั่นเมื่อจบงาน. ที่นี่เก็บแค่รายละเอียดของ Life OS
 
-**PR #82 (branch `claude/practical-fermi-bpk2xq`) รอ merge:** Classroom เข้า Life OS ตรง (`/api/classroom-sync`) + Skincare ย้ายไปอยู่ใต้แท็บ Habits (ไม่มีแท็บ Skincare แล้ว; ข้อมูล/API เดิมไม่แตะ). เทสต์ในเครื่อง 325/325 ผ่าน
-**GitHub Actions ไม่รัน** (ทุก job จบใน 1–3 วิ ไม่มี log ตั้งแต่ 28 พ.ย.) — น่าจะนาที/บิลของบัญชี ไม่ใช่โค้ด. รอรอบบิลใหม่ 1 ธ.ค. แล้ว Re-run
+**production deploy แล้วถึง #94** (Actions "Test and Deploy" บน `main`, 1 ธ.ค.). GitHub Actions กลับมาทำงานแล้ว. repo เป็น **public** (ทุก push รัน secret scan)
+- Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ข้ามโพสต์ "Late submission" (#89); สคริปต์ส่งงานเข้า Study OS ได้ด้วย (ไม่บังคับ, #88). Skincare อยู่ใต้แท็บ Habits
+- Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
+- ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
+- บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
+- หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
-**ต้องให้ผู้ใช้ทำ (ตามลำดับ):** Re-run Actions → merge #82 → ตั้ง secret `CLASSROOM_SYNC_TOKEN` → deploy production (ผู้ใช้ยืนยันเอง) → อัปเดตสคริปต์ `Classroom - Course Sync` (โค้ดใหม่ + scope `script.external_request` + Script properties `LIFE_OS_URL`, `CLASSROOM_SYNC_TOKEN`) → ตรวจ 1–2 วัน → เริ่มเลิกใช้ Notion
-งานเล็กค้าง: rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
+**PR ที่เปิดอยู่:** #91 สวิตช์ Money OS (ปิดไว้) → #90 สวิตช์ Clips OS (ปิดไว้, ต่อจาก #91). ทั้งคู่ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้). PR เก่า #51–#78 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
+งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
-ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ยังไม่ได้แก้โค้ดใดๆ ตามนี้ ให้ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ. ทำแล้ว: ข้อ 3 (#82), ข้อ 4 (#83–#85); ข้อ 1–2 อยู่ใน PR #91/#90
 
 **ทิศทาง: ทำให้ Life OS เล็กลง** (ผู้ใช้ไม่อยากให้ฟีเจอร์เยอะเกินไป)
 1. **แยก Money OS** เป็น repo/Worker/D1 ของตัวเอง: รายจ่าย/รายรับ, สลิป, ยอดบัญชี, บิล, หมวด. ย้ายข้อมูลแบบ copy + ตรวจยอดให้ตรงก่อน แล้วค่อยปิดหน้าเงินใน Life OS (ไม่ลบข้อมูลเดิม). **Telegram ใช้บอทเดิม** ส่งต่อ `lunch 65` / สลิป ไป Money OS. Today ของ Life OS แสดงแค่สรุป 1 บรรทัด (อ่านจาก Money OS แบบเดียวกับที่อ่าน Study OS)
 2. **แยกคลังคลิป** เป็นแอปของตัวเอง
-3. **รวม Skincare เข้า Habits** (ข้อมูลเดิมต้องอยู่ครบ)
-4. **เลิกใช้ Notion:** ⚠️ ตอนนี้งานจาก Google Classroom เข้า Life OS ผ่าน Notion: Apps Script `Classroom - Notion Task Sync` (บัญชีมหาวิทยาลัย, trigger ทุกเช้า) เขียนงานลงฐาน Task ใน Notion ตัวเดียวกับ `NOTION_TASK_DATA_SOURCE` แล้ว Life OS อ่านทุก 15 นาที. **ห้ามปิดสคริปต์นั้นหรือ Notion sync ก่อน** ทางใหม่ทำงานและตรวจว่างานขึ้นครบแล้ว — ทางใหม่ = `POST /api/classroom-sync` + `tools/google/classroom-course-sync.gs` (README แถว Google Classroom; ต้องตั้ง secret `CLASSROOM_SYNC_TOKEN` แล้ว deploy) — ลำดับ: ทางใหม่ → ตรวจ → ปิด trigger สคริปต์ → export Notion → ปิด Notion sync และบอทข่าว. ข่าวย้ายไป **Google Doc "News Digest"** (เขียนโดยงานตามเวลาของ Claude) เป็นที่เก็บหลัก; ข่าวที่มีประโยชน์ผู้ใช้คัดเข้า Obsidian เอง. ให้ผู้ใช้ export Notion ก่อน แล้วค่อยลบ secret `NOTION_*`
+3. ✓ **รวม Skincare เข้า Habits** (#82) (ข้อมูลเดิมต้องอยู่ครบ)
+4. ✓ **เลิกใช้ Notion** (ทำแล้ว 30 พ.ย., #83–#85; ข้อความด้านล่างเป็นบันทึกเดิม): ⚠️ ตอนนี้งานจาก Google Classroom เข้า Life OS ผ่าน Notion: Apps Script `Classroom - Notion Task Sync` (บัญชีมหาวิทยาลัย, trigger ทุกเช้า) เขียนงานลงฐาน Task ใน Notion ตัวเดียวกับ `NOTION_TASK_DATA_SOURCE` แล้ว Life OS อ่านทุก 15 นาที. **ห้ามปิดสคริปต์นั้นหรือ Notion sync ก่อน** ทางใหม่ทำงานและตรวจว่างานขึ้นครบแล้ว — ทางใหม่ = `POST /api/classroom-sync` + `tools/google/classroom-course-sync.gs` (README แถว Google Classroom; ต้องตั้ง secret `CLASSROOM_SYNC_TOKEN` แล้ว deploy) — ลำดับ: ทางใหม่ → ตรวจ → ปิด trigger สคริปต์ → export Notion → ปิด Notion sync และบอทข่าว. ข่าวย้ายไป **Google Doc "News Digest"** (เขียนโดยงานตามเวลาของ Claude) เป็นที่เก็บหลัก; ข่าวที่มีประโยชน์ผู้ใช้คัดเข้า Obsidian เอง. ให้ผู้ใช้ export Notion ก่อน แล้วค่อยลบ secret `NOTION_*`
 5. **VocaBLoom แยก repo** ออกจาก study-os (ใช้ progress Worker เดิม ห้ามทำให้ข้อมูลที่ sync ไว้หาย)
 6. **ไม่ใช้ Anki** (Study OS มี spaced repetition แล้ว)
 7. **Inbox จุดเดียว = Life OS Quick Inbox** (Telegram / Shortcuts / แอป) คัดสัปดาห์ละครั้ง
@@ -40,7 +44,7 @@
 **ยังไม่ได้ทำ:** สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
 
 ## งานที่เปิดอยู่
-ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ข่าว/เลิก Notion (รอทาง Classroom ใหม่) → Money OS → คลังคลิป / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ~~ข่าว/เลิก Notion~~ ✓ (#83–#85) → **Money OS** (repo `money-os`; สวิตช์ใน Life OS = PR #91) → คลังคลิป (Clips OS; PR #90) / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)
