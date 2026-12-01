@@ -72,6 +72,7 @@ async function main() {
         await signIn(page);
         await context.setOffline(true);
         await page.waitForFunction(()=>navigator.onLine===false,null,{timeout:10000});
+        await page.keyboard.press("Control+k"); // the quick-note panel is closed until opened (no Tell AI column since 1 Dec 2026)
         await page.locator("#input").fill("SYNTHETIC OFFLINE TASK");
         await page.locator("#composer button[type=submit]").click();
         await page.waitForFunction(()=>!document.querySelector("#pendingCapture").hidden,null,{timeout:10000});
@@ -119,6 +120,7 @@ async function main() {
           status:503,contentType:"application/json",
           body:JSON.stringify({message:"Synthetic offline logout"}),
         }));
+        await page.keyboard.press("Control+k"); // the quick-note panel is closed until opened (no Tell AI column since 1 Dec 2026)
         await page.locator("#input").fill("DO NOT RESURRECT PRIVATE DRAFT");
         await page.locator("#composer button[type=submit]").click();
         await requestStarted;
@@ -279,6 +281,7 @@ async function main() {
             items:[{type:"balance_snapshot",item_index:0,status:"not_recorded",data:{amount:123.45}}],
           })
         }));
+        await page.keyboard.press("Control+k"); // the quick-note panel is closed until opened (no Tell AI column since 1 Dec 2026)
         await page.locator("#input").fill("เงินคงเหลือ 123.45 บาท");
         await page.locator('#composer button[type="submit"]').click();
         await page.getByRole("button",{name:"Pick an account and record this balance"}).waitFor({state:"visible"});
