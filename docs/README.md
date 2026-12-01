@@ -2,6 +2,21 @@
 
 Updated 1 Dec 2026. Start with the root [README.md](../README.md) and [HANDOFF.md](../HANDOFF.md).
 
+## Repo layout
+| Path | What |
+| --- | --- |
+| `src/` | Cloudflare Worker (API). Entry: `src/worker.js`; shared logic in `src/core/` |
+| `public/` | The app people open (static PWA: `index.html`, one `.js` per view, `sw.js`) |
+| `migrations/` | D1 schema, numbered, add-only |
+| `test/` | `npm test` (Node test runner); `test/fixtures/` sample data |
+| `scripts/` | CI and ops helpers (secret scan, backups, staging checks, Gemini code export) |
+| `tools/` | Apps Script files you paste into Google (`tools/google/`, `tools/gemini/`) |
+| `eval/` | Thai capture samples for `scripts/eval.mjs` |
+| `docs/` | This folder; old notes in `docs/archive/` |
+| `.github/workflows/` | Tests, deploy, backups, secret scan |
+| `wrangler.toml` | Worker config (`wrangler.staging.preflight.toml` is used by the staging/browser tests) |
+| `.dev.vars.example` | Variable names for local `npm run dev`; copy to `.dev.vars` (git-ignored) |
+
 ## Current (how things work now)
 | File | About |
 | --- | --- |

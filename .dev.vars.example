@@ -1,0 +1,21 @@
+# Copy to .dev.vars for `npm run dev` (wrangler dev --local). .dev.vars is git-ignored.
+# Names only. Never put real values in this file. Production secrets are set in Cloudflare / GitHub.
+
+# Local login without Cloudflare Access
+AUTH_MODE=dev
+DEV_EMAIL=
+# Rule-based parser for tests (not AI). Remove to use Workers AI.
+EXTRACT_MODE=rules
+
+# Optional: only if you test these features locally
+APP_PASSPHRASE=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
+GEMINI_READ_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_NEWS_BOT_TOKEN=
+QUICK_NOTE_TOKEN=
+NEWS_PUSH_TOKEN=
+GOOGLE_SYNC_TOKEN=
+CLASSROOM_SYNC_TOKEN=
+STUDY_OS_TOKEN=
