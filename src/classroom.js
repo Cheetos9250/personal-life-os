@@ -18,8 +18,10 @@ export function cleanClassroom(d) {
     source_id: str(t?.id, 80), title: str(t?.title, 200) || "(no title)", course: str(t?.course, 80) || null,
     due: DUE_RE.test(String(t?.due || "")) ? String(t.due) : null, url: okUrl(t?.url) ? String(t.url).slice(0, 400) : null,
     done: t?.done === true }))
-    .filter((t) => t.source_id && !t.done && !seen.has(t.source_id) && seen.add(t.source_id));
+    // "Late submission" posts are for students who missed a deadline, not the owner (1 Dec 2026)
+    .filter((t) => t.source_id && !t.done && !LATE_RE.test(t.title) && !seen.has(t.source_id) && seen.add(t.source_id));
 }
+const LATE_RE = /^\s*late submission\b/i;
 
 /** True when the script pushed within the last day: then Notion rows that came from Classroom are hidden (no duplicates). */
 export async function classroomActive(db, email) {
@@ -48,7 +50,8 @@ export async function handleClassroomSync(request, env, email) {
   const db = env.DB, tasks = cleanClassroom(body), at = new Date().toISOString();
   const open = (await db.prepare("SELECT source_id FROM external_tasks WHERE user_email=? AND source='classroom' AND status='open'").bind(email).all()).results;
   // An empty push while several are open usually means the script lost access: keep the rows, report it.
-  if (!tasks.length && open.length >= 3) {
+  // (an all-filtered list, e.g. only "Late submission" posts, is a real push, not a lost-access one)
+  if (!body.tasks.length && open.length >= 3) {
     await db.prepare(`INSERT INTO sync_state (user_email,source,last_attempt_at,last_error) VALUES (?,'classroom',?,?)
       ON CONFLICT(user_email,source) DO UPDATE SET last_attempt_at=excluded.last_attempt_at,last_error=excluded.last_error`).bind(email, at, "classroom_empty_push").run();
     return J({ ok: false, error: "empty_push_ignored", open: open.length }, 409);
