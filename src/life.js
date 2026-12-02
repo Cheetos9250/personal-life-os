@@ -273,13 +273,18 @@ export async function handleLifeApi(db, email, method, p, body, url, log = async
 const avg = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 /** Today + last 7 days (vs the 7 days before), read-only. */
-export async function buildSummary(db, email, today = bkkDay()) {
+// `money` (optional): Money OS /api/summary, or { unavailable: true } when it is down — then money numbers come from
+// Money OS (null + money_unavailable when down) and Life OS money tables are not read.
+export async function buildSummary(db, email, today = bkkDay(), { money } = {}) {
+  const remote = money !== undefined, down = !!money?.unavailable, mt = money?.today || {}, mw = money?.week || {};
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const from = addDays(today, -6), prevFrom = addDays(today, -13), prevTo = addDays(today, -7);
   const sum = async (dir, a, b) => (await first("SELECT COALESCE(SUM(amount_satang),0) AS s, COUNT(*) AS n FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction=? AND occurred_at>=? AND occurred_at<=?", email, dir, a, b));
-  const [spendToday, spendWeek, spendPrev, incomeWeek] = await Promise.all([sum("expense", today, today), sum("expense", from, today), sum("expense", prevFrom, prevTo), sum("income", from, today)]);
-  const cats = await all("SELECT category, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at>=? AND occurred_at<=? GROUP BY category ORDER BY s DESC LIMIT 3", email, from, today);
+  const zero = { s: 0, n: 0 };
+  const [spendToday, spendWeek, spendPrev, incomeWeek] = remote ? [zero, zero, zero, zero]
+    : await Promise.all([sum("expense", today, today), sum("expense", from, today), sum("expense", prevFrom, prevTo), sum("income", from, today)]);
+  const cats = remote ? [] : await all("SELECT category, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND direction='expense' AND occurred_at>=? AND occurred_at<=? GROUP BY category ORDER BY s DESC LIMIT 3", email, from, today);
 
   const unwatched = await first("SELECT COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL AND status='new'", email);
   const weekStartIso = new Date(Date.parse(`${from}T00:00:00+07:00`)).toISOString();
@@ -301,14 +306,14 @@ export async function buildSummary(db, email, today = bkkDay()) {
   const skinToday = skin.find((s) => s.day === today);
   const photos = await first("SELECT COUNT(*) AS n FROM skin_photos WHERE user_email=? AND deleted_at IS NULL AND day>=?", email, from);
 
-  const bal = await first("SELECT COUNT(*) AS n, COALESCE(SUM(b),0) AS s FROM (SELECT (SELECT s.balance_satang FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC, s.rowid DESC LIMIT 1) AS b FROM balance_accounts a WHERE a.user_email=? AND a.archived_at IS NULL) WHERE b IS NOT NULL", email);
-  const plan = await planSummary(db, email, today);
+  const bal = remote ? { n: 0, s: 0 } : await first("SELECT COUNT(*) AS n, COALESCE(SUM(b),0) AS s FROM (SELECT (SELECT s.balance_satang FROM account_balance_snapshots s WHERE s.user_email=a.user_email AND s.account_id=a.id AND s.deleted_at IS NULL ORDER BY s.observed_at DESC, s.rowid DESC LIMIT 1) AS b FROM balance_accounts a WHERE a.user_email=? AND a.archived_at IS NULL) WHERE b IS NOT NULL", email);
+  const plan = await planSummary(db, email, today, { money });
   return {
     today: {
       ...plan.today,
       date: today,
-      spend_thb: spendToday.s / 100, spend_count: spendToday.n,
-      money_now_thb: bal.n ? bal.s / 100 : null,
+      ...(remote ? { spend_thb: down ? null : mt.spend_thb, spend_count: down ? null : mt.spend_count, money_now_thb: down ? null : mt.money_now_thb ?? null, money_unavailable: down }
+        : { spend_thb: spendToday.s / 100, spend_count: spendToday.n, money_now_thb: bal.n ? bal.s / 100 : null }),
       google: await googleView(db, email, today),
       clips_unwatched: unwatched.n,
       habits_done: habitRows.filter((h) => h.today).length, habits_total: habitRows.length,
@@ -318,8 +323,8 @@ export async function buildSummary(db, email, today = bkkDay()) {
     week: {
       ...plan.week,
       from, to: today,
-      spend_thb: spendWeek.s / 100, spend_prev_thb: spendPrev.s / 100, income_thb: incomeWeek.s / 100,
-      top_categories: cats.map((c) => ({ category: c.category, thb: c.s / 100 })),
+      ...(remote ? { spend_thb: down ? null : mw.spend_thb, spend_prev_thb: down ? null : mw.spend_prev_thb, income_thb: down ? null : mw.income_thb, top_categories: down ? [] : mw.top_categories || [] }
+        : { spend_thb: spendWeek.s / 100, spend_prev_thb: spendPrev.s / 100, income_thb: incomeWeek.s / 100, top_categories: cats.map((c) => ({ category: c.category, thb: c.s / 100 })) }),
       clips_saved: clipsSaved.n, clips_watched: clipsWatched.n, clips_unwatched: unwatched.n,
       habits: habitRows.map(({ name, week, streak, best }) => ({ name, week, streak, best })),
       habit_rate: habitRows.length ? Math.round((habitRows.reduce((a, h) => a + h.week, 0) / (habitRows.length * 7)) * 100) : null,

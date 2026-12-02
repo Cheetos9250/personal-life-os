@@ -3,6 +3,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
+import { moneySummary } from "./moneyos.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -91,7 +92,8 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     return say(env, chat, `📓 Saved your weekly review to Journal (${r.body.entry.day}). You can edit it in Life › Journal.`, fetchImpl);
   }
   if (cmd === "money") {
-    const sum = await buildSummary(db, email, bkkClock().day), t = sum.today, w = sum.week;
+    const sum = await buildSummary(db, email, bkkClock().day, { money: await moneySummary(env) }), t = sum.today, w = sum.week;
+    if (t.money_unavailable) return say(env, chat, "💰 Money OS isn't answering right now. Try again in a minute.", fetchImpl);
     return say(env, chat, `💰 ${t.money_now_thb != null ? `Money now ${baht(t.money_now_thb)} (last recorded)` : "No balance recorded yet (send: balance 100)"}\nSpent today ${baht(t.spend_thb)} · last 7 days ${baht(w.spend_thb)}`, fetchImpl);
   }
   if (cmd === "tasks") {

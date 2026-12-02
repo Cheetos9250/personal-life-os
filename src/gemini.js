@@ -9,6 +9,7 @@ import { displayCategory } from "./core/categories.js";
 import { buildSummary, streaks, addDays } from "./life.js";
 import { billView, checkinInsights, COLUMN } from "./plan.js";
 import { classroomActive, hideNotionClassroom } from "./classroom.js";
+import { moneyOn, remoteMoneySource } from "./moneyos.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -65,6 +66,11 @@ async function balances(db, email) {
     WHERE a.user_email=? AND a.archived_at IS NULL ORDER BY a.name`, email);
 }
 
+/** Where money comes from: Life OS tables (default) or Money OS once the switch is on (src/moneyos.js). */
+export const localMoney = (db, email) => ({ remote: false, money: (m) => money(db, email, m), transactions: (o) => transactions(db, email, o),
+  balances: () => balances(db, email), bills: null, summary: async () => undefined });
+const moneySourceFor = (env, email) => (moneyOn(env) ? remoteMoneySource(env) : localMoney(env.DB, email));
+
 async function tasks(db, email) {
   const own = await all(db, "SELECT title, due, priority, status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 200", email);
   const hide = hideNotionClassroom(await classroomActive(db, email));
@@ -73,13 +79,13 @@ async function tasks(db, email) {
 }
 
 // Quick Inbox, projects, task board, bills & subscriptions, daily check-ins.
-async function planData(db, email, day) {
+async function planData(db, email, day, ms = localMoney(db, email)) {
   const [inbox, projects, goals, board, bills, checkins] = await Promise.all([
     all(db, "SELECT text, created_at FROM inbox_notes WHERE user_email=? AND deleted_at IS NULL AND processed_at IS NULL ORDER BY created_at DESC LIMIT 500", email),
     all(db, "SELECT id, name, goal_id, status FROM projects WHERE user_email=? AND deleted_at IS NULL ORDER BY status='active' DESC, created_at", email),
     all(db, "SELECT id, title FROM goals WHERE user_email=? AND deleted_at IS NULL", email),
     all(db, "SELECT title, due, priority, status, project_id, goal_id, completed_at FROM tasks WHERE user_email=? AND deleted_at IS NULL ORDER BY status='done', due IS NULL, due LIMIT 2000", email),
-    all(db, "SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL ORDER BY active DESC, next_due", email),
+    ms.remote ? ms.bills() : all(db, "SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL ORDER BY active DESC, next_due", email),
     all(db, "SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality, note FROM checkins WHERE user_email=? ORDER BY day DESC LIMIT 400", email),
   ]);
   const goalName = new Map(goals.map((g) => [g.id, g.title])), projName = new Map(projects.map((p) => [p.id, p.name]));
@@ -87,7 +93,7 @@ async function planData(db, email, day) {
     project: projName.get(t.project_id) || "", goal: goalName.get(t.goal_id) || "" }));
   const projOut = projects.map((p) => { const ts = board.filter((t) => t.project_id === p.id), done = ts.filter((t) => t.status === "done").length;
     return { name: p.name, status: p.status, goal: goalName.get(p.goal_id) || "", done, total: ts.length }; });
-  return { inbox, projects: projOut, tasks: tasksOut, bills: bills.map((b) => billView(b, day)), checkins, insights: checkinInsights(checkins.filter((c) => c.day >= addDays(day, -29))) };
+  return { inbox, projects: projOut, tasks: tasksOut, bills: ms.remote ? bills : bills.map((b) => billView(b, day)), checkins, insights: checkinInsights(checkins.filter((c) => c.day >= addDays(day, -29))) };
 }
 function planMd(P) {
   const open = P.tasks.filter((t) => t.column !== "Done"), sub = P.bills.filter((b) => b.active);
@@ -111,9 +117,9 @@ const clipMd = (c) => [`- **${one(c.title) || c.url}** (${c.platform}${c.topic ?
   c.note ? `  Note: ${one(c.note)}` : "", list(c.tags).length ? `  Tags: ${list(c.tags).map((t) => "#" + t).join(" ")}` : "", `  Link: ${c.url}`].filter(Boolean).join("\n");
 
 // Habits, journal, goals, skincare. Skin photo data is never read here (only counts).
-async function lifeData(db, email, day) {
+async function lifeData(db, email, day, ms = localMoney(db, email)) {
   const [sum, habits, checks, journal, goals, skinLogs, products] = await Promise.all([
-    buildSummary(db, email, day),
+    ms.summary().then((money) => buildSummary(db, email, day, { money })),
     all(db, "SELECT id, name FROM habits WHERE user_email=? AND archived_at IS NULL ORDER BY created_at", email),
     all(db, "SELECT habit_id, day FROM habit_checks WHERE user_email=? AND day>=?", email, addDays(day, -400)),
     all(db, "SELECT day, mood, text FROM journal_entries WHERE user_email=? AND deleted_at IS NULL ORDER BY day DESC, created_at DESC LIMIT 500", email),
@@ -129,7 +135,7 @@ async function lifeData(db, email, day) {
 function lifeMd(L) {
   const w = L.sum.week, recent = L.journal.filter((j) => j.day >= w.from);
   return ["## Last 7 days (" + w.from + " to " + w.to + ")",
-    `Spent ${thb(w.spend_thb)} (week before ${thb(w.spend_prev_thb)}) · clips saved ${w.clips_saved}, watched ${w.clips_watched}, unwatched ${w.clips_unwatched}` +
+    `${w.spend_thb == null ? "Money: not available" : `Spent ${thb(w.spend_thb)} (week before ${thb(w.spend_prev_thb)})`} · clips saved ${w.clips_saved}, watched ${w.clips_watched}, unwatched ${w.clips_unwatched}` +
       ` · habits ${w.habit_rate == null ? "none" : w.habit_rate + "% done"} · journal on ${w.journal_days}/7 days${w.mood_avg != null ? `, mood ${w.mood_avg}/5` : ""}` +
       ` · skin ${w.skin_rating_avg ?? "–"}/5 (week before ${w.skin_rating_prev_avg ?? "–"}), full routine ${w.skin_routine_days}/7 days`, "",
     "## Habits (last 7 days, x = done)", ...(L.habits.length ? L.habits.map((h) => `- ${one(h.name)}: ${h.last7} · streak ${h.streak} · best ${h.best}`) : ["- None"]), "",
@@ -140,17 +146,17 @@ function lifeMd(L) {
     `Progress photos this week: ${w.skin_photos} (photos are not shared here).`, ""];
 }
 
-export async function overview(db, email, now = Date.now()) {
+export async function overview(db, email, now = Date.now(), ms = localMoney(db, email)) {
   const iso = bkk(now), day = iso.slice(0, 10), month = day.slice(0, 7);
   const [m, recent, bal, open, ev, cl, ideas] = await Promise.all([
-    money(db, email, month), transactions(db, email, { month, limit: 20 }), balances(db, email), tasks(db, email),
+    ms.money(month), ms.transactions({ month, limit: 20 }), ms.balances(), tasks(db, email),
     events(db, email, `${day}T00:00:00+07:00`, 30), clips(db, email, { limit: 30 }),
     all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20", email).catch(() => []),
   ]);
   const trend = [];
-  for (let i = 5; i >= 0; i--) trend.push(await money(db, email, addMonths(month, -i)));
-  const life = lifeMd(await lifeData(db, email, day));
-  const plan = planMd(await planData(db, email, day));
+  for (let i = 5; i >= 0; i--) trend.push(await ms.money(addMonths(month, -i)));
+  const life = lifeMd(await lifeData(db, email, day, ms));
+  const plan = planMd(await planData(db, email, day, ms));
   const sf = await db.prepare("SELECT json, fetched_at FROM study_feed WHERE user_email=?").bind(email).first().catch(() => null);
   let study = [];
   try {
@@ -160,7 +166,7 @@ export async function overview(db, email, now = Date.now()) {
       ...((f.tasks || []).filter((t) => !t.done).map((t) => `- ${one(t.title)}${t.date ? ` · due ${t.date}` : ""}${t.pri === "high" ? " · high priority" : ""}`)), ""];
   } catch { study = []; }
   const out = [`# Life OS overview`, `Today: ${day} (Bangkok). Amounts in Thai baht. Read-only copy of the owner's personal Life OS.`, "",
-    `## Money: ${month}`, `Spent ${thb(m.spent)} · Received ${thb(m.received)} · Left over ${thb(m.left)}`, "",
+    `## Money: ${month}`, m.unavailable ? "Money OS is not answering right now, so money is missing from this copy." : `Spent ${thb(m.spent)} · Received ${thb(m.received)} · Left over ${thb(m.left)}`, "",
     "### Where the money went", ...(m.by.length ? m.by.map(([c, v]) => `- ${c}: ${thb(v)} (${m.spent ? Math.round((v / m.spent) * 100) : 0}%)`) : ["- No spending this month yet"]), "",
     "### Last 6 months", "| Month | Spent | Received |", "|---|---|---|", ...trend.map((t) => `| ${t.month} | ${thb(t.spent)} | ${thb(t.received)} |`), "",
     "### Latest entries this month", ...(recent.length ? recent.map((t) => `- ${t.occurred_at} ${t.direction === "income" ? "+" : "−"}${thb(t.amount)} ${t.category}${t.description ? ` · ${one(t.description)}` : ""}`) : ["- None"]), "",
@@ -172,16 +178,16 @@ export async function overview(db, email, now = Date.now()) {
   return out.join("\n");
 }
 
-export async function exportSheets(db, email, now = Date.now()) {
+export async function exportSheets(db, email, now = Date.now(), ms = localMoney(db, email)) {
   const day = bkk(now).slice(0, 10);
   const [txns, cl, bal, open, ev, ideas] = await Promise.all([
-    transactions(db, email, { limit: 5000 }), clips(db, email, { limit: 2000 }), balances(db, email), tasks(db, email),
+    ms.transactions({ limit: 5000 }), clips(db, email, { limit: 2000 }), ms.balances(), tasks(db, email),
     events(db, email, `${addMonths(day.slice(0, 7), -3)}-01T00:00:00+07:00`, 1000),
     all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 2000", email).catch(() => []),
   ]);
-  const md = await overview(db, email, now);
-  const L = await lifeData(db, email, day);
-  const P = await planData(db, email, day);
+  const md = await overview(db, email, now, ms);
+  const L = await lifeData(db, email, day, ms);
+  const P = await planData(db, email, day, ms);
   return {
     Summary: md.split("\n").map((l) => [cell(l)]),
     Transactions: [["Date", "Type", "Amount (THB)", "Category", "Details", "Slip reference"],
@@ -226,20 +232,20 @@ export const TOOLS = [
 
 class RpcError extends Error { constructor(code, message) { super(message); this.code = code; } }
 
-async function callTool(db, email, name, args, now) {
+async function callTool(db, email, name, args, now, ms = localMoney(db, email)) {
   args = args && typeof args === "object" ? args : {};
-  if (name === "get_overview") return overview(db, email, now);
+  if (name === "get_overview") return overview(db, email, now, ms);
   if (name === "get_transactions") {
     if (args.month && !/^\d{4}-\d{2}$/.test(args.month)) throw new RpcError(-32602, "month must be YYYY-MM");
-    const rows = await transactions(db, email, { month: args.month, category: args.category, limit: Math.min(500, Number(args.limit) || 100) });
+    const rows = await ms.transactions({ month: args.month, category: args.category, limit: Math.min(500, Number(args.limit) || 100) });
     return rows.length ? rows.map((t) => `- ${t.occurred_at} ${t.direction === "income" ? "+" : "−"}${thb(t.amount)} ${t.category}${t.description ? ` · ${one(t.description)}` : ""}`).join("\n") : "No entries found.";
   }
   if (name === "get_clips") {
     const rows = await clips(db, email, { q: args.q, status: args.status, limit: Math.min(200, Number(args.limit) || 30) });
     return rows.length ? rows.map(clipMd).join("\n") : "No clips found.";
   }
-  if (name === "get_life") return lifeMd(await lifeData(db, email, bkk(now).slice(0, 10))).join("\n");
-  if (name === "get_plan") return planMd(await planData(db, email, bkk(now).slice(0, 10))).join("\n");
+  if (name === "get_life") return lifeMd(await lifeData(db, email, bkk(now).slice(0, 10), ms)).join("\n");
+  if (name === "get_plan") return planMd(await planData(db, email, bkk(now).slice(0, 10), ms)).join("\n");
   if (name === "get_tasks") {
     const day = bkk(now).slice(0, 10);
     const [open, ev] = await Promise.all([tasks(db, email), events(db, email, `${day}T00:00:00+07:00`, 50)]);
@@ -249,7 +255,7 @@ async function callTool(db, email, name, args, now) {
   throw new RpcError(-32602, "Unknown tool: " + name);
 }
 
-async function rpc(db, email, msg, now) {
+async function rpc(db, email, msg, now, ms) {
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32600, message: "Invalid request" } };
   const isNote = msg.id === undefined;
   try {
@@ -262,7 +268,7 @@ async function rpc(db, email, msg, now) {
       case "ping": result = {}; break;
       case "tools/list": result = { tools: TOOLS }; break;
       case "tools/call":
-        try { result = { content: [{ type: "text", text: await callTool(db, email, msg.params?.name, msg.params?.arguments, now) }] }; }
+        try { result = { content: [{ type: "text", text: await callTool(db, email, msg.params?.name, msg.params?.arguments, now, ms) }] }; }
         catch (e) { if (e instanceof RpcError) throw e; result = { content: [{ type: "text", text: "Could not read Life OS: " + e.message }], isError: true }; }
         break;
       default: if (isNote) return null; throw new RpcError(-32601, "Method not found");
@@ -280,20 +286,20 @@ export async function handleGemini(request, env, url, email) {
   if (typeof token !== "string" || !TOKEN_RE.test(token)) return json({ error: "Not configured" }, 503);
   const given = m[1] || (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!safeEqual(given, token)) return json({ error: "Unauthorized" }, 401);
-  const now = Date.now();
+  const now = Date.now(), ms = moneySourceFor(env, email);
   if (isSummary || isExport || isCode) {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
     if (isCode) return json(CODE);
-    if (isSummary) return new Response(await overview(env.DB, email, now), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" } });
-    return json({ sheets: await exportSheets(env.DB, email, now) });
+    if (isSummary) return new Response(await overview(env.DB, email, now, ms), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" } });
+    return json({ sheets: await exportSheets(env.DB, email, now, ms) });
   }
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
   let body;
   try { body = JSON.parse(await request.text()); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((x) => rpc(env.DB, email, x, now)))).filter(Boolean);
+    const out = (await Promise.all(body.map((x) => rpc(env.DB, email, x, now, ms)))).filter(Boolean);
     return out.length ? json(out) : new Response(null, { status: 202 });
   }
-  const out = await rpc(env.DB, email, body, now);
+  const out = await rpc(env.DB, email, body, now, ms);
   return out ? json(out) : new Response(null, { status: 202 });
 }

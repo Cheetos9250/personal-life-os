@@ -3,6 +3,7 @@
 // so the Today card and the Telegram messages (later) always have something to show.
 import { complete } from "./extract.js";
 import { buildSummary, addDays, bkkDay } from "./life.js";
+import { moneySummary } from "./moneyos.js";
 import { studyFeed } from "./studyos.js";
 
 export const DIGEST_KINDS = ["morning", "evening", "week"];
@@ -46,12 +47,12 @@ export function digestFacts(summary, study, kind) {
       habit_rate_percent: w.habit_rate, habits: w.habits, tasks_done: w.tasks_done, tasks_doing: w.tasks_doing, tasks_backlog: w.tasks_backlog,
       inbox_to_sort: w.inbox_open, bills_paid: w.bills_paid, bills_paid_thb: w.bills_paid_thb, bills_next7: w.bills_next7,
       checkin_days: w.checkin_days, sleep_avg_h: w.sleep_avg, sleep_prev_avg_h: w.sleep_prev_avg, energy_avg: w.energy_avg, mood_avg: w.checkin_mood_avg, water_avg: w.water_avg,
-      journal_days: w.journal_days, goals_due_soon: w.goals_due_soon, study };
+      journal_days: w.journal_days, goals_due_soon: w.goals_due_soon, study, ...(t.money_unavailable ? { money_unavailable: true } : {}) };
   }
   return { kind, date: t.date, spent_today_thb: t.spend_thb, spent_today_items: t.spend_count,
     habits_done: t.habits_done, habits_total: t.habits_total, journal_written_today: t.journal_written,
     doing_now: t.doing, backlog: t.backlog, inbox_to_sort: t.inbox_open, bills_due: t.bills_due, checkin_today: t.checkin,
-    skincare_today: t.skin, unwatched_clips: t.clips_unwatched, study, ...googleFacts(t.google) };
+    skincare_today: t.skin, unwatched_clips: t.clips_unwatched, study, ...googleFacts(t.google), ...(t.money_unavailable ? { money_unavailable: true } : {}) };
 }
 
 const dueText = (b) => (b.state === "overdue" ? `${b.name} (${baht(b.amount_thb)}) is overdue` : b.days_left === 0 ? `${b.name} (${baht(b.amount_thb)}) is due today` : `${b.name} (${baht(b.amount_thb)}) is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`);
@@ -60,7 +61,7 @@ const dueText = (b) => (b.state === "overdue" ? `${b.name} (${baht(b.amount_thb)
 export function fallbackDigest(f) {
   const L = [];
   if (f.kind === "week") {
-    L.push(`Spent ${baht(f.spent_thb)} (the week before: ${baht(f.spent_prev_week_thb)}), received ${baht(f.income_thb)}.`);
+    L.push(f.money_unavailable ? "Money: couldn't read Money OS right now." : `Spent ${baht(f.spent_thb)} (the week before: ${baht(f.spent_prev_week_thb)}), received ${baht(f.income_thb)}.`);
     if (f.habit_rate_percent != null) L.push(`Habits done ${f.habit_rate_percent}% of the days.`);
     L.push(`Finished ${f.tasks_done} task${f.tasks_done === 1 ? "" : "s"}; ${f.tasks_doing} doing, ${f.tasks_backlog} in backlog.`);
     if (f.bills_next7?.length) L.push(`Bills in the next 7 days: ${f.bills_next7.map((b) => `${b.name} ${baht(b.amount_thb)}`).join(", ")}.`);
@@ -75,7 +76,7 @@ export function fallbackDigest(f) {
   for (const x of f.study?.tasks_due || []) L.push(`Study task: ${x.title}${x.due ? ` (due ${x.due})` : ""}.`);
   if (f.doing_now?.length) L.push(`Doing now: ${f.doing_now.slice(0, 3).join(", ")}.`);
   if (f.kind === "evening") {
-    L.push(`Spent ${baht(f.spent_today_thb)} today in ${f.spent_today_items} item${f.spent_today_items === 1 ? "" : "s"}.`);
+    L.push(f.money_unavailable ? "Money: couldn't read Money OS right now." : `Spent ${baht(f.spent_today_thb)} today in ${f.spent_today_items} item${f.spent_today_items === 1 ? "" : "s"}.`);
     if (f.habits_total) L.push(`Habits: ${f.habits_done}/${f.habits_total} done.`);
     if (!f.journal_written_today) L.push("No journal line yet today.");
   } else if (f.habits_total) L.push(`${f.habits_total} habit${f.habits_total === 1 ? "" : "s"} to tick today.`);
@@ -96,7 +97,7 @@ export async function buildDigest(env, db, email, kind, { today = bkkDay(), ctx,
     const row = await db.prepare("SELECT text, created_at FROM digest_cache WHERE user_email=? AND kind=? AND day=?").bind(email, k, today).first().catch(() => null);
     if (row && Date.now() - Date.parse(row.created_at) < cacheMinutes * 60000) return { kind: k, text: row.text, source: "ai", cached: true };
   }
-  const summary = await buildSummary(db, email, today);
+  const summary = await buildSummary(db, email, today, { money: await moneySummary(env) });
   let study = { exams: [], tasks_due: [] };
   try { study = studyBits(await studyFeed(env, email, ctx, fetchImpl), summary.today.date); } catch { /* Study OS is optional */ }
   const facts = digestFacts(summary, study, k);
