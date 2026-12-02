@@ -51,4 +51,4 @@ jobs:
         if: always()
         run: |
           echo "This workflow never deploys the app and never targets Production or existing Staging for restore."
-          echo "See docs/D1_TIME_TRAVEL_DISPOSABLE.md for cleanup-failure handling."
+          echo "See docs/archive/D1_TIME_TRAVEL_DISPOSABLE.md for cleanup-failure handling."

@@ -126,6 +126,8 @@ async function loadToday() {
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
+  // Nothing to do and nothing scheduled: hide the card; the schedule and task boxes below already say so (owner, 1 Dec 2026).
+  $("#nextCard").hidden = !n && !ev;
   $("#nextCard").innerHTML = n
     ? `<div class="label">Do this first</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
        <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in ${n.source === "study" ? "Study OS" : "Notion"}</a><span class="why" style="align-self:center">Tick Done in ${n.source === "study" ? "Study OS" : "Notion"} when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>

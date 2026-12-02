@@ -20,7 +20,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
       const d = await api(`/api/digest?kind=${kind}${fresh ? "&fresh=1" : ""}`);
       if (t !== digestTicket[kind] || isLocked()) return;
       const lines = String(d.text || "").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
-      box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]} <small>${d.source === "ai" ? "AI" : "plain"}</small></h2>
+      box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}${d.source === "ai" ? " <small>AI</small>" : ""}</h2>
         <ul class="plain list digest-lines">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
         <button type="button" class="btn small ghost" data-digest="${kind}">Refresh</button>`;
     } catch { if (t === digestTicket[kind] && !isLocked()) box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Couldn't load. <button type="button" class="btn small ghost" data-digest="${kind}">Try again</button></p>`; }
