@@ -4,6 +4,7 @@
 import { complete } from "./extract.js";
 import { buildSummary, addDays, bkkDay } from "./life.js";
 import { moneySummary } from "./moneyos.js";
+import { clipsSummary } from "./clipsos.js";
 import { studyFeed } from "./studyos.js";
 
 export const DIGEST_KINDS = ["morning", "evening", "week"];
@@ -97,7 +98,8 @@ export async function buildDigest(env, db, email, kind, { today = bkkDay(), ctx,
     const row = await db.prepare("SELECT text, created_at FROM digest_cache WHERE user_email=? AND kind=? AND day=?").bind(email, k, today).first().catch(() => null);
     if (row && Date.now() - Date.parse(row.created_at) < cacheMinutes * 60000) return { kind: k, text: row.text, source: "ai", cached: true };
   }
-  const summary = await buildSummary(db, email, today, { money: await moneySummary(env) });
+  const [money, clips] = await Promise.all([moneySummary(env), clipsSummary(env)]);
+  const summary = await buildSummary(db, email, today, { money, clips });
   let study = { exams: [], tasks_due: [] };
   try { study = studyBits(await studyFeed(env, email, ctx, fetchImpl), summary.today.date); } catch { /* Study OS is optional */ }
   const facts = digestFacts(summary, study, k);

@@ -47,6 +47,8 @@ const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.
 let view = "today";
 // Set from /api/today when money has moved to Money OS: the Money tab then points there instead.
 let moneyOS = null;
+// Same for clips once they live in Clips OS.
+let clipsOS = null;
 const STUDY_LINK = { href: "https://cheetos9250.github.io/study-os/", text: "Open Study OS" };
 function show(v, lifeTab) {
   if (loginLocked) return;
@@ -62,6 +64,11 @@ function show(v, lifeTab) {
     Object.assign($("#phLink"), { href: moneyOS.url || "#", textContent: "Open Money OS", hidden: !moneyOS.url });
   }
   else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "clips" && clipsOS) {
+    $("#view-placeholder").hidden = false;
+    $("#phText").textContent = "Clips now live in Clips OS. Send a video link to the Telegram bot, or open Clips OS.";
+    Object.assign($("#phLink"), { href: clipsOS.url || "#", textContent: "Open Clips OS", hidden: !clipsOS.url });
+  }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
@@ -140,6 +147,7 @@ async function loadToday() {
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
   moneyOS = d.money_os || null;
+  clipsOS = d.clips_os || null;
   $("#spendToday").textContent = d.spend_today_thb == null ? "Money: unavailable" : `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
   summaryUI.loadToday().catch(() => {});
 }

@@ -4,6 +4,7 @@ import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 import { moneySummary } from "./moneyos.js";
+import { clipsOn, clipFromMessage } from "./clipsos.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -110,6 +111,14 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     return left > 0 ? say(env, chat, `…and ${left} more in the app (Plan › Quick Inbox).`, fetchImpl) : null;
   }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
+  // Clips OS switch on: a video link (with or without a few words) is saved as a clip, not as a note.
+  const clipMsg = clipsOn(env) ? clipFromMessage(text) : null;
+  if (clipMsg) {
+    const r = await handle("POST", "/api/clips", clipMsg);
+    if (r.status === 201) return say(env, chat, `🎬 Saved to Clips${r.body?.clip?.title ? `: ${clip(r.body.clip.title, 80)}` : ""}${r.body?.clip?.summary ? `\n${clip(r.body.clip.summary, 200)}` : ""}`, fetchImpl);
+    if (r.status === 409) return say(env, chat, "🎬 Already in Clips.", fetchImpl);
+    return say(env, chat, "🎬 Clips OS isn't answering right now. Send the link again in a minute.", fetchImpl);
+  }
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
   if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
   const items = r.body?.items || [];

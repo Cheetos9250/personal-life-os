@@ -12,18 +12,18 @@
 ## สถานะล่าสุด (อัปเดต 1 ธ.ค. 2026)
 > **สถานะรวมทุกระบบอยู่ที่ไฟล์เดียว: `STATUS.md` ใน repo private `second-brain`** — อ่านก่อนเริ่ม และอัปเดตที่นั่นเมื่อจบงาน. ที่นี่เก็บแค่รายละเอียดของ Life OS
 
-**production deploy แล้วถึง #94** (Actions "Test and Deploy" บน `main`, 1 ธ.ค.). GitHub Actions กลับมาทำงานแล้ว. repo เป็น **public** (ทุก push รัน secret scan)
+**production deploy แล้วถึง #90** (2 ธ.ค.) (Actions "Test and Deploy" บน `main`, 1 ธ.ค.). GitHub Actions กลับมาทำงานแล้ว. repo เป็น **public** (ทุก push รัน secret scan)
 - Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ข้ามโพสต์ "Late submission" (#89); สคริปต์ส่งงานเข้า Study OS ได้ด้วย (ไม่บังคับ, #88). Skincare อยู่ใต้แท็บ Habits
 - Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
 - ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
 - หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
-**PR ที่เปิดอยู่:** #91 สวิตช์ Money OS (ปิดไว้) → #90 สวิตช์ Clips OS (ปิดไว้, ต่อจาก #91). ทั้งคู่ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้). PR เก่า #51–#78 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
+**สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#78 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
-ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ. ทำแล้ว: ข้อ 3 (#82), ข้อ 4 (#83–#85); ข้อ 1–2 อยู่ใน PR #91/#90
+ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ. ทำแล้ว: ข้อ 3 (#82), ข้อ 4 (#83–#85); ข้อ 1–2 สวิตช์อยู่ใน #91/#90 (merge แล้ว, ปิดไว้)
 
 **ทิศทาง: ทำให้ Life OS เล็กลง** (ผู้ใช้ไม่อยากให้ฟีเจอร์เยอะเกินไป)
 1. **แยก Money OS** เป็น repo/Worker/D1 ของตัวเอง: รายจ่าย/รายรับ, สลิป, ยอดบัญชี, บิล, หมวด. ย้ายข้อมูลแบบ copy + ตรวจยอดให้ตรงก่อน แล้วค่อยปิดหน้าเงินใน Life OS (ไม่ลบข้อมูลเดิม). **Telegram ใช้บอทเดิม** ส่งต่อ `lunch 65` / สลิป ไป Money OS. Today ของ Life OS แสดงแค่สรุป 1 บรรทัด (อ่านจาก Money OS แบบเดียวกับที่อ่าน Study OS)
@@ -44,7 +44,7 @@
 **ยังไม่ได้ทำ:** สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
 
 ## งานที่เปิดอยู่
-ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ~~ข่าว/เลิก Notion~~ ✓ (#83–#85) → **Money OS** (repo `money-os`; สวิตช์ใน Life OS = PR #91) → คลังคลิป (Clips OS; PR #90) / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ~~ข่าว/เลิก Notion~~ ✓ (#83–#85) → **Money OS** (repo `money-os`; สวิตช์ใน Life OS = #91) → คลังคลิป (Clips OS; สวิตช์ #90) / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)

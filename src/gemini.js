@@ -10,6 +10,7 @@ import { buildSummary, streaks, addDays } from "./life.js";
 import { billView, checkinInsights, COLUMN } from "./plan.js";
 import { classroomActive, hideNotionClassroom } from "./classroom.js";
 import { moneyOn, remoteMoneySource } from "./moneyos.js";
+import { clipsOn, clipsSummary, remoteClipsSource } from "./clipsos.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -53,8 +54,9 @@ async function transactions(db, email, { month, category, limit = 50 } = {}) {
     .filter((r) => !category || r.category.toLowerCase() === String(category).toLowerCase()).slice(0, limit);
 }
 
-async function clips(db, email, { q, status, limit = 30 } = {}) {
-  const rows = await all(db, "SELECT url, platform, title, author, note, summary, key_points, tags, topic, ai_status, status, created_at FROM clips WHERE user_email=? AND deleted_at IS NULL ORDER BY status='done', created_at DESC LIMIT 2000", email);
+// `cs` (optional): Clips OS rows (src/clipsos.js) instead of the Life OS clips table.
+async function clips(db, email, { q, status, limit = 30 } = {}, cs = null) {
+  const rows = cs ? await cs.rows() : await all(db, "SELECT url, platform, title, author, note, summary, key_points, tags, topic, ai_status, status, created_at FROM clips WHERE user_email=? AND deleted_at IS NULL ORDER BY status='done', created_at DESC LIMIT 2000", email);
   const needle = String(q || "").toLowerCase();
   return rows.filter((c) => (!status || status === "all" || c.status === status) &&
     (!needle || [c.title, c.summary, c.note, c.tags, c.topic, c.author].some((x) => String(x || "").toLowerCase().includes(needle)))).slice(0, limit);
@@ -69,7 +71,9 @@ async function balances(db, email) {
 /** Where money comes from: Life OS tables (default) or Money OS once the switch is on (src/moneyos.js). */
 export const localMoney = (db, email) => ({ remote: false, money: (m) => money(db, email, m), transactions: (o) => transactions(db, email, o),
   balances: () => balances(db, email), bills: null, summary: async () => undefined });
-const moneySourceFor = (env, email) => (moneyOn(env) ? remoteMoneySource(env) : localMoney(env.DB, email));
+// The same object also says where clips come from (`clips`: null = Life OS table) once the Clips OS switch is on.
+const moneySourceFor = (env, email) => ({ ...(moneyOn(env) ? remoteMoneySource(env) : localMoney(env.DB, email)),
+  clips: clipsOn(env) ? remoteClipsSource(env) : null, clipSummary: () => clipsSummary(env) });
 
 async function tasks(db, email) {
   const own = await all(db, "SELECT title, due, priority, status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 200", email);
@@ -119,7 +123,7 @@ const clipMd = (c) => [`- **${one(c.title) || c.url}** (${c.platform}${c.topic ?
 // Habits, journal, goals, skincare. Skin photo data is never read here (only counts).
 async function lifeData(db, email, day, ms = localMoney(db, email)) {
   const [sum, habits, checks, journal, goals, skinLogs, products] = await Promise.all([
-    ms.summary().then((money) => buildSummary(db, email, day, { money })),
+    Promise.all([ms.summary(), ms.clipSummary?.()]).then(([money, clips]) => buildSummary(db, email, day, { money, clips })),
     all(db, "SELECT id, name FROM habits WHERE user_email=? AND archived_at IS NULL ORDER BY created_at", email),
     all(db, "SELECT habit_id, day FROM habit_checks WHERE user_email=? AND day>=?", email, addDays(day, -400)),
     all(db, "SELECT day, mood, text FROM journal_entries WHERE user_email=? AND deleted_at IS NULL ORDER BY day DESC, created_at DESC LIMIT 500", email),
@@ -135,7 +139,7 @@ async function lifeData(db, email, day, ms = localMoney(db, email)) {
 function lifeMd(L) {
   const w = L.sum.week, recent = L.journal.filter((j) => j.day >= w.from);
   return ["## Last 7 days (" + w.from + " to " + w.to + ")",
-    `${w.spend_thb == null ? "Money: not available" : `Spent ${thb(w.spend_thb)} (week before ${thb(w.spend_prev_thb)})`} · clips saved ${w.clips_saved}, watched ${w.clips_watched}, unwatched ${w.clips_unwatched}` +
+    `${w.spend_thb == null ? "Money: not available" : `Spent ${thb(w.spend_thb)} (week before ${thb(w.spend_prev_thb)})`} · ${w.clips_saved == null ? "clips: not available" : `clips saved ${w.clips_saved}, watched ${w.clips_watched}, unwatched ${w.clips_unwatched}`}` +
       ` · habits ${w.habit_rate == null ? "none" : w.habit_rate + "% done"} · journal on ${w.journal_days}/7 days${w.mood_avg != null ? `, mood ${w.mood_avg}/5` : ""}` +
       ` · skin ${w.skin_rating_avg ?? "–"}/5 (week before ${w.skin_rating_prev_avg ?? "–"}), full routine ${w.skin_routine_days}/7 days`, "",
     "## Habits (last 7 days, x = done)", ...(L.habits.length ? L.habits.map((h) => `- ${one(h.name)}: ${h.last7} · streak ${h.streak} · best ${h.best}`) : ["- None"]), "",
@@ -150,11 +154,12 @@ export async function overview(db, email, now = Date.now(), ms = localMoney(db, 
   const iso = bkk(now), day = iso.slice(0, 10), month = day.slice(0, 7);
   const [m, recent, bal, open, ev, cl, ideas] = await Promise.all([
     ms.money(month), ms.transactions({ month, limit: 20 }), ms.balances(), tasks(db, email),
-    events(db, email, `${day}T00:00:00+07:00`, 30), clips(db, email, { limit: 30 }),
+    events(db, email, `${day}T00:00:00+07:00`, 30), clips(db, email, { limit: 30 }, ms.clips),
     all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20", email).catch(() => []),
   ]);
   const trend = [];
   for (let i = 5; i >= 0; i--) trend.push(await ms.money(addMonths(month, -i)));
+  const clipsDown = !cl.length && !!(await ms.clips?.unavailable());
   const life = lifeMd(await lifeData(db, email, day, ms));
   const plan = planMd(await planData(db, email, day, ms));
   const sf = await db.prepare("SELECT json, fetched_at FROM study_feed WHERE user_email=?").bind(email).first().catch(() => null);
@@ -173,7 +178,7 @@ export async function overview(db, email, now = Date.now(), ms = localMoney(db, 
     "### Account balances (last recorded, not live bank data)", ...(bal.length ? bal.map((b) => `- ${b.name} (${b.kind}): ${b.balance_satang == null ? "no balance yet" : `${thb(b.balance_satang / 100)} on ${String(b.observed_at).slice(0, 10)}`}`) : ["- No accounts"]), "",
     "## Schedule (from today)", ...(ev.length ? ev.map((e) => `- ${e.start.slice(0, 16).replace("T", " ")}–${e["end"].slice(11, 16)} ${one(e.title)}${e.location ? ` @ ${one(e.location)}` : ""}${e.schedule_type === "flexible" ? " (flexible)" : ""}`) : ["- Nothing scheduled"]), "",
     "## Open tasks", ...(open.length ? open.map((t) => `- ${one(t.title)}${t.due ? ` · due ${String(t.due).slice(0, 10)}` : ""}${t.priority === "high" ? " · high priority" : ""}${t.status === "in_progress" ? " · in progress" : ""} (${t.source})`) : ["- None"]), "",
-    "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : ["- No clips yet"]), "",
+    "## Saved clips (unwatched first)", ...(cl.length ? cl.map(clipMd) : [clipsDown ? "- Clips OS is not answering right now" : "- No clips yet"]), "",
     "## Recent ideas and notes", ...(ideas.length ? ideas.map((i) => `- ${i.created_at.slice(0, 10)} ${one(i.text)}`) : ["- None"]), "", ...plan, ...study, ...life];
   return out.join("\n");
 }
@@ -181,7 +186,7 @@ export async function overview(db, email, now = Date.now(), ms = localMoney(db, 
 export async function exportSheets(db, email, now = Date.now(), ms = localMoney(db, email)) {
   const day = bkk(now).slice(0, 10);
   const [txns, cl, bal, open, ev, ideas] = await Promise.all([
-    ms.transactions({ limit: 5000 }), clips(db, email, { limit: 2000 }), ms.balances(), tasks(db, email),
+    ms.transactions({ limit: 5000 }), clips(db, email, { limit: 2000 }, ms.clips), ms.balances(), tasks(db, email),
     events(db, email, `${addMonths(day.slice(0, 7), -3)}-01T00:00:00+07:00`, 1000),
     all(db, "SELECT text, tags, created_at FROM ideas WHERE user_email=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 2000", email).catch(() => []),
   ]);
@@ -241,7 +246,8 @@ async function callTool(db, email, name, args, now, ms = localMoney(db, email)) 
     return rows.length ? rows.map((t) => `- ${t.occurred_at} ${t.direction === "income" ? "+" : "−"}${thb(t.amount)} ${t.category}${t.description ? ` · ${one(t.description)}` : ""}`).join("\n") : "No entries found.";
   }
   if (name === "get_clips") {
-    const rows = await clips(db, email, { q: args.q, status: args.status, limit: Math.min(200, Number(args.limit) || 30) });
+    const rows = await clips(db, email, { q: args.q, status: args.status, limit: Math.min(200, Number(args.limit) || 30) }, ms.clips);
+    if (!rows.length && await ms.clips?.unavailable()) return "Clips OS is not answering right now.";
     return rows.length ? rows.map(clipMd).join("\n") : "No clips found.";
   }
   if (name === "get_life") return lifeMd(await lifeData(db, email, bkk(now).slice(0, 10), ms)).join("\n");

@@ -27,6 +27,7 @@ import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { handleGemini } from "./gemini.js";
+import { clipsOn, clipsSummary, clipsUrl, isClipsRoute, moved as clipsMoved, forward as clipsForward } from "./clipsos.js";
 import { moneyOn, moneyStore, remoteMoneySource, moneySummary, moneyCategories, isMoneyRoute, moved, forward, undoInMoney, isTxn, moneyUrl } from "./moneyos.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
 
@@ -133,6 +134,9 @@ export async function handleApi(request, env, url, deps = {}) {
   // Money OS switch (src/moneyos.js): money routes go to Money OS for the bot, and answer 410 to the browser.
   const money = moneyOn(env);
   if (money && isMoneyRoute(p, method)) return deps.trustedEmail ? forward(env, method, url, body) : moved(env);
+  // Clips OS switch (src/clipsos.js): same idea for /api/clips.
+  const clipsRemote = clipsOn(env);
+  if (clipsRemote && isClipsRoute(p)) return deps.trustedEmail ? clipsForward(env, method, url, body) : clipsMoved(env);
   const store = money ? moneyStore(d1Store(db, auth.email), env) : d1Store(db, auth.email);
   const settings = await loadSettings(db, auth.email);
 
@@ -225,7 +229,8 @@ export async function handleApi(request, env, url, deps = {}) {
     const nextEvent = events.find((e) => e.end > nowStr) || null;
     return J({ date: day, next_action: tasks[0] || null, next_event: nextEvent, tasks, events, done_today: done,
       spend_today_thb: spend.s == null ? null : spend.s / 100, transactions_today: spend.n,
-      money_os: money ? { url: moneyUrl(env), unavailable: !!ms?.unavailable } : null, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
+      money_os: money ? { url: moneyUrl(env), unavailable: !!ms?.unavailable } : null,
+      clips_os: clipsRemote ? { url: clipsUrl(env) } : null, inbox_count: inbox.n, emergency_stop: settings.emergencyStop, notion_sync: notionSync,
       study_exams: study.exams.filter((x) => x.date >= day && x.date <= addDays(day, 7)), study_card: study.configured ? studyCard(study, day) : null });
   }
 
@@ -389,9 +394,11 @@ export async function handleApi(request, env, url, deps = {}) {
   }
 
   // ---- Habits, journal, goals, skincare, summary ----
-  if (money && p[1] === "summary" && method === "GET") {
-    const s = await buildSummary(db, auth.email, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), { money: await moneySummary(env) });
-    s.today.money_os = { url: moneyUrl(env) }; // bills are paid in Money OS now: Today shows a link instead of Paid / Skip
+  if ((money || clipsRemote) && p[1] === "summary" && method === "GET") {
+    const [m, c] = await Promise.all([moneySummary(env), clipsSummary(env)]);
+    const s = await buildSummary(db, auth.email, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), { money: m, clips: c });
+    if (money) s.today.money_os = { url: moneyUrl(env) }; // bills are paid in Money OS now: Today shows a link instead of Paid / Skip
+    if (clipsRemote) s.today.clips_os = { url: clipsUrl(env) };
     return J(s);
   }
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
