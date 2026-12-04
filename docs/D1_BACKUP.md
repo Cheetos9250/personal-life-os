@@ -8,7 +8,7 @@ It exports one D1 database to SQL, checks that every table defined by `migration
 
 1. Generate a passphrase of at least 20 characters and save it in your password manager. **If it is lost, every backup made with it is unreadable.**
 2. GitHub → Settings → Secrets and variables → Actions → add secret `BACKUP_PASSPHRASE`. If you use environment-scoped secrets, add it to both the `staging` and `production` environments.
-3. The workflow reuses the existing Cloudflare secrets: `STAGING_CLOUDFLARE_API_TOKEN` / `STAGING_CLOUDFLARE_ACCOUNT_ID` for staging and `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for production. Staging and production credentials are never mixed.
+3. The workflow reuses the existing Cloudflare secrets: `STAGING_CLOUDFLARE_API_TOKEN` / `STAGING_CLOUDFLARE_ACCOUNT_ID` for staging and `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for production. **Only the selected target's token/account ID are injected into the D1 lookup and export steps.** Missing staging credentials cannot fall back to production credentials. The backup passphrase is exposed only to validation and encryption steps, not dependency installation or artifact upload.
 
 ## Run it (works from an iPad)
 
@@ -47,7 +47,7 @@ This workflow does not restore. To recover, load the decrypted file into a **new
 ## Limitations
 
 - A point-in-time export, not continuous protection. Data written after the run is not in the file.
-- **Not yet confirmed against Cloudflare's current documentation:** whether a remote export briefly blocks other queries to the database. Check before the first production run and record the answer here. For a single-user app a short pause is acceptable; run it when you are not using the app.
+- **Remote export temporarily blocks other database requests.** Cloudflare explicitly documents this limitation for `wrangler d1 export`. Perform staging rehearsal first, record its observed duration, and schedule production backup for a quiet period when no one is using Life OS. Do not claim zero downtime. [Cloudflare: Import and export data](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
 - The default (`d1`) dump format is used so the file can be imported into D1; databases with virtual tables would need a different approach (this schema has none).
 - The existing production Cloudflare token has more permissions than an export needs. A dedicated token limited to D1 read would be safer when time allows.
 - Anyone with read access to this repository can download the artifact, but cannot read it without the passphrase.

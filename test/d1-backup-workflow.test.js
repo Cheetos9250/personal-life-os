@@ -35,11 +35,38 @@ test("D1 backup workflow: read-only against Cloudflare", () => {
 
 test("D1 backup workflow: fails closed before the first Cloudflare call", () => {
   const firstWrangler = code.indexOf("npx wrangler");
-  for (const guard of ['test -n "$TOKEN"', 'test -n "$ACCOUNT"', 'test "${#BACKUP_PASSPHRASE}" -ge 20', 'echo "::error::Unknown backup target'])
+  for (const guard of ['test -n "$CLOUDFLARE_API_TOKEN"', 'test -n "$CLOUDFLARE_ACCOUNT_ID"', 'test "${#BACKUP_PASSPHRASE}" -ge 20', 'echo "::error::Unknown backup target'])
     assert.ok(code.indexOf(guard) > -1 && code.indexOf(guard) < firstWrangler, guard);
-  // Staging and production credentials are never mixed.
-  assert.match(code, /staging\)\s+DB_NAME="plos-db-staging"[^\n]*\n\s+TOKEN="\$STAGING_CLOUDFLARE_API_TOKEN"/);
-  assert.match(code, /production\)\s+DB_NAME="plos-db"[^\n]*\n\s+TOKEN="\$PROD_CLOUDFLARE_API_TOKEN"/);
+  // Only the selected target's credentials enter the runner environment.
+  // Missing staging secrets cannot fall through to production secrets.
+  assert.match(code, /inputs\.target == 'staging' && secrets\.STAGING_CLOUDFLARE_API_TOKEN/);
+  assert.match(code, /inputs\.target == 'production' && secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(code, /inputs\.target == 'staging' && secrets\.STAGING_CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(code, /inputs\.target == 'production' && secrets\.CLOUDFLARE_ACCOUNT_ID/);
+  assert.doesNotMatch(code, /^\s+(PROD_CLOUDFLARE_|STAGING_CLOUDFLARE_)/m);
+  assert.doesNotMatch(code, /CLOUDFLARE_API_TOKEN="\$STAGING_CLOUDFLARE/);
+});
+
+test("D1 backup workflow: credentials and passphrase stay scoped to required steps", () => {
+  const jobHeader = code.slice(code.indexOf("  backup:"), code.indexOf("    steps:"));
+  assert.doesNotMatch(jobHeader, /secrets\./);
+  const section = (start, end) => code.slice(code.indexOf("      - name: " + start), code.indexOf("      - name: " + end));
+  const select = section("Select target and fail closed before any Cloudflare call", "Verify the existing database by name");
+  const lookup = section("Verify the existing database by name (never create)", "Export (read-only)");
+  const exportStep = section("Export (read-only)", "Verify completeness");
+  const encrypt = section("Encrypt and prove the encrypted file decrypts to the same bytes", "Remove plaintext");
+  const token = "CLOUDFLARE_API_TOKEN: ${{";
+  const account = "CLOUDFLARE_ACCOUNT_ID: ${{";
+  const passphrase = "BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}";
+  for (const chunk of [select, lookup, exportStep]) {
+    assert.ok(chunk.includes(token), "Cloudflare API token must be step-scoped");
+    assert.ok(chunk.includes(account), "Cloudflare account ID must be step-scoped");
+  }
+  assert.ok(select.includes(passphrase));
+  assert.ok(encrypt.includes(passphrase));
+  for (const chunk of [lookup, exportStep]) assert.ok(!chunk.includes(passphrase));
+  assert.ok(!encrypt.includes(token) && !encrypt.includes(account));
+  assert.equal(code.split(passphrase).length - 1, 2);
 });
 
 test("D1 backup workflow: no secret or data leakage paths", () => {
