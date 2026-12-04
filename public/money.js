@@ -25,6 +25,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
         <span class="track"><span class="bar" style="width:${pct}%"></span></span>
         <span class="v">${thb(v)} <small>${pct}%</small></span></li>`;
     }).join("") : `<li class="empty-row">No spending this month yet</li>`;
+    renderVs(d);
     const trend = d.trend || [];
     const max = Math.max(1, ...trend.flatMap((t) => [t.expense_thb, t.income_thb]));
     $("#finTrend").innerHTML = trend.map((t) => `<div class="col${t.month === d.month ? " now" : ""}" title="${esc(monthLabel(t.month))}: spent ${thb(t.expense_thb)} · received ${thb(t.income_thb)}">
@@ -36,6 +37,22 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
       <button type="button" class="btn small quiet" data-delete-txn="${esc(t.id)}" aria-label="Delete ${esc(t.description || t.category)} ${thb(t.amount_thb)}">Delete</button></li>`).join("")
       || `<li class="empty-row">No entries yet. Try typing “lunch 50” above.</li>`;
     fillCategorySelect($("#slipCategory"));
+  }
+  // Read-only: this month against the previous one, per category (numbers come from the API).
+  const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + thb(Math.abs(n));
+  function renderVs(d) {
+    const v = d.vs_previous;
+    if (!v) return;
+    const before = monthLabel(v.month);
+    const pctText = (p) => (p === null ? "" : ` (${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%)`);
+    $("#finVsNote").textContent = v.has_data
+      ? `Spending ${signed(v.expense_change_thb)}${pctText(v.expense_change_pct)} and income ${signed(v.income_change_thb)}${pctText(v.income_change_pct)} compared with ${before}.`
+      : `No entries in ${before} to compare with.`;
+    $("#finVs").innerHTML = (v.categories || []).map((c) => {
+      const cls = c.change_thb > 0 ? "out" : c.change_thb < 0 ? "in" : "";
+      return `<li><span class="cat">${esc(c.category)}</span>
+        <span class="v">${thb(c.thb)} <small class="${cls}">${esc(signed(c.change_thb))}${esc(pctText(c.change_pct))} vs ${thb(c.prev_thb)}</small></span></li>`;
+    }).join("");
   }
   function fillCategorySelect(sel, value) {
     sel.innerHTML = categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");

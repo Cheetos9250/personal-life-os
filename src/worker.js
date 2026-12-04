@@ -24,6 +24,7 @@ import { handleGoogleSync } from "./googlefeed.js";
 import { handleClassroomSync, classroomActive, hideNotionClassroom, setNotionRetired } from "./classroom.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
 import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
+import { compareMonths } from "./core/financeSummary.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { handleGemini } from "./gemini.js";
@@ -334,9 +335,18 @@ export async function handleApi(request, env, url, deps = {}) {
     const first = `${addMonths(month, -5)}-01`;
     const trend = (await db.prepare("SELECT substr(occurred_at,1,7) AS m, direction, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at >= ? AND occurred_at <= ? GROUP BY m, direction").bind(auth.email, first, `${month}-31`).all()).results;
     const months = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5));
+    // Previous month per category, for the "vs last month" summary (read-only).
+    const prevMonth = addMonths(month, -1);
+    const prevRows = (await db.prepare("SELECT category, direction, SUM(amount_satang) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at LIKE ? GROUP BY category, direction").bind(auth.email, `${prevMonth}-%`).all()).results;
+    const prev = { byCat: {}, expense: 0, income: 0 };
+    for (const r of prevRows) {
+      if (r.direction === "expense") { const c = displayCategory(r.category); prev.expense += r.s; prev.byCat[c] = (prev.byCat[c] || 0) + r.s; }
+      else prev.income += r.s;
+    }
     const thbMap = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v / 100]));
     return J({ month, expense_thb: expense / 100, income_thb: income / 100, net_thb: (income - expense) / 100,
       by_category_thb: thbMap(byCat), income_by_category_thb: thbMap(incomeByCat),
+      vs_previous: compareMonths(prevMonth, { byCat, expense, income }, prev),
       trend: months.map((m) => ({ month: m, expense_thb: (trend.find((t) => t.m === m && t.direction === "expense")?.s || 0) / 100,
         income_thb: (trend.find((t) => t.m === m && t.direction === "income")?.s || 0) / 100 })),
       transactions: rows.map((r) => ({ ...r, category: displayCategory(r.category), amount_thb: r.amount_satang / 100 })),
