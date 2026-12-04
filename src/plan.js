@@ -2,6 +2,7 @@
 // subscriptions (tied into Money), and the daily mood / energy / sleep check-in.
 // Every query is scoped to the signed-in user. Nothing here rewrites older rows.
 import { studyFeed, syncStudyOs } from "./studyos.js";
+import { billCompare } from "./subs.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -242,7 +243,8 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
       const active = rows.filter((b) => b.active);
       return { today, categories: cats, bills,
         monthly_total_thb: Math.round(active.reduce((a, b) => a + monthlyCost(b), 0)) / 100,
-        due_soon: bills.filter((b) => b.state === "overdue" || b.state === "due_soon").length };
+        due_soon: bills.filter((b) => b.state === "overdue" || b.state === "due_soon").length,
+        compare: await billCompare(db, email, today, rows) };
     };
     const clean = (b, cur = {}) => {
       const name = b.name !== undefined ? text(b.name, 60) : cur.name;

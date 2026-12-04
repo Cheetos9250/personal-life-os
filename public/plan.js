@@ -151,6 +151,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   function renderBills() {
     if (!bills) return;
     $("#billTotal").textContent = bills.bills.some((b) => b.active) ? `About ${thb(bills.monthly_total_thb)} a month` : "";
+    renderCompare(bills.compare);
     $("#billList").innerHTML = bills.bills.map((b) => `<li class="bill ${esc(b.state)}" data-bill="${esc(b.id)}" data-due="${esc(b.next_due)}">
         <span><b>${esc(b.name)}</b><small>${esc(CYCLE[b.cycle])} · ${b.active ? `next ${esc(fmt(b.next_due))}, ${esc(dueText(b.days_left))}` : "paused"}</small></span>
         <span class="amt">${esc(thb(b.amount_thb))}</span>
@@ -160,6 +161,16 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
       || `<li class="empty-row">No bills yet. Add internet, Spotify, Claude… and get a reminder before each charge.</li>`;
     const sel = $("#billCategory"), cur = sel.value;
     sel.innerHTML = bills.categories.map((c) => `<option ${c === (cur || (bills.categories.includes("Bills") ? "Bills" : "Other")) ? "selected" : ""}>${esc(c)}</option>`).join("");
+  }
+  function renderCompare(c) {
+    const box = $("#billCompare"); if (!box) return;
+    if (!c || !bills.bills.some((b) => b.active)) { box.innerHTML = ""; return; }
+    const d = c.delta_thb, sign = d > 0 ? "+" : d < 0 ? "−" : "";
+    const cmp = d === null ? "No data for last month yet. Comparison starts next month."
+      : d === 0 ? "Same as last month." : `${sign}${thb(Math.abs(d))} vs last month (${thb(c.last_total_thb)}).`;
+    const KIND = { added: "New", removed: "Stopped", price_up: "Price up", price_down: "Price down" };
+    const ch = c.changes.map((x) => `<li><b>${esc(KIND[x.kind])}</b> ${esc(x.name)}${x.from_thb != null && x.to_thb != null ? ` ${esc(thb(x.from_thb))} → ${esc(thb(x.to_thb))}` : x.to_thb != null ? ` ${esc(thb(x.to_thb))}/mo` : ` was ${esc(thb(x.from_thb))}/mo`}</li>`).join("");
+    box.innerHTML = `<p class="why"><b>${esc(thb(c.total_thb))}</b> a month · about ${esc(thb(c.yearly_thb))} a year. ${esc(cmp)}</p>${ch ? `<ul class="plain bill-changes">${ch}</ul>` : ""}`;
   }
   async function loadBills() { const t = ++billTicket; const d = await api("/api/bills"); if (t === billTicket && !isLocked()) { bills = d; renderBills(); } return d; }
   async function billAction(id, act, due, amount) {
@@ -235,7 +246,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
 
   function clear() {
     ticket++; billTicket++; plan = null; bills = null; ck = null; editing = null;
-    for (const id of ["planStudy", "studyExams", "planInbox", "planBoard", "planCols", "planFilter", "planProjects", "billList", "billTotal", "billsDue", "ckBody", "ckState"]) $(`#${id}`)?.replaceChildren();
+    for (const id of ["planStudy", "studyExams", "planInbox", "planBoard", "planCols", "planFilter", "planProjects", "billList", "billTotal", "billCompare", "billsDue", "ckBody", "ckState"]) $(`#${id}`)?.replaceChildren();
   }
   return { load, loadBills, renderToday, clear, onBillPaid: (fn) => { onPaid = fn; } };
 }
