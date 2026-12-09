@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d1b26">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Mali:wght@500;600;700&display=swap">
 <title>Life OS</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -255,7 +252,6 @@
         <button type="button" class="chip active" role="tab" aria-selected="true" data-life-tab="habits">Habits</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="journal">Journal</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="goals">Goals</button>
-        <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="skin">Skincare</button>
       </div>
 
       <div id="life-habits" class="life-panel">
@@ -298,7 +294,8 @@
         <ul class="goals" id="goalList"></ul>
       </div>
 
-      <div id="life-skin" class="life-panel" hidden>
+      <div id="life-skin" class="life-panel" data-with="habits" hidden>
+        <h2 class="card-title">Skincare</h2>
         <div class="card">
           <h2 class="card-title">Today's skincare</h2>
           <div class="routines" id="skinRoutine"></div>
@@ -402,7 +399,7 @@
   <aside class="capture-panel" id="capturePanel" aria-label="Quick Capture">
     <div class="sheet-handle mobile-only"></div>
     <div class="capture-head">
-      <h2>Tell AI</h2>
+      <h2>Quick note</h2>
       <button class="icon-btn mobile-only" id="closeCapture" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="feed" id="feed">

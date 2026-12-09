@@ -37,6 +37,14 @@ test("the code links only the chat that sent it, and is used up", async () => {
   assert.equal(await db.prepare("SELECT 1 FROM notify_log WHERE key LIKE 'tglink:%'").first(), null);
 });
 
+test("a message stuffed with many codes does not link", async () => {
+  const db = makeD1();
+  const code = (await link(db, tg([]))).body.code;
+  const r = await link(db, tg([msg(666, `000000 ${code} 999999`)]));
+  assert.equal(r.body.error, "send_code");
+  assert.equal(await db.prepare("SELECT 1 FROM telegram_link").first(), null);
+});
+
 test("codes expire after 10 minutes", async () => {
   const db = makeD1(), t0 = Date.now();
   const a = await linkCode(db, ME, t0);

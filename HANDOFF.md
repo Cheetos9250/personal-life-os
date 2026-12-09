@@ -9,29 +9,44 @@
 ## เริ่มเซสชันใหม่ — วางข้อความนี้
 > อ่าน README.md กับ HANDOFF.md ใน repo นี้ แล้วทำงานต่อจากหัวข้อ "สถานะล่าสุด" ตอบเป็นไทยสั้นๆ ห้ามใส่ความลับหรือข้อมูลส่วนตัวใน repo หรือแชต
 
-## สถานะล่าสุด (อัปเดต 28 พ.ย. 2026)
-**ใช้งานได้ (merge แล้ว):** Capture/Today, การเงิน + สลิป, คลังคลิป, Habits/Journal/Goals/Skincare, Inbox/Tasks/Projects/Bills/Check-in, สรุปด้วย AI, Telegram, Google Calendar/Gmail sync, Study card จาก Study OS, Sunday review, System status, Exams → Google Calendar (ปิดไว้) — รายละเอียดใน README
+## สถานะล่าสุด (อัปเดต 1 ธ.ค. 2026)
+> **สถานะรวมทุกระบบอยู่ที่ไฟล์เดียว: `STATUS.md` ใน repo private `second-brain`** — อ่านก่อนเริ่ม และอัปเดตที่นั่นเมื่อจบงาน. ที่นี่เก็บแค่รายละเอียดของ Life OS
 
-**GitHub Actions นาทีฟรีหมดถึงราว 1 ธ.ค. 2026:** CI ล้มในไม่กี่วินาที ไม่ใช่โค้ดพัง. หลังรีเซ็ต: รัน CI ใหม่ → merge ตามลำดับด้านล่าง → ผู้ใช้กด Test and Deploy (deploy_production) เอง
+**production deploy แล้วถึง #90** (2 ธ.ค.) (Actions "Test and Deploy" บน `main`, 1 ธ.ค.). GitHub Actions กลับมาทำงานแล้ว. repo เป็น **public** (ทุก push รัน secret scan)
+- Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ข้ามโพสต์ "Late submission" (#89); สคริปต์ส่งงานเข้า Study OS ได้ด้วย (ไม่บังคับ, #88). Skincare อยู่ใต้แท็บ Habits
+- Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
+- ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
+- บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
+- หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
-**การแก้ความปลอดภัย (28 พ.ย.):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชีอีกต่อไป เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on`; ล็อกอินผิดจากหลาย IP ไม่ล็อกเจ้าของออกแล้ว (5 ครั้ง/IP, เพดานรวม 200); ผูก Telegram ต้องส่งรหัส 6 หลัก; เตือนก่อนปิดแอปถ้ามีข้อความค้าง; จำกัด AI ต่อวัน (ข้อความ 80, สลิป 30)
+**สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#78 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
+งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
-**ผู้ใช้ตัดสินใจ (28 พ.ย.):** ปิด Notion sync (ลบ `NOTION_TASK_DATA_SOURCE` จาก wrangler.toml; โค้ดยังอยู่ เปิดคืนได้) และรวม Ideas เข้า Quick Inbox: AI บันทึกไอเดียเป็น `ibx_…` ใน `inbox_notes`; migration `0017_ideas_into_inbox.sql` คัดลอกไอเดียเก่าเข้า Inbox ครั้งเดียว ตาราง `ideas` ไม่ถูกแตะ
+**ความปลอดภัย (#78, ยังไม่ deploy):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชี เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on` (หลัง deploy ต้องวาง `tools/gemini/life-os-doc.gs` ใหม่ใน Apps Script เพื่อล้างแท็บเก่า); ล็อกอินผิดจำกัด 5 ครั้ง/IP เพดานรวม 200; ผูก Telegram ต้องส่งรหัส 6 หลัก; จำกัด AI วันละ 80 ข้อความ / 30 สลิป; ไอเดียเก็บใน Quick Inbox (migration `0017_ideas_into_inbox` รันตอน deploy)
 
-## ลำดับ merge PR ที่ค้าง
-เลข migration ต้อง**เรียงต่อกันไม่เว้นและไม่ซ้ำ** (`scripts/check-migrations.py` ใน Staging preflight + `test/migrations-numbering.test.js`) → ตอน merge แต่ละ PR ให้เปลี่ยนชื่อไฟล์ migration เป็นเลขว่างถัดไปบน main (เนื้อหาไม่เปลี่ยน)
-1. #51 Drive backup → #72 restore (retarget เป็น main หลัง #51 merge) — ทำก่อนเพื่อมี backup
-2. #78 ความปลอดภัย + ปิด Notion + Ideas→Inbox (`0017_ideas_into_inbox`)
-3. ไม่มี migration: #52, #53, #58 → #71, #59, #65, #67
-4. สาย Chances: #54 opportunities→`0018` → #61 opp_sources→`0019` → #77 → #63 opp_organizer→`0020` → #62 → #76 social_pending→`0021`
-5. สายคูปอง: #56 coupons→`0022` → #57 → #60 coupon_in_app→`0023` → #68 coupon_opportunity_link→`0024`
-6. #64 news→`0025`
-7. #66 budgets→`0026`, #69 bill_snapshots→`0027`, #70 savings_goals→`0028`, #73 week_health→`0029`, #74 loyalty→`0030`, #75 nutrition→`0031`
-(ถ้า merge ไม่ครบหรือสลับลำดับ ก็แค่ใช้เลขว่างถัดไป)
-8. PR เก่าฐานโค้ดเก่า (#13, #14, #15, #16, #17, #19, #20, #22): ล้าสมัย, #17/#19 มี `0010_routine_entries` ชนกับ `0010_clips` บน main → ควรปิด (ถามผู้ใช้ก่อน)
+## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
+ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ. ทำแล้ว: ข้อ 3 (#82), ข้อ 4 (#83–#85); ข้อ 1–2 สวิตช์อยู่ใน #91/#90 (merge แล้ว, ปิดไว้)
 
-## เอกสาร
-เอกสาร `docs/STAGING_*`, `PHASE1_STAGING_UAT.md`, `CLAUDE_REVIEW_*`, `NOTION_PERF_BASELINE.md` เป็นของ staging/การทดลองที่ยังไม่ได้ใช้ ไม่ต้องอ่านถ้าไม่ได้ทำ staging. ที่ใช้จริง: README, `docs/PRODUCTION_DEPLOY_RUNBOOK.md`, `docs/gemini.md`, `docs/google.md`, `docs/shortcuts.md`, `docs/D1_BACKUP.md`
+**ทิศทาง: ทำให้ Life OS เล็กลง** (ผู้ใช้ไม่อยากให้ฟีเจอร์เยอะเกินไป)
+1. **แยก Money OS** เป็น repo/Worker/D1 ของตัวเอง: รายจ่าย/รายรับ, สลิป, ยอดบัญชี, บิล, หมวด. ย้ายข้อมูลแบบ copy + ตรวจยอดให้ตรงก่อน แล้วค่อยปิดหน้าเงินใน Life OS (ไม่ลบข้อมูลเดิม). **Telegram ใช้บอทเดิม** ส่งต่อ `lunch 65` / สลิป ไป Money OS. Today ของ Life OS แสดงแค่สรุป 1 บรรทัด (อ่านจาก Money OS แบบเดียวกับที่อ่าน Study OS)
+2. **แยกคลังคลิป** เป็นแอปของตัวเอง
+3. ✓ **รวม Skincare เข้า Habits** (#82) (ข้อมูลเดิมต้องอยู่ครบ)
+4. ✓ **เลิกใช้ Notion** (ทำแล้ว 30 พ.ย., #83–#85; ข้อความด้านล่างเป็นบันทึกเดิม): ⚠️ ตอนนี้งานจาก Google Classroom เข้า Life OS ผ่าน Notion: Apps Script `Classroom - Notion Task Sync` (บัญชีมหาวิทยาลัย, trigger ทุกเช้า) เขียนงานลงฐาน Task ใน Notion ตัวเดียวกับ `NOTION_TASK_DATA_SOURCE` แล้ว Life OS อ่านทุก 15 นาที. **ห้ามปิดสคริปต์นั้นหรือ Notion sync ก่อน** ทางใหม่ทำงานและตรวจว่างานขึ้นครบแล้ว — ทางใหม่ = `POST /api/classroom-sync` + `tools/google/classroom-course-sync.gs` (README แถว Google Classroom; ต้องตั้ง secret `CLASSROOM_SYNC_TOKEN` แล้ว deploy) — ลำดับ: ทางใหม่ → ตรวจ → ปิด trigger สคริปต์ → export Notion → ปิด Notion sync และบอทข่าว. ข่าวย้ายไป **Google Doc "News Digest"** (เขียนโดยงานตามเวลาของ Claude) เป็นที่เก็บหลัก; ข่าวที่มีประโยชน์ผู้ใช้คัดเข้า Obsidian เอง. ให้ผู้ใช้ export Notion ก่อน แล้วค่อยลบ secret `NOTION_*`
+5. **VocaBLoom แยก repo** ออกจาก study-os (ใช้ progress Worker เดิม ห้ามทำให้ข้อมูลที่ sync ไว้หาย)
+6. **ไม่ใช้ Anki** (Study OS มี spaced repetition แล้ว)
+7. **Inbox จุดเดียว = Life OS Quick Inbox** (Telegram / Shortcuts / แอป) คัดสัปดาห์ละครั้ง
+
+**ทำเสร็จแล้ว (นอก repo):**
+- Google Drive ทั้งบัญชีส่วนตัวและบัญชีมหาวิทยาลัยจัดเป็น **PARA**: `00_Inbox`, `01_Projects` (`<ปี>-<เทอม> Semester/<วิชา>`), `02_Areas`, `03_Resources`, `04_Archives`, `99_System`. โฟลเดอร์ `Life OS for Gemini`, `Study OS for Gemini`, `Study OS Questions` ยังอยู่ที่ root — **ห้ามย้าย/เปลี่ยนชื่อ** (Study OS inbox script หาโฟลเดอร์ Questions ด้วยชื่อ)
+- Apps Script ตั้งชื่อแบบ `<ระบบ> - <หน้าที่>` แล้ว (เช่น `Life OS - Gemini Doc`, `Study OS - Question Inbox`) และย้ายไป `99_System`
+- **Classroom - Course Sync** (Apps Script ในบัญชีมหาวิทยาลัย) copy ไฟล์จาก Google Classroom ลงโฟลเดอร์วิชาใน Drive ส่วนตัวทุก 6 ชม.; เทอมใหม่สร้างโฟลเดอร์เทอมให้เอง
+
+- **Second Brain (Obsidian)** อยู่ใน GitHub repo private `second-brain` (iCloud เต็ม จึงไม่ใช้). iPad ใช้ Obsidian + ปลั๊กอิน Git (pull/commit-and-sync ทุก 10 นาที) ทดสอบส่งขึ้นได้แล้ว; คอมมหาวิทยาลัยแก้บน github.com. token เก็บในเครื่อง iPad เท่านั้น
+
+**ยังไม่ได้ทำ:** สคริปต์ Google Sync (Calendar/Gmail → Life OS) ไม่พบใน Drive — อาจยังไม่ได้ติดตั้ง
+
+## งานที่เปิดอยู่
+ตามลำดับที่ผู้ใช้เลือก (หลังสอบ 1 ธ.ค.): ~~Obsidian~~ ✓ → ~~Skincare เข้า Habits~~ ✓ (#82) → ~~ข่าว/เลิก Notion~~ ✓ (#83–#85) → **Money OS** (repo `money-os`; สวิตช์ใน Life OS = #91) → คลังคลิป (Clips OS; สวิตช์ #90) / VocaBLoom. ถามผู้ใช้ก่อนเริ่มแต่ละข้อ
 
 ## ปัญหาที่รู้แล้ว
 - AI อ่านวิดีโอไม่ได้ สรุปจากชื่อ/แคปชัน (IG/Facebook มักบล็อก)

@@ -1,7 +1,7 @@
 # Phase 1 — Staging User Acceptance Test (2026-11-12)
 
 ## Verified by the owner in the LIVE isolated Staging Worker
-URL: https://personal-life-os-staging.kasidit09022550.workers.dev
+URL: https://personal-life-os-staging.<your-subdomain>.workers.dev
 
 The owner supplied screenshots while using the Staging app. These are manual UAT observations, **not** substitutes for security audits or end-to-end browser automation.
 

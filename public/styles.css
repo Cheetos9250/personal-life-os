@@ -511,3 +511,52 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
 .status-main b, .status-main small { overflow-wrap: anywhere; }
 .status-word { flex: none; font-weight: 800; font-size: 14px; }
 .status-row.down .status-word { color: #b3261e; }
+
+/* ===== Bento · pastel white (owner, 1 Dec 2026): the same look as Study OS. Overrides the e-ink look above:
+   white ground, soft blue-grey tiles, big rounded corners, hairlines, the device's own font, pink accent. ===== */
+:root:root {
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Sukhumvit Set", "Noto Sans Thai", system-ui, sans-serif;
+  --bezel: #ffffff; --bezel-ink: #1c1f2b; --bezel-mute: #6b7084; --bezel-line: #e3e8f1;
+  --panel: #f5f7fb; --panel-2: #eaeef6; --text: #1c1f2b; --muted: #6b7084;
+  --ink: #1c1f2b; --paper: #ffffff; --line-soft: #e3e8f1; --dot: transparent; --dots: none;
+  --bw: 1px; --r: 22px; --acc: #ec4899; --acc-ink: #ffffff; --hero-g: linear-gradient(140deg, #e0efff, #fde4f0);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:root:not([data-theme="light"]) {
+  --bezel: #0f1117; --bezel-ink: #eef0f6; --bezel-mute: #a1a6b8; --bezel-line: #272b38;
+  --panel: #181b24; --panel-2: #212532; --text: #eef0f6; --muted: #a1a6b8;
+  --ink: #eef0f6; --paper: #0f1117; --line-soft: #272b38; --acc: #f9a8d4; --acc-ink: #2a0f1e;
+  --hero-g: linear-gradient(140deg, #1b2a40, #3a1d2e); color-scheme: dark;
+} }
+:root:root[data-theme="dark"] {
+  --bezel: #0f1117; --bezel-ink: #eef0f6; --bezel-mute: #a1a6b8; --bezel-line: #272b38;
+  --panel: #181b24; --panel-2: #212532; --text: #eef0f6; --muted: #a1a6b8;
+  --ink: #eef0f6; --paper: #0f1117; --line-soft: #272b38; --acc: #f9a8d4; --acc-ink: #2a0f1e;
+  --hero-g: linear-gradient(140deg, #1b2a40, #3a1d2e); color-scheme: dark;
+}
+body { font-weight: 400; }
+h1, h2, h3 { font-weight: 800; }
+h2::after { display: none; }
+/* one accent (pink) for the main action and the current page; soft hairlines everywhere else */
+.nav-item.active, .btn.primary, .send { background: var(--acc) !important; color: var(--acc-ink) !important; border-color: var(--acc) !important; }
+input, textarea, select { border-color: var(--line-soft) !important; }
+hr, .card [style*="dotted"] { border-color: var(--line-soft) !important; }
+/* Today card label: plain small text, no speech-bubble frame */
+.next .label { border: 0; margin: 0 0 2px; padding: 0; color: var(--muted); font: 700 13px/1.3 var(--ui); }
+.next .label::before { display: none; }
+/* easy on the eyes: soft hairlines instead of dark outlines; selected items stay filled */
+body *:not(.nav-item):not(.btn.primary):not(.send) { border-color: var(--line-soft) !important; }
+:root:root { --line-soft: #dfe4ee; }
+/* Tell AI is no longer a column or a + button (owner uses Telegram, 1 Dec 2026). The panel only slides in
+   when Jot it down or Money quick entry needs a confirm, then closes (× or Esc; on phones also tap outside).
+   On iPad/desktop it does not block the page. */
+#openCapture, .kbd-hint { display: none !important; }
+.bottombar { grid-template-columns: repeat(5, 1fr); }
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 224px 1fr; }
+  .capture-panel { position: fixed; top: 10px; right: 10px; bottom: 10px; left: auto; width: min(420px, calc(100vw - 20px)); height: auto; margin: 0;
+    transform: translateX(calc(100% + 20px)); transition: transform .26s cubic-bezier(.16,1,.3,1); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+  .capture-panel.open { transform: none; }
+  .capture-head #closeCapture.mobile-only { display: inline-grid !important; }
+}
+.capture-panel:not(.open) { visibility: hidden; box-shadow: none; }

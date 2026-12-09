@@ -364,7 +364,9 @@ export async function handlePlanApi(db, email, method, p, body, url, settings, l
 }
 
 /** Plan, bills and check-in numbers for Today and the 7-day summary (read-only). */
-export async function planSummary(db, email, today = bkkDay()) {
+// `money` (optional): Money OS /api/summary (or { unavailable: true }) — then bills come from Money OS, not these tables.
+export async function planSummary(db, email, today = bkkDay(), { money } = {}) {
+  const remote = money !== undefined, mt = money?.today || {}, mw = money?.week || {};
   const all = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
   const first = (sql, ...a) => db.prepare(sql).bind(...a).first();
   const from = addDays(today, -6), prevFrom = addDays(today, -13);
@@ -374,8 +376,8 @@ export async function planSummary(db, email, today = bkkDay()) {
     all("SELECT title FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='in_progress' ORDER BY updated_at DESC LIMIT 20", email),
     first("SELECT COUNT(*) AS n FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status IN ('todo','paused')", email),
     first("SELECT COUNT(*) AS n FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status='done' AND completed_at>=?", email, weekStartIso),
-    all("SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL AND active=1 ORDER BY next_due", email),
-    first("SELECT COUNT(*) AS n, COALESCE(SUM(amount_satang),0) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND inferred_fields LIKE '%\"bill:%' AND occurred_at>=? AND occurred_at<=?", email, from, today),
+    remote ? [] : all("SELECT * FROM bills WHERE user_email=? AND deleted_at IS NULL AND active=1 ORDER BY next_due", email),
+    remote ? { n: 0, s: 0 } : first("SELECT COUNT(*) AS n, COALESCE(SUM(amount_satang),0) AS s FROM transactions WHERE user_email=? AND deleted_at IS NULL AND inferred_fields LIKE '%\"bill:%' AND occurred_at>=? AND occurred_at<=?", email, from, today),
     all("SELECT day, mood, energy, energy_am, water, sleep_hours, sleep_quality FROM checkins WHERE user_email=? AND day>=? AND day<=? ORDER BY day", email, prevFrom, today),
     all("SELECT p.name, (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.user_email=p.user_email AND t.deleted_at IS NULL) AS total, (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.user_email=p.user_email AND t.deleted_at IS NULL AND t.status='done') AS done FROM projects p WHERE p.user_email=? AND p.deleted_at IS NULL AND p.status='active' ORDER BY p.created_at", email),
   ]);
@@ -386,15 +388,16 @@ export async function planSummary(db, email, today = bkkDay()) {
   return {
     today: {
       inbox_open: inbox.n, doing: doing.map((d) => d.title), backlog: backlog.n,
-      bills_due: views.filter((b) => b.state === "overdue" || b.state === "due_soon").map(({ id, name, amount_thb, next_due, days_left, state }) => ({ id, name, amount_thb, next_due, days_left, state })),
+      bills_due: remote ? (mt.bills_due || []) : views.filter((b) => b.state === "overdue" || b.state === "due_soon").map(({ id, name, amount_thb, next_due, days_left, state }) => ({ id, name, amount_thb, next_due, days_left, state })),
       checkin: { mood: ck?.mood ?? null, energy: ck?.energy ?? null, sleep_quality: ck?.sleep_quality ?? null, energy_am: ck?.energy_am ?? null, water: ck?.water ?? null, sleep_hours: ck?.sleep_hours ?? null },
     },
     week: {
       tasks_done: doneWeek.n, tasks_doing: doing.length, tasks_backlog: backlog.n, inbox_open: inbox.n,
       projects: projects.map((p) => ({ name: p.name, done: p.done, total: p.total, progress: p.total ? Math.round((p.done / p.total) * 100) : 0 })),
-      bills_paid: paid.n, bills_paid_thb: paid.s / 100,
-      bills_next7: views.filter((b) => b.days_left <= 7).map(({ name, amount_thb, next_due, state }) => ({ name, amount_thb, next_due, state })),
-      subscriptions_monthly_thb: Math.round(bills.reduce((a, b) => a + monthlyCost(b), 0)) / 100,
+      ...(remote ? { bills_paid: mw.bills_paid ?? null, bills_paid_thb: mw.bills_paid_thb ?? null, bills_next7: mw.bills_next7 || [], subscriptions_monthly_thb: mw.subscriptions_monthly_thb ?? null } : {
+        bills_paid: paid.n, bills_paid_thb: paid.s / 100,
+        bills_next7: views.filter((b) => b.days_left <= 7).map(({ name, amount_thb, next_due, state }) => ({ name, amount_thb, next_due, state })),
+        subscriptions_monthly_thb: Math.round(bills.reduce((a, b) => a + monthlyCost(b), 0)) / 100 }),
       checkin_days: wk.length,
       checkin_mood_avg: avg(wk.map((c) => c.mood).filter(Boolean)), checkin_mood_prev_avg: avg(prev.map((c) => c.mood).filter(Boolean)),
       energy_avg: avg(wk.map(dayEnergy).filter(Boolean)), energy_prev_avg: avg(prev.map(dayEnergy).filter(Boolean)),

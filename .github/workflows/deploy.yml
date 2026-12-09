@@ -1,9 +1,10 @@
 name: Test and Deploy
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
     inputs:
       deploy_production:
@@ -16,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+  # PR test runs cancel older runs of the same PR; production deploys never cancel each other.
+  group: ${{ github.event_name == 'pull_request' && format('test-{0}', github.event.pull_request.number) || 'deploy-production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -40,16 +42,22 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
-      NOTION_READ_TOKEN: ${{ secrets.NOTION_READ_TOKEN }}
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
+      MONEY_SERVICE_TOKEN: ${{ secrets.MONEY_SERVICE_TOKEN }}
+      CLIPS_SERVICE_TOKEN: ${{ secrets.CLIPS_SERVICE_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       QUICK_NOTE_TOKEN: ${{ secrets.QUICK_NOTE_TOKEN }}
       GOOGLE_SYNC_TOKEN: ${{ secrets.GOOGLE_SYNC_TOKEN }}
+      CLASSROOM_SYNC_TOKEN: ${{ secrets.CLASSROOM_SYNC_TOKEN }}
+      TELEGRAM_NEWS_BOT_TOKEN: ${{ secrets.TELEGRAM_NEWS_BOT_TOKEN }}
+      NEWS_PUSH_TOKEN: ${{ secrets.NEWS_PUSH_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+      MONEY_OS_URL: ${{ vars.MONEY_OS_URL }}
+      CLIPS_OS_URL: ${{ vars.CLIPS_OS_URL }}
       GEMINI_SHARE_PRIVATE: ${{ vars.GEMINI_SHARE_PRIVATE }}
     steps:
       - uses: actions/checkout@v4
@@ -118,6 +126,8 @@ jobs:
           [ -n "$ALLOWED_EMAIL" ] && ARGS="$ARGS --var ALLOWED_EMAIL:$ALLOWED_EMAIL"
           [ -n "$ACCESS_TEAM_DOMAIN" ] && ARGS="$ARGS --var ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN"
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
+          [ -n "$MONEY_OS_URL" ] && ARGS="$ARGS --var MONEY_OS_URL:$MONEY_OS_URL"
+          [ -n "$CLIPS_OS_URL" ] && ARGS="$ARGS --var CLIPS_OS_URL:$CLIPS_OS_URL"
           [ "$GEMINI_SHARE_PRIVATE" = "on" ] && ARGS="$ARGS --var GEMINI_SHARE_PRIVATE:on"
           npx wrangler deploy $ARGS | tee deploy.log
 
@@ -128,7 +138,6 @@ jobs:
           elif [ -n "$APP_PASSPHRASE" ]; then echo "::error::APP_PASSPHRASE must be at least 12 characters"; exit 1;
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
-          if [ -n "$NOTION_READ_TOKEN" ]; then printf '%s' "$NOTION_READ_TOKEN" | npx wrangler secret put NOTION_READ_TOKEN; fi
           if [ -n "$GEMINI_READ_TOKEN" ]; then
             printf '%s' "$GEMINI_READ_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GEMINI_READ_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
@@ -139,10 +148,35 @@ jobs:
             printf '%s' "$STUDY_OS_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::STUDY_OS_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$STUDY_OS_TOKEN" | npx wrangler secret put STUDY_OS_TOKEN
           fi
+          # Money OS service token: the same value as MONEY_SERVICE_TOKEN in the money-os Worker. Does nothing until the
+          # Money OS switch is on (MONEY_OS = "on" + the MONEY service binding in wrangler.toml; see docs/money-os.md).
+          if [ -n "$MONEY_SERVICE_TOKEN" ]; then
+            printf '%s' "$MONEY_SERVICE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::MONEY_SERVICE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$MONEY_SERVICE_TOKEN" | npx wrangler secret put MONEY_SERVICE_TOKEN
+          fi
+          # Clips OS service token: the same value as CLIPS_SERVICE_TOKEN in the clips-os Worker. Does nothing until the
+          # Clips OS switch is on (CLIPS_OS = "on" + the CLIPS service binding in wrangler.toml; see docs/clips-os.md).
+          if [ -n "$CLIPS_SERVICE_TOKEN" ]; then
+            printf '%s' "$CLIPS_SERVICE_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::CLIPS_SERVICE_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$CLIPS_SERVICE_TOKEN" | npx wrangler secret put CLIPS_SERVICE_TOKEN
+          fi
           # Telegram notifications: token from @BotFather, e.g. 123456789:AA... (never commit it).
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             printf '%s' "$TELEGRAM_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_BOT_TOKEN looks wrong (expected 123456789:AA...)"; exit 1; }
             printf '%s' "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
+          fi
+          # Notion was retired on 30 Nov 2026 (NOTION_RETIRED in wrangler.toml): its tokens are removed from the Worker
+          # on every deploy. Errors are ignored when a secret is already gone.
+          for s in NOTION_READ_TOKEN NOTION_TOKEN; do yes | npx wrangler secret delete "$s" >/dev/null 2>&1 || true; done
+          # Daily news bot (a second bot from @BotFather). News now comes from the Google Doc via /api/news-push.
+          if [ -n "$TELEGRAM_NEWS_BOT_TOKEN" ]; then
+            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | grep -Eq '^[0-9]{5,}:[A-Za-z0-9_-]{30,}$' || { echo "::error::TELEGRAM_NEWS_BOT_TOKEN looks wrong (expected 12345:AA...)"; exit 1; }
+            printf '%s' "$TELEGRAM_NEWS_BOT_TOKEN" | npx wrangler secret put TELEGRAM_NEWS_BOT_TOKEN
+          fi
+          # News push from the Apps Script tools/google/news-digest-push.gs: a long random token that can only push news.
+          if [ -n "$NEWS_PUSH_TOKEN" ]; then
+            printf '%s' "$NEWS_PUSH_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::NEWS_PUSH_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$NEWS_PUSH_TOKEN" | npx wrangler secret put NEWS_PUSH_TOKEN
           fi
           # iPhone Shortcut quick notes: a long random token that can only add Inbox lines.
           if [ -n "$QUICK_NOTE_TOKEN" ]; then
@@ -153,6 +187,11 @@ jobs:
           if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
             printf '%s' "$GOOGLE_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GOOGLE_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GOOGLE_SYNC_TOKEN" | npx wrangler secret put GOOGLE_SYNC_TOKEN
+          fi
+          # Classroom Apps Script push (open assignments): a long random token that can only push that list.
+          if [ -n "$CLASSROOM_SYNC_TOKEN" ]; then
+            printf '%s' "$CLASSROOM_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::CLASSROOM_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$CLASSROOM_SYNC_TOKEN" | npx wrangler secret put CLASSROOM_SYNC_TOKEN
           fi
 
       - name: Smoke test

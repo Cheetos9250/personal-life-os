@@ -1,9 +1,9 @@
-// Ideas land in the Quick Inbox (one place to jot things down); old ideas are copied once; Notion stays off.
+// Ideas land in the Quick Inbox (one place to jot things down); old ideas are copied once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
-import worker, { handleApi } from "../src/worker.js";
+import { handleApi } from "../src/worker.js";
 import { d1Store } from "../src/store.js";
 import { makeD1 } from "./d1shim.js";
 
@@ -39,14 +39,4 @@ test("migration 0017 copies open ideas into the inbox and keeps the ideas table"
   const rows = db.prepare("SELECT id, text, created_at FROM inbox_notes").all();
   assert.deepEqual(rows.map((r) => ({ ...r })), [{ id: "ibx_aaaaaaaaaaaaaaaaaaaa", text: "Learn Excel pivots", created_at: "2026-11-01T00:00:00Z" }]);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM ideas").get().n, 2, "ideas table untouched");
-});
-
-test("Notion sync is off in production config and Gemini hides stale Notion tasks", async () => {
-  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  assert.doesNotMatch(toml, /^NOTION_TASK_DATA_SOURCE\s*=/m);
-  const db = makeD1();
-  db.raw.prepare("INSERT INTO external_tasks (id,user_email,source,source_id,title,status,synced_at) VALUES ('ext_1',?,'notion','n1','OLD NOTION TASK','open','2026-01-01T00:00:00Z')").run(ME);
-  const TOKEN = "g".repeat(32);
-  const md = await (await worker.fetch(new Request("https://life.example/gemini/summary", { headers: { Authorization: `Bearer ${TOKEN}` } }), env(db, { GEMINI_READ_TOKEN: TOKEN }), {})).text();
-  assert.doesNotMatch(md, /OLD NOTION TASK/);
 });

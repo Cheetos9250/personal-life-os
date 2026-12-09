@@ -29,6 +29,7 @@ test("by default Gemini gets money and tasks but not journal, skincare, check-in
   const { e } = await seed();
   const md = await (await gem(e, "GET", "/gemini/summary")).text();
   assert.match(md, /noodles/);
+  assert.doesNotMatch(md, /journal on \d\/7|mood \d|skin [\d–]/, "no mood or skin scores in the 7-day line");
   assert.match(md, /## Journal\n- Hidden \(private\)/);
   assert.match(md, /## Account balances\n- Hidden \(private\)/);
   const x = await (await gem(e, "GET", "/gemini/export")).json();

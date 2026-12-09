@@ -29,8 +29,11 @@ binding = "STUDY_OS"
 service = "study-os-gemini-mcp"
 
 [vars]
-# Notion task sync is OFF (owner decision 2026-11-28; Study OS retired Notion too). To turn it back on, add
-# NOTION_TASK_DATA_SOURCE = "<data source id>" here; the NOTION_READ_TOKEN secret is also needed.
+# Notion retired 30 Nov 2026: no Notion sync, no news bot, Notion rows hidden (kept in D1). Remove to switch back.
+NOTION_RETIRED = "true"
+NOTION_TASK_DATA_SOURCE = "3c2f0298-4125-8072-b4a9-000be5ff0e05"
+# 📰 News Digest database (written daily by a Claude scheduled task; read-only here, sent by the news bot).
+NEWS_DATA_SOURCE = "426f0298-4125-8127-a737-000b25de7be7"
 APP_VERSION = "0.1.0"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 WORKERS_AI_JSON_MODE = "off"

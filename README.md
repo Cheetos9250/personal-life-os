@@ -1,6 +1,11 @@
-# Personal Life OS — Phase 1 (First Working Loop)
+# Personal Life OS
 
-**Capture → Organize → Plan → Track**: พิมพ์บอก AI ครั้งเดียว ระบบแยกเป็นรายจ่าย / นัดหมาย / งาน / ไอเดีย บันทึกเฉพาะสิ่งที่ปลอดภัย ที่เหลือรอคุณยืนยัน แล้วแสดงบนหน้า Today
+> **สถานะ (1 ธ.ค. 2026):** V1–V4 ด้านล่างใช้งานจริงแล้ว และ deploy production ล่าสุดถึง #94. หน้าตาเป็น Bento แบบเดียวกับ Study OS (พื้นขาว การ์ดนุ่ม ฟอนต์ของเครื่อง ไม่โหลด Google Fonts). **Notion เลิกใช้แล้ว** (`NOTION_RETIRED = "true"` ใน `wrangler.toml`; แถวเดิมยังอยู่ใน D1 แค่ซ่อน). แผนต่อไป: ทำ Life OS ให้เล็กลง โดยแยกเงินไป **Money OS** และคลิปไป **Clips OS** ([docs/money-os-plan.md](docs/money-os-plan.md), [docs/clips-plan.md](docs/clips-plan.md)). รายละเอียดงานค้าง: [HANDOFF.md](HANDOFF.md). รายการเอกสาร: [docs/README.md](docs/README.md)
+
+## พื้นฐาน (Phase 1)
+
+
+**Capture → Organize → Plan → Track**: พิมพ์โน้ตสั้นๆ ครั้งเดียว (ช่อง Quick note) ระบบแยกเป็นรายจ่าย / นัดหมาย / งาน / ไอเดีย บันทึกเฉพาะสิ่งที่ปลอดภัย ที่เหลือรอคุณยืนยัน แล้วแสดงบนหน้า Today
 
 | ส่วน | เทคโนโลยี | ไฟล์ |
 | --- | --- | --- |
@@ -15,8 +20,8 @@
 
 | ฟีเจอร์ | ทำงานยังไง |
 | --- | --- |
-| จดเงินเร็ว | หน้า การเงิน → พิมพ์ `กินข้าว 50` / `เติมน้ำมัน 500` / `เงินเดือน 15000` → AI แยกรายการ จำนวนเงิน หมวด (ใช้ pipeline เดียวกับ “บอก AI”) |
-| หมวด | ค่าเริ่มต้น อาหาร · เดินทาง · น้ำมัน · สกินแคร์ · ยา · เงินเดือน · อื่นๆ — แก้ได้ที่ ตั้งค่า; เปลี่ยนหมวดรายการเดียวได้โดยแตะชิปหมวด; หมวดอังกฤษเก่า (Food ฯลฯ) แสดงเป็นไทยอัตโนมัติ |
+| จดเงินเร็ว | หน้า การเงิน → พิมพ์ `กินข้าว 50` / `เติมน้ำมัน 500` / `เงินเดือน 15000` → AI แยกรายการ จำนวนเงิน หมวด (ใช้ pipeline เดียวกับ Quick note) |
+| หมวด | ค่าเริ่มต้น Food · Transport · Fuel · Skincare · Medicine · Salary · Other (`src/core/categories.js`) — แก้ได้ที่ Settings; เปลี่ยนหมวดรายการเดียวได้โดยแตะชิปหมวด; หมวดไทยเก่า (อาหาร ฯลฯ) แสดงเป็นอังกฤษอัตโนมัติ ไม่เขียนทับข้อมูลเดิม |
 | สลิป | 📷 อัปสลิป → AI อ่านยอด วันที่ (แปลง พ.ศ. ในโค้ด) ผู้รับ เลขอ้างอิง → **คุณตรวจแล้วกดยืนยันเท่านั้น** จึงบันทึก; สลิปเลขอ้างอิงซ้ำถูกปฏิเสธ; รูปไม่ถูกเก็บ |
 | เงินไปไหน | สรุปรายเดือน รายจ่าย/รายรับ/คงเหลือ, % ตามหมวด, กราฟ 6 เดือน, เลื่อนดูเดือนก่อน |
 | คลังคลิป | วางลิงก์ TikTok/YouTube/IG/Facebook → ดึงชื่อ/แคปชันจากลิงก์ → AI สรุป + ประเด็นสำคัญ + แท็กทันที; ค้นหา, กรอง ยังไม่ดู/ดูแล้ว; Android แชร์ลิงก์เข้าแอปได้ (Share → Life OS) |
@@ -32,7 +37,7 @@
 | Habits | หน้า Life → Habits: เพิ่มนิสัย, แตะวันเพื่อติ๊ก (แก้ย้อนหลังได้ 7 วัน), streak ปัจจุบัน + ดีที่สุด |
 | Journal | เขียนบันทึก + mood 1–5 + วันที่, ค้นหา, แก้ไข/ลบ |
 | Goals | เป้าหมายระยะยาว + เหตุผล + วันเป้าหมาย; มีขั้นตอน = % คิดจากขั้นที่ติ๊ก, ไม่มี = เลื่อน % เอง; Done / Drop / Reopen |
-| Skincare | ติ๊กรูทีนเช้า/กลางคืน (แสดงลำดับผลิตภัณฑ์), ให้คะแนนผิว 1–5 + ปัญหาผิว + โน้ต, กราฟ 30 วัน + บอกว่า “Improving / Steady / Getting worse”, รูปความคืบหน้า (บีบอัดในเครื่องก่อนส่ง เก็บใน D1) เทียบรูปแรกกับล่าสุด, รายการผลิตภัณฑ์ + วันเปิดใช้ |
+| Skincare | อยู่ใต้แท็บ Habits (ไม่มีแท็บแยกแล้ว ข้อมูล/API เดิมไม่เปลี่ยน): ติ๊กรูทีนเช้า/กลางคืน (แสดงลำดับผลิตภัณฑ์), ให้คะแนนผิว 1–5 + ปัญหาผิว + โน้ต, กราฟ 30 วัน + บอกว่า “Improving / Steady / Getting worse”, รูปความคืบหน้า (บีบอัดในเครื่องก่อนส่ง เก็บใน D1) เทียบรูปแรกกับล่าสุด, รายการผลิตภัณฑ์ + วันเปิดใช้ |
 | สรุป | Today → “Today at a glance” (เงินวันนี้, นิสัย, คลิปที่ยังไม่ดู, สกินแคร์, บันทึก); Progress → สรุป 7 วันล่าสุดเทียบสัปดาห์ก่อน |
 
 Study และ Health อยู่ใน Study OS (เมนู Study ลิงก์ไปที่นั่น). ตารางใหม่อยู่ใน `migrations/0011_life.sql` และรวมอยู่ใน “Download all data”.
@@ -56,15 +61,18 @@ Study และ Health อยู่ใน Study OS (เมนู Study ลิง
 | ฟีเจอร์ | ทำงานยังไง |
 | --- | --- |
 | สรุปด้วย AI | Today: "Morning plan" (ก่อน 15:00) / "Evening review"; Progress: "Week in review" — เขียนจากตัวเลขที่แอปมีอยู่ (บิล สอบ งาน นิสัย รายจ่าย เช็กอิน ปฏิทิน) `GET /api/digest?kind=morning\|evening\|week`; ถ้า AI ใช้ไม่ได้จะเป็นข้อความธรรมดาแทน (`src/digest.js`) |
-| ช่องจดเร็ว | แถบบนสุดของ Today ใช้ pipeline เดียวกับ "Tell AI" |
+| ช่องจดเร็ว | แถบบนสุดของ Today (Quick note); แผงยืนยันเลื่อนออกมาเฉพาะตอนมีรายการต้องยืนยัน (ไม่มีคอลัมน์ "Tell AI" แล้ว) |
 | Telegram (ส่งออก) | บอทของคุณเองส่ง สรุปเช้า ~07:00, เย็น ~21:00, สัปดาห์ (อาทิตย์) และเตือนเมื่อถึงกำหนด (บิล งานที่ครบวันนี้ งาน/สอบจาก Study OS นัดใน 45 นาที); ส่งซ้ำไม่ได้ (`notify_log`); สรุปเช้าปิดท้ายด้วยบล็อก 📚 Study OS (การ์ด/โจทย์ทบทวนที่ถึงกำหนด, บทที่อ่อน, ความแม่น 7 วัน) จาก `GET /digest` ของ Worker `study-os-gemini-mcp` (อ่านอย่างเดียว, ใช้ `STUDY_OS_TOKEN` เดิม; ถ้า Study OS ยังไม่ deploy `/digest` หรือล่ม จะส่งสรุปเช้าตามปกติโดยไม่มีบล็อกนี้); **Weekly review วันอาทิตย์** (~21:00 และคำสั่ง `/week`): สรุปเงิน/นิสัย/งาน + บล็อก 📚 Study OS + คำถาม 3 ข้อ (อะไรดี, อะไรขวาง, สัปดาห์หน้าจะเปลี่ยนอะไร) — กด Reply ข้อความนั้นแล้วพิมพ์คำตอบ บอทบันทึกเป็น Journal 1 รายการในวันที่ส่งสรุป (ต้องเปิด bot replies); ตั้งที่ Settings → Telegram → Connect (ได้รหัส 6 หลัก ส่งรหัสนั้นหาบอทภายใน 10 นาที แล้วกด Connect อีกครั้ง; คนอื่นที่ทักบอทจะไม่ถูกผูก) — ต้องมี secret `TELEGRAM_BOT_TOKEN` (`src/telegram.js`, `migrations/0013_telegram.sql`) |
+| บอทข่าว (Telegram) | ไม่ใช้ Notion แล้ว (30 พ.ย. 2026): งานรายวันเขียนข่าวลง Google Doc **"News Digest"** → Apps Script `tools/google/news-digest-push.gs` ("Life OS - News Push", ทุกชั่วโมง) ส่งข่าวของวันนั้นไป `POST /api/news-push` ด้วย `NEWS_PUSH_TOKEN` (ส่งข่าวได้อย่างเดียว) → **บอทข่าวตัวที่สอง** (`TELEGRAM_NEWS_BOT_TOKEN`) ส่งหัวข่าว + ลิงก์ Doc ตั้งแต่ 07:00 วันละครั้ง (`news:<วัน>` ใน `notify_log`). ใช้แชตเดียวกับบอทเลขา. ขั้นตอน + prompt: [docs/news.md](docs/news.md) (`src/news.js`) |
 | Telegram (รับเข้า) | Settings → "Turn on bot replies": ส่ง `lunch 65` / รูปสลิป / `balance 56.61` หาบอท — รายการที่ชัดบันทึกทันทีพร้อมปุ่ม Undo (1 ชม.), รายการไม่ชัดรอ Save/Discard, ยอดเงินต้องกดเลือกบัญชีเสมอ; ฟังเฉพาะแชตที่ผูกไว้, เช็ก secret header (`src/telegram-bot.js`); คำสั่ง `/today` `/week` `/money` ดูสรุป/ยอดได้ทันที, `/tasks` กดติ๊กงานเสร็จ, `/inbox` จัดโน้ต (→ Task / Sorted / Delete) |
 | Money now | หน้า Money และ Today แสดงยอดรวมของยอดบัญชีที่บันทึกล่าสุด (ไม่ใช่รับ−จ่าย) |
 | จดเร็วจากปุ่มลัด | `POST /api/quick-note` + `QUICK_NOTE_TOKEN` → ลง Quick Inbox; token ทำได้แค่เพิ่มโน้ต — Android: HTTP Shortcuts, iPad/iPhone: Shortcuts (`docs/shortcuts.md`) |
 | สถานะระบบ | Settings → **System status**: เช็กว่า Life OS (D1), Study OS reader (`/health`), cloud sync ของ Study OS (`/digest` ผ่าน Progress Worker), เว็บ Study OS, Telegram (สรุปล่าสุด) และ Google sync (อัปเดตล่าสุด) ยังตอบอยู่ — อ่านอย่างเดียว GET เท่านั้น (`GET /api/status`, `src/status.js`); cron เช็กทุกชั่วโมงที่นาที :45 (07:45–22:45) และส่ง Telegram "🩺 System check" ตัวละครั้งต่อวันเมื่อมีส่วนที่ล่ม |
 | Google Calendar + Gmail | Apps Script ในบัญชี Google ของคุณส่งนัด 7 วันและ ผู้ส่ง+หัวเรื่อง อีเมลที่ยังไม่อ่าน (ไม่ส่งเนื้อหา) ทุก 15 นาที → การ์ด "Calendar and mail" ใน Today, สรุป AI และ Telegram; ไม่ต้อง OAuth — `GOOGLE_SYNC_TOKEN`, `tools/google/life-os-google-sync.gs`, `docs/google.md`; **วันสอบ → Google Calendar** (ปิดไว้ก่อน `EXAMS_TO_CALENDAR = false`): คำตอบของ `/api/google-sync` มีวันสอบที่ยังไม่ถึงจาก Study OS แล้วสคริปต์คัดลอกลงปฏิทินของมันเอง "Study OS exams" แบบไม่ซ้ำ (แท็ก key ต่อวิชา) ไม่แตะปฏิทินอื่น |
+| Google Classroom (ไม่ผ่าน Notion) | Apps Script `tools/google/classroom-course-sync.gs` ในบัญชีมหาวิทยาลัย (ทุก 6 ชม.) ส่งรายการงานที่ยังไม่ได้ส่ง (ชื่อ วิชา วันส่ง ลิงก์) ไป `POST /api/classroom-sync` → Today แสดงป้าย "Classroom" (อ่านอย่างเดียว); งานที่ส่งแล้ว/หายไปจะปิดเอง; push ว่างตอนมีงานเปิด ≥3 ถูกปฏิเสธ (กันสคริปต์เสียสิทธิ์); ระหว่างที่ push ทำงาน (ภายใน 26 ชม.) งานใน Notion ที่ `task_source = Google Classroom` ถูกซ่อนไม่ให้ซ้ำ — secret `CLASSROOM_SYNC_TOKEN` + Script properties `LIFE_OS_URL`, `CLASSROOM_SYNC_TOKEN` (`src/classroom.js`) |
+| Clips OS (สวิตช์ ปิดไว้) | คลิปย้ายไปแอป Clips OS ได้ด้วยสวิตช์เดียว `CLIPS_OS = "on"` + service binding `CLIPS` + secret `CLIPS_SERVICE_TOKEN`: บอทเก็บลิงก์วิดีโอเป็นคลิป, Today/สรุป/Gemini อ่านจาก Clips OS, `/api/clips` ตอบ 410; ตาราง clips เดิมไม่แตะ (`docs/clips-os.md`, `src/clipsos.js`) |
 
-Secrets เพิ่มเติม (ทั้งหมดไม่บังคับ; ตั้งใน GitHub แล้วรัน deploy): `TELEGRAM_BOT_TOKEN`, `QUICK_NOTE_TOKEN`, `GOOGLE_SYNC_TOKEN`, `STUDY_OS_TOKEN` — ตรวจรูปแบบใน `deploy.yml` ก่อน `wrangler secret put`. ตารางใหม่: `0013_telegram.sql`, `0014_google_feed.sql`, `0015_digest_cache.sql` (เพิ่มอย่างเดียว; สรุป AI เก็บไว้ใช้ซ้ำ 30 นาที ปุ่ม Refresh เขียนใหม่)
+Secrets เพิ่มเติม (ทั้งหมดไม่บังคับ; ตั้งใน GitHub แล้วรัน deploy): `TELEGRAM_BOT_TOKEN`, `QUICK_NOTE_TOKEN`, `GOOGLE_SYNC_TOKEN`, `CLASSROOM_SYNC_TOKEN`, `STUDY_OS_TOKEN`, `MONEY_SERVICE_TOKEN` (สวิตช์ Money OS ปิดอยู่จนกว่าจะเปิด: [docs/money-os.md](docs/money-os.md)) — ตรวจรูปแบบใน `deploy.yml` ก่อน `wrangler secret put`. ตารางใหม่: `0013_telegram.sql`, `0014_google_feed.sql`, `0015_digest_cache.sql` (เพิ่มอย่างเดียว; สรุป AI เก็บไว้ใช้ซ้ำ 30 นาที ปุ่ม Refresh เขียนใหม่)
 
 ## ทดสอบในเครื่อง
 

@@ -45,14 +45,16 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
   const fresh = () => { const t = ++ticket; return () => t === ticket && !isLocked(); };
 
   // ---------- Tabs ----------
+  // Skincare lives under Habits (one tab); old links to "skin" open Habits and scroll to it.
   function setTab(t) {
+    const toSkin = t === "skin"; if (toSkin) t = "habits";
     tab = t;
     document.querySelectorAll("#lifeTabs [data-life-tab]").forEach((b) => { const on = b.dataset.lifeTab === t; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
-    document.querySelectorAll(".life-panel").forEach((p) => (p.hidden = p.id !== `life-${t}`));
-    return load();
+    document.querySelectorAll(".life-panel").forEach((p) => (p.hidden = p.id !== `life-${t}` && p.dataset.with !== t));
+    return load().then(() => { if (toSkin) $("#life-skin")?.scrollIntoView?.({ block: "start" }); });
   }
   $("#lifeTabs").addEventListener("click", (e) => { const b = e.target.closest?.("[data-life-tab]"); if (b) setTab(b.dataset.lifeTab).catch(fail); });
-  const load = () => ({ habits: loadHabits, journal: loadJournal, goals: loadGoals, skin: loadSkin }[tab])();
+  const load = () => ({ habits: loadHabits, journal: loadJournal, goals: loadGoals, }[tab])();
 
   // ---------- Habits ----------
   function renderHabits(d) {
@@ -74,7 +76,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
       + h.days.map((day, i) => `<i class="h${lvl(h.counts[i])}" title="${esc(fmtDay(day))}: ${h.counts[i]} of ${h.total}"${i === 0 ? ` style="grid-row:${pad + 1}"` : ""}></i>`).join("")
       + `</div><p class="note">${active} active days · darker = more habits done</p>`;
   }
-  async function loadHabits() { const ok = fresh(); const d = await api("/api/habits"); if (ok()) renderHabits(d); }
+  async function loadHabits() { const ok = fresh(); const [d, k] = await Promise.all([api("/api/habits"), api("/api/skin")]); if (!ok()) return; renderHabits(d); skin = k; renderSkin(); }
   $("#habitForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const name = $("#habitName").value.trim(); if (!name) return;
     try { renderHabits(await api("/api/habits", { method: "POST", body: { name } })); $("#habitName").value = ""; } catch (err) { fail(err); }

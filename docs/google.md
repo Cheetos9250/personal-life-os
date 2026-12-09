@@ -41,7 +41,7 @@ Turn it off: set it back to `false`. To remove everything it made, delete the "S
 
 ## Check
 ```bash
-curl -X POST https://personal-life-os.kasidit09022550.workers.dev/api/google-sync \
+curl -X POST https://personal-life-os.<your-subdomain>.workers.dev/api/google-sync \
   -H "Authorization: Bearer $GOOGLE_SYNC_TOKEN" -H "content-type: application/json" \
   -d '{"events":[],"mail":[]}'   # {"ok":true,"events":0,"mail":0}
 ```

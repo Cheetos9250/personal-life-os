@@ -2,7 +2,8 @@
 // you press "Connect" in Settings. Nothing here reads your messages except the one-time link step.
 import { buildDigest, reviewPrompt } from "./digest.js";
 import { planSummary } from "./plan.js";
-import { studyFeed, fetchStudyDigest, studyProgressText } from "./studyos.js";
+import { moneySummary } from "./moneyos.js";
+import { studyFeed, fetchStudyDigest, studyProgressText, activeDigest } from "./studyos.js";
 import { addDays } from "./life.js";
 import { webhookSecret } from "./telegram-bot.js";
 import { googleView } from "./googlefeed.js";
@@ -46,7 +47,7 @@ const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFracti
 /** Things that are due and have not been announced yet. Each has a key that is unique per item and due date. */
 export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {}) {
   const out = [];
-  const plan = await planSummary(db, email, clock.day);
+  const plan = await planSummary(db, email, clock.day, { money: await moneySummary(env) });
   for (const b of plan.today.bills_due) {
     const stage = b.state === "overdue" ? "overdue" : b.days_left === 0 ? "today" : "soon";
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
@@ -73,7 +74,11 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
  */
 export async function digestMessage(env, db, email, kind, { today, ctx, fetchImpl = fetch, cacheMinutes = 0 } = {}) {
   const parts = [`${HEAD[kind]}\n${(await buildDigest(env, db, email, kind, { today, ctx, fetchImpl, cacheMinutes })).text}`];
-  if (kind !== "evening") { const study = studyProgressText(await fetchStudyDigest(env, fetchImpl).catch(() => null)); if (study) parts.push(study); }
+  if (kind !== "evening") {
+    let exams = []; try { exams = (await studyFeed(env, email, ctx, fetchImpl)).exams || []; } catch { /* no filter */ }
+    const day = today || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const study = studyProgressText(activeDigest(await fetchStudyDigest(env, fetchImpl).catch(() => null), exams, day)); if (study) parts.push(study);
+  }
   if (kind === "week") parts.push(reviewPrompt());
   return parts.join("\n\n");
 }
@@ -162,7 +167,7 @@ export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
       if (/webhook/i.test(e.reason || "")) return err(400, "replies_on", "Turn off bot replies first, connect again, then turn them back on.");
       return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`);
     }
-    const chats = new Map(), codeRe = new RegExp(`(^|\\D)${code}(\\D|$)`);
+    const chats = new Map(), codeRe = new RegExp(`^\\s*(/start\\s+)?${code}\\s*$`); // the whole message, so one message cannot try many codes
     for (const u of updates) { const m = u.message; if (m?.chat?.type === "private" && codeRe.test(String(m.text || ""))) chats.set(String(m.chat.id), m.chat); }
     if (!chats.size) return J({ error: "send_code", code, message: `Send the code ${code} to your bot in Telegram (within 10 minutes), then press Connect again.` }, 400);
     if (chats.size > 1) return err(400, "several_chats", "More than one person has messaged the bot. Ask them to stop, or create a new bot, then try again.");

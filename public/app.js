@@ -45,6 +45,11 @@ const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money",
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
 const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
 let view = "today";
+// Set from /api/today when money has moved to Money OS: the Money tab then points there instead.
+let moneyOS = null;
+// Same for clips once they live in Clips OS.
+let clipsOS = null;
+const STUDY_LINK = { href: "https://cheetos9250.github.io/study-os/", text: "Open Study OS" };
 function show(v, lifeTab) {
   if (loginLocked) return;
   view = v;
@@ -53,12 +58,22 @@ function show(v, lifeTab) {
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
+  else if (v === "finance" && moneyOS) {
+    $("#view-placeholder").hidden = false;
+    $("#phText").textContent = "Money now lives in Money OS: spending, slips, balances and bills. Telegram works as before.";
+    Object.assign($("#phLink"), { href: moneyOS.url || "#", textContent: "Open Money OS", hidden: !moneyOS.url });
+  }
   else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "clips" && clipsOS) {
+    $("#view-placeholder").hidden = false;
+    $("#phText").textContent = "Clips now live in Clips OS. Send a video link to the Telegram bot, or open Clips OS.";
+    Object.assign($("#phLink"), { href: clipsOS.url || "#", textContent: "Open Clips OS", hidden: !clipsOS.url });
+  }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); loadStatus(); }
-  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; $("#phLink").hidden = v !== "study"; }
+  else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; Object.assign($("#phLink"), { ...STUDY_LINK, hidden: v !== "study" }); }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
 
@@ -111,6 +126,8 @@ async function loadToday() {
   $("#inboxBanner").hidden = !d.inbox_count;
   $("#inboxText").textContent = `${d.inbox_count} item${d.inbox_count === 1 ? "" : "s"} waiting for review`;
   const n = d.next_action, ev = d.next_event;
+  // Nothing to do and nothing scheduled: hide the card; the schedule and task boxes below already say so (owner, 1 Dec 2026).
+  $("#nextCard").hidden = !n && !ev;
   $("#nextCard").innerHTML = n
     ? `<div class="label">Do this first</div><div class="title">${esc(n.title)}</div><div class="why">${esc(n.reason)}</div>
        <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in ${n.source === "study" ? "Study OS" : "Notion"}</a><span class="why" style="align-self:center">Tick Done in ${n.source === "study" ? "Study OS" : "Notion"} when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
@@ -123,13 +140,15 @@ async function loadToday() {
       ${e.location ? `<div class="meta">${esc(e.location)}</div>` : ""}${(e.inferred_fields || "").includes("end") ? '<div class="meta">End time set automatically</div>' : ""}</span></li>`).join("")
     : `<li><span class="t">—</span><span class="meta">No events today</span></li>`;
   $("#taskCount").textContent = d.tasks.length ? `(${d.tasks.length})` : "";
-  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : "Notion"}">Open ›</a>`;
-  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
+  const notionBtn = (t) => `<a class="btn small quiet ext-open" href="${esc(t.url)}" target="_blank" rel="noopener" aria-label="Open in ${t.source === "study" ? "Study OS" : t.source === "classroom" ? "Google Classroom" : "Notion"}">Open ›</a>`;
+  $("#tasks").innerHTML = d.tasks.map((t) => `<li class="${esc(t.status)}"><div class="body"><div class="name">${esc(t.title)}${t.source === "notion" ? '<span class="pill ai">Notion</span>' : t.source === "classroom" ? '<span class="pill ai">Classroom</span>' : t.source === "study" ? '<span class="pill ai">Study OS</span>' : ""}</div><div class="why">${esc(t.reason)}</div></div>
       ${t.read_only ? notionBtn(t) : t.status === "in_progress" ? `<button class="btn small good" data-act="complete" data-id="${esc(t.id)}">Done</button>` : `<button class="btn small ghost" data-act="start" data-id="${esc(t.id)}">Start</button>`}</li>`).join("")
     || `<li><div class="body"><div class="why">No open tasks</div></div></li>`;
   $("#doneSummary").textContent = `Done today (${d.done_today.length})`;
   $("#doneList").innerHTML = d.done_today.map((t) => `<li>✓ ${esc(t.title)}</li>`).join("");
-  $("#spendToday").textContent = `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
+  moneyOS = d.money_os || null;
+  clipsOS = d.clips_os || null;
+  $("#spendToday").textContent = d.spend_today_thb == null ? "Money: unavailable" : `${thb(d.spend_today_thb)} · ${d.transactions_today} item${d.transactions_today === 1 ? "" : "s"}`;
   summaryUI.loadToday().catch(() => {});
 }
 document.addEventListener("click", async (e) => {
