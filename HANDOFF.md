@@ -12,17 +12,17 @@
 ## สถานะล่าสุด (อัปเดต 1 ธ.ค. 2026)
 > **สถานะรวมทุกระบบอยู่ที่ไฟล์เดียว: `STATUS.md` ใน repo private `second-brain`** — อ่านก่อนเริ่ม และอัปเดตที่นั่นเมื่อจบงาน. ที่นี่เก็บแค่รายละเอียดของ Life OS
 
-**production deploy แล้วถึง #90** (2 ธ.ค.) (Actions "Test and Deploy" บน `main`, 1 ธ.ค.). GitHub Actions กลับมาทำงานแล้ว. repo เป็น **public** (ทุก push รัน secret scan)
+**production deploy แล้วถึง #78** (10 ธ.ค., Actions "Test and Deploy" บน `main`). repo เป็น **public** (ทุก push รัน secret scan)
 - Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ข้ามโพสต์ "Late submission" (#89); สคริปต์ส่งงานเข้า Study OS ได้ด้วย (ไม่บังคับ, #88). Skincare อยู่ใต้แท็บ Habits
 - Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
 - ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
 - หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
-**สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#78 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
+**สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#77 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
-**ความปลอดภัย (#78, ยังไม่ deploy):** Gemini ไม่ได้รับ Journal/Check-in/Skincare/ยอดบัญชี เว้นแต่ตั้ง repo variable `GEMINI_SHARE_PRIVATE=on` (หลัง deploy ต้องวาง `tools/gemini/life-os-doc.gs` ใหม่ใน Apps Script เพื่อล้างแท็บเก่า); ล็อกอินผิดจำกัด 5 ครั้ง/IP เพดานรวม 200; ผูก Telegram ต้องส่งรหัส 6 หลัก; จำกัด AI วันละ 80 ข้อความ / 30 สลิป; ไอเดียเก็บใน Quick Inbox (migration `0017_ideas_into_inbox` รันตอน deploy)
+**ความปลอดภัย (#78, deploy แล้ว 10 ธ.ค.):** Gemini ได้รับ Journal/Check-in/Skincare/ยอดบัญชีเฉพาะเมื่อ repo variable `GEMINI_SHARE_PRIVATE=on` (ตอนนี้ **on** ตามที่เจ้าของเลือก; ลบ variable แล้ว deploy = ซ่อน, และต้องวาง `tools/gemini/life-os-doc.gs` ใหม่ใน Apps Script เพื่อล้างแท็บเก่า); ล็อกอินผิดจำกัด 5 ครั้ง/IP เพดานรวม 200; ผูก Telegram ต้องส่งรหัส 6 หลัก; จำกัด AI วันละ 80 ข้อความ / 30 สลิป; ไอเดียเก็บใน Quick Inbox (migration `0017_ideas_into_inbox` รันแล้ว)
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
 ผลจากการสำรวจระบบทั้งหมด (GitHub + Google Drive) กับผู้ใช้ — ทำทีละ PR และถามผู้ใช้ก่อนเริ่มแต่ละข้อ. ทำแล้ว: ข้อ 3 (#82), ข้อ 4 (#83–#85); ข้อ 1–2 สวิตช์อยู่ใน #91/#90 (merge แล้ว, ปิดไว้)
