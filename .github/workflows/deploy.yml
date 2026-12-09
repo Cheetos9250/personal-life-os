@@ -58,6 +58,7 @@ jobs:
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
       MONEY_OS_URL: ${{ vars.MONEY_OS_URL }}
       CLIPS_OS_URL: ${{ vars.CLIPS_OS_URL }}
+      GEMINI_SHARE_PRIVATE: ${{ vars.GEMINI_SHARE_PRIVATE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -127,6 +128,7 @@ jobs:
           [ -n "$ACCESS_AUD" ] && ARGS="$ARGS --var ACCESS_AUD:$ACCESS_AUD"
           [ -n "$MONEY_OS_URL" ] && ARGS="$ARGS --var MONEY_OS_URL:$MONEY_OS_URL"
           [ -n "$CLIPS_OS_URL" ] && ARGS="$ARGS --var CLIPS_OS_URL:$CLIPS_OS_URL"
+          [ "$GEMINI_SHARE_PRIVATE" = "on" ] && ARGS="$ARGS --var GEMINI_SHARE_PRIVATE:on"
           npx wrangler deploy $ARGS | tee deploy.log
 
       - name: Set secrets (login passphrase, optional paid AI key)

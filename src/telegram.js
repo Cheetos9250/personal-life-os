@@ -135,7 +135,18 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
   return { sent: sent.length };
 }
 
-/** Settings API: status, connect (needs one message sent to the bot first), test, disconnect. */
+/** The open link code for this owner (kept in notify_log as "tglink:<code>"), or a new one. Codes last 10 minutes. */
+export async function linkCode(db, email, now = Date.now()) {
+  const row = await db.prepare("SELECT key FROM notify_log WHERE user_email=? AND key LIKE 'tglink:%' AND sent_at>=? ORDER BY sent_at DESC LIMIT 1")
+    .bind(email, new Date(now - 10 * 60000).toISOString()).first();
+  if (row) return row.key.slice(7);
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  await db.prepare("DELETE FROM notify_log WHERE user_email=? AND key LIKE 'tglink:%'").bind(email).run();
+  await db.prepare("INSERT OR REPLACE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `tglink:${code}`, new Date(now).toISOString()).run();
+  return code;
+}
+
+/** Settings API: status, connect (send the one-time code to the bot first), test, disconnect. */
 export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
   const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   const err = (s, code, message) => J({ error: code, message }, s);
@@ -147,18 +158,22 @@ export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
   if (!p[2] && method === "GET") return J({ configured, linked: !!chat, replies });
   if (!configured) return err(503, "telegram_not_configured", "Telegram isn't set up yet. Add the TELEGRAM_BOT_TOKEN secret and deploy.");
   if (p[2] === "link" && method === "POST") {
+    // One-time 6-digit code (10 minutes): only the chat that sends it to the bot is linked, so a stranger who
+    // happens to message the bot first can never receive your money summaries.
+    const code = await linkCode(db, email);
     let updates;
     try { updates = await tg(env, "getUpdates", { limit: 100, timeout: 0 }, deps.fetch); }
     catch (e) {
       if (/webhook/i.test(e.reason || "")) return err(400, "replies_on", "Turn off bot replies first, connect again, then turn them back on.");
       return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`);
     }
-    const chats = new Map();
-    for (const u of updates) { const m = u.message; if (m?.chat?.type === "private") chats.set(String(m.chat.id), m.chat); }
-    if (!chats.size) return err(400, "no_message", "Send any message to your bot in Telegram first, then press Connect again.");
+    const chats = new Map(), codeRe = new RegExp(`^\\s*(/start\\s+)?${code}\\s*$`); // the whole message, so one message cannot try many codes
+    for (const u of updates) { const m = u.message; if (m?.chat?.type === "private" && codeRe.test(String(m.text || ""))) chats.set(String(m.chat.id), m.chat); }
+    if (!chats.size) return J({ error: "send_code", code, message: `Send the code ${code} to your bot in Telegram (within 10 minutes), then press Connect again.` }, 400);
     if (chats.size > 1) return err(400, "several_chats", "More than one person has messaged the bot. Ask them to stop, or create a new bot, then try again.");
     const id = [...chats.keys()][0];
     await db.prepare("INSERT INTO telegram_link (user_email,chat_id,linked_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET chat_id=excluded.chat_id, linked_at=excluded.linked_at").bind(email, id, new Date().toISOString()).run();
+    await db.prepare("DELETE FROM notify_log WHERE user_email=? AND key LIKE 'tglink:%'").bind(email).run();
     try { await tgSend(env, id, "✅ Life OS is connected. You'll get a morning plan (~07:00), an evening review (~21:00), a weekly review on Sundays and reminders when something is due.", deps.fetch); } catch { /* linked anyway */ }
     return J({ configured, linked: true });
   }

@@ -1,8 +1,9 @@
 // D1-backed store. Every query is scoped to the signed-in user's email (no cross-account reads).
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
-const PREFIX = { transaction: "txn", task: "tsk", event: "evt", idea: "idea" };
-const TABLE = { txn: "transactions", tsk: "tasks", evt: "events", idea: "ideas" };
+// Ideas go to the Quick Inbox (ibx_…) since 2026-11-28; old idea_… rows stay readable in the ideas table.
+const PREFIX = { transaction: "txn", task: "tsk", event: "evt", idea: "ibx" };
+const TABLE = { txn: "transactions", tsk: "tasks", evt: "events", idea: "ideas", ibx: "inbox_notes" };
 export const tableFor = (id) => TABLE[String(id).split("_")[0]];
 const toSatang = (a) => Math.round(Number(a) * 100);
 
@@ -53,8 +54,8 @@ export function d1Store(db, email) {
         await db.prepare('INSERT INTO events (id,user_email,title,start,"end",schedule_type,location,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
           .bind(id, email, d.title, d.start, d.end, d.schedule_type || "fixed", d.location || null, d.source_capture_id || null, d.created_by, inf, t, t).run();
       else if (type === "idea")
-        await db.prepare("INSERT INTO ideas (id,user_email,text,tags,source_capture_id,created_by,inferred_fields,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
-          .bind(id, email, d.text, JSON.stringify(d.tags || []), d.source_capture_id || null, d.created_by, inf, t, t).run();
+        await db.prepare("INSERT INTO inbox_notes (id,user_email,text,created_at,created_by,updated_at,source_capture_id) VALUES (?,?,?,?,?,?,?)")
+          .bind(id, email, String(d.text || d.title || "").slice(0, 2000), t, d.created_by, t, d.source_capture_id || null).run();
       await log(d.created_by === "user" ? "user" : "ai", "create", type, id, d.source_capture_id, null);
       return id;
     },

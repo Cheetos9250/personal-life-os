@@ -12,6 +12,8 @@ Same pattern as Study OS. Gemini never gets a key that can change anything.
 
 All four endpoints need the secret `GEMINI_READ_TOKEN`, sent as `Authorization: Bearer <token>` or in the MCP path. Without it they answer 503 (not set up) or 401. They only read.
 
+**Private sections are off by default.** Journal, daily check-ins (sleep, mood), skincare and account balances are left out of the summary, the export and every MCP tool, so a leaked token cannot reveal them. To share them with Gemini anyway, set the Worker variable `GEMINI_SHARE_PRIVATE=on` (GitHub repository variable, then redeploy). The Apps Script wipes those tabs in the Sheet when they stop coming.
+
 ## Setup (owner, once)
 
 1. Make a random token of 40+ letters and digits, e.g. with a password manager. Keep it private and never paste it into a chat.

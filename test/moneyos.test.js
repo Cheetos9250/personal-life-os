@@ -138,7 +138,9 @@ test("on: Today, summary, reminders and the digest read money from Money OS; dow
 
 test("on: Gemini overview takes money from Money OS", async () => {
   const db = makeD1(), e = envOn(db);
-  const md = await overview(db, ME, Date.now(), remoteMoneySource(e));
+  const hidden = await overview(db, ME, Date.now(), remoteMoneySource(e));
+  assert.doesNotMatch(hidden, /4,567/, "balances stay private by default, from Money OS too");
+  const md = await overview(db, ME, Date.now(), remoteMoneySource(e), true);
   assert.match(md, /Spent ฿321 · Received ฿1,000/);
   assert.match(md, /groceries/);
   assert.match(md, /Cash \(cash\): ฿4,567/);

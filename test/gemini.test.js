@@ -37,7 +37,8 @@ test("gemini endpoints refuse without a valid token, and when not configured", a
 });
 
 test("summary and export show money, clips and balances without writing", async () => {
-  const { db, e, day } = await seed();
+  const { db, e: e0, day } = await seed();
+  const e = { ...e0, GEMINI_SHARE_PRIVATE: "on" }; // owner opted in to sharing private sections
   const before = db.raw.prepare("SELECT COUNT(*) n FROM transactions").get().n;
   const s = await gem(e, "GET", "/gemini/summary");
   assert.equal(s.status, 200);
@@ -48,7 +49,7 @@ test("summary and export show money, clips and balances without writing", async 
   assert.match(md, /Save 3000 a month/);
   assert.match(md, /Split money into three pots\./);
   const x = await (await gem(e, "GET", "/gemini/export")).json();
-  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Ideas", "Habits", "Journal", "Goals", "Skincare", "Products", "Inbox", "Projects", "Board", "Bills", "Checkins"]);
+  assert.deepEqual(Object.keys(x.sheets), ["Summary", "Transactions", "Clips", "Tasks", "Events", "Balances", "Habits", "Journal", "Goals", "Skincare", "Products", "Inbox", "Projects", "Board", "Bills", "Checkins"]);
   assert.equal(x.sheets.Transactions.length, 3);
   assert.ok(x.sheets.Transactions.some((r) => r.slice(0, 4).join() === [day, "expense", "120", "Skincare"].join()));
   assert.ok(x.sheets.Transactions.some((r) => r[3] === "Salary" && r[2] === "15000"));
@@ -104,7 +105,8 @@ test("clip summary: Gemini watches YouTube links when GEMINI_API_KEY is set, els
 });
 
 test("gemini sees habits, journal, goals and skincare, but never skin photo data", async () => {
-  const { db, e } = await seed();
+  const { db, e: e0 } = await seed();
+  const e = { ...e0, GEMINI_SHARE_PRIVATE: "on" }; // owner opted in to sharing private sections
   const h = await api(e, "POST", "/api/habits", { name: "Drink water" });
   await api(e, "POST", `/api/habits/${h.body.habits[0].id}/check`, {});
   await api(e, "POST", "/api/journal", { text: "Calm day after the walk", mood: 4 });
