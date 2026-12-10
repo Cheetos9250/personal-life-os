@@ -72,7 +72,7 @@ export async function readSlip(env, img, categories, fetchImpl = fetch, now = ne
   if (!raw) throw Object.assign(new Error("bad json"), { reason: "schema_invalid" });
   const amount = typeof raw.amount === "number" ? raw.amount
     : /^\d[\d,]*(\.\d{1,2})?$/.test(String(raw.amount ?? "").trim()) ? Number(String(raw.amount).replace(/,/g, "")) : null;
-  const okAmount = amount > 0 && amount < 1e6 && Math.round(amount * 100) === amount * 100;
+  const okAmount = amount > 0 && amount < 1e6 && Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6;
   const date = slipDate(raw, now);
   const str = (v, n = 80) => (v == null || v === "" ? null : String(v).slice(0, n));
   const to = str(raw.to_name), memo = str(raw.memo, 120);
