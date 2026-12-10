@@ -26,7 +26,7 @@ export function validateExtraction(x, rawText = "", categories = null) {
     if (it.type === "transaction") {
       if (!["expense", "income"].includes(d.direction)) issues.push("direction");
       if (d.amount == null) missing.push("amount");
-      else if (typeof d.amount !== "number" || !(d.amount > 0) || d.amount >= 1e6 || Math.round(d.amount * 100) !== d.amount * 100) issues.push("amount invalid");
+      else if (typeof d.amount !== "number" || !(d.amount > 0) || d.amount >= 1e6 || Math.abs(d.amount * 100 - Math.round(d.amount * 100)) > 1e-6) issues.push("amount invalid");
       else if (!amountInEvidence(d.amount, it.evidence_span, rawText)) issues.push("amount_not_in_source");
       if (d.currency && d.currency !== "THB") issues.push("currency must be THB");
       if (categories?.length) d.category = toUserCategory(d.category, categories);
