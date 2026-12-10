@@ -108,7 +108,8 @@ export async function handleLifeApi(db, email, method, p, body, url, log = async
     if (!p[2] && method === "GET") {
       const q = text(url.searchParams.get("q"), 100);
       let sql = "SELECT * FROM journal_entries WHERE user_email=? AND deleted_at IS NULL"; const args = [email];
-      if (q) { sql += " AND text LIKE ? ESCAPE '\\'"; args.push(`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`); }
+      // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, which is only 16 Thai letters.
+      if (q) { sql += " AND instr(lower(text), lower(?)) > 0"; args.push(q); }
       const rows = await all(`${sql} ORDER BY day DESC, created_at DESC LIMIT 100`, ...args);
       return J({ today, entries: rows.map(view) });
     }

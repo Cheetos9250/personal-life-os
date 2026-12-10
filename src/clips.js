@@ -39,7 +39,7 @@ export function cleanUrl(input) {
 export const firstUrl = (text) => (String(text || "").match(/https?:\/\/[^\s<>"']+/) || [null])[0];
 
 const decode = (s) => String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).trim();
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(x[0-9a-f]+|\d+);/gi, (all, n) => { const c = Number(/^x/i.test(n) ? "0" + n : n); return c <= 0x10ffff ? String.fromCodePoint(c) : all; }).trim();
 function meta(html, name) {
   const re = new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]*>`, "i");
   const tag = html.match(re)?.[0];
@@ -146,9 +146,10 @@ export async function handleClipsApi(db, email, env, method, p, body, url, deps 
     if (PLATFORMS.includes(platform)) { sql += " AND platform=?"; args.push(platform); }
     if (["new", "done"].includes(status)) { sql += " AND status=?"; args.push(status); }
     if (q) {
-      const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      sql += " AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR caption LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\')";
-      args.push(like, like, like, like, like, like);
+      // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, which is only 16 Thai letters.
+      const cols = ["title", "summary", "note", "tags", "caption", "topic"];
+      sql += ` AND (${cols.map((c) => `instr(lower(${c}), lower(?)) > 0`).join(" OR ")})`;
+      args.push(...cols.map(() => q));
     }
     const rows = (await db.prepare(`${sql} ORDER BY created_at DESC LIMIT 200`).bind(...args).all()).results;
     const counts = (await db.prepare("SELECT status, COUNT(*) AS n FROM clips WHERE user_email=? AND deleted_at IS NULL GROUP BY status").bind(email).all()).results;
