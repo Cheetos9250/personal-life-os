@@ -519,7 +519,7 @@ figcaption .btn.small { min-height: 28px; padding: 2px 6px; }
   --bezel: #ffffff; --bezel-ink: #1c1f2b; --bezel-mute: #6b7084; --bezel-line: #e3e8f1;
   --panel: #f5f7fb; --panel-2: #eaeef6; --text: #1c1f2b; --muted: #6b7084;
   --ink: #1c1f2b; --paper: #ffffff; --line-soft: #e3e8f1; --dot: transparent; --dots: none;
-  --bw: 1px; --r: 22px; --acc: #ec4899; --acc-ink: #ffffff; --hero-g: linear-gradient(140deg, #e0efff, #fde4f0);
+  --bw: 1px; --r: 22px; --acc: #d6246e; --acc-ink: #ffffff; --hero-g: linear-gradient(140deg, #e0efff, #fde4f0);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:root:not([data-theme="light"]) {
