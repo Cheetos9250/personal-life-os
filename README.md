@@ -114,3 +114,5 @@ npm run dev                   # http://localhost:8787 (โหมด dev ใช�
 ## Gemini (read-only)
 
 Gemini can read your data and the app's code through Google Drive Docs, the same way as Study OS. Setup: [docs/gemini.md](docs/gemini.md).
+
+App icon: Fluent Emoji 3D (Microsoft, MIT License) https://github.com/microsoft/fluentui-emoji
