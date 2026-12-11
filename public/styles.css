@@ -192,6 +192,8 @@ main { padding: max(12px, env(safe-area-inset-top)) 16px 120px; max-width: 1180p
 .login-card p { margin: 0; color: var(--muted); font-weight: 700; }
 .login-card input[type=password] { padding: 12px; border: var(--bw) solid var(--ink); border-radius: var(--r); font-size: 16px; background: transparent; }
 .login-card .row { text-align: left; }
+.gbtn { display: flex; justify-content: center; }
+.gbtn:empty { display: none; }
 .login-err { font-weight: 800; font-size: 14px; min-height: 18px; }
 
 /* Account balances: recorded snapshots only, never inferred */

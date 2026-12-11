@@ -1,4 +1,5 @@
 // Personal Life OS — Phase 1 Worker (API + static PWA).
+import { googleAllowed, googleClientId } from "./google.js";
 import { authenticate } from "./auth.js";
 import { passphraseConfigured, passphraseMatches, makeSession, readSession,
   registerSession, revokeSession, revokeAllSessions, setCookie, clearCookie, loginBlocked, recordAttempt } from "./session.js";
@@ -81,6 +82,7 @@ export default {
 };
 
 export async function handleApi(request, env, url, deps = {}) {
+  if (url.pathname === "/api/google-client" && request.method === "GET") return J({ clientId: passphraseConfigured(env) ? googleClientId(env) : "" });
   // ---- Login / logout (passphrase mode) ----
   if (url.pathname === "/api/login" && request.method === "POST") {
     if (request.headers.get("x-requested-with") !== "plos") return err(403, "csrf", "missing header");
@@ -88,9 +90,9 @@ export async function handleApi(request, env, url, deps = {}) {
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     if (await loginBlocked(env.DB, ip)) return err(429, "too_many_attempts", "Too many wrong attempts. Try again in 15 minutes.");
     const body = await request.json().catch(() => ({}));
-    const ok = await passphraseMatches(env, body.passphrase);
+    const ok = body.credential ? await googleAllowed(env, body.credential, deps.fetch) : await passphraseMatches(env, body.passphrase);
     await recordAttempt(env.DB, ip, ok);
-    if (!ok) return err(401, "wrong_passphrase", "Wrong passphrase.");
+    if (!ok) return body.credential ? err(401, "wrong_account", "This Google account is not allowed.") : err(401, "wrong_passphrase", "Wrong passphrase.");
     // Fail safe: public computer mode unless explicitly opting into personal.
     const publicDevice = body.public_device !== false;
     const s = await makeSession(env, undefined, 30, { publicDevice });

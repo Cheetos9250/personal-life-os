@@ -96,6 +96,7 @@ npm run dev                   # http://localhost:8787 (โหมด dev ใช�
 5. **Deploy ครั้งแรก:** Actions → Test and Deploy → Run workflow
    ได้ URL `https://personal-life-os.<subdomain>.workers.dev` — ตอนนี้ API จะตอบ 503 ทุกคำขอ (ปลอดภัย เพราะยังไม่ได้ตั้ง Login)
 6. **ตั้งรหัสผ่านของแอป (แบบไม่ต้องใช้บัตร):** Secrets → `APP_PASSPHRASE` อย่างน้อย 12 ตัวอักษร → Run workflow
+   - ปุ่ม Sign in with Google (ไม่บังคับ): Secret `GOOGLE_ALLOWED_EMAIL` + เพิ่มที่อยู่เว็บใน Google OAuth client ช่อง Authorized JavaScript origins แล้ว Run workflow อีกรอบ
    (ทางเลือก) **Cloudflare Access:** Workers & Pages → personal-life-os → Settings → Domains & Routes → workers.dev → เปิด **Cloudflare Access**
    ตั้ง policy ให้เข้าได้เฉพาะอีเมลของคุณ แล้วคัดลอก **AUD tag** และ **team domain** (`<team>.cloudflareaccess.com`)
 7. **ใส่ Variables ใน GitHub:** แท็บ *Variables* → `ALLOWED_EMAIL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` → Run workflow อีกครั้ง
