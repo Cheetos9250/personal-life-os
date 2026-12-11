@@ -85,28 +85,28 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
           <button type="button" class="btn small quiet" data-project-act="delete">Delete</button></div></li>`; }).join("")
       || `<li class="empty">No projects yet. A project groups tasks toward one result, e.g. "Portfolio website".</li>`;
   }
-  async function load() { const ok = fresh(); const d = await api("/api/plan"); if (ok()) { plan = d; render(); } }
+  async function load() { const ok = fresh(); const d = await api("api/plan"); if (ok()) { plan = d; render(); } }
   const send = async (path, method, body) => { const ok = fresh(); const d = await api(path, { method, body }); if (ok()) { plan = d; render(); } return d; };
 
   $("#planInboxForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const v = $("#planInboxText").value.trim(); if (!v) return;
-    try { await send("/api/plan/inbox", "POST", { text: v }); $("#planInboxText").value = ""; toast("Kept in Inbox"); } catch (err) { fail(err); }
+    try { await send("api/plan/inbox", "POST", { text: v }); $("#planInboxText").value = ""; toast("Kept in Inbox"); } catch (err) { fail(err); }
   });
   $("#planInbox").addEventListener("click", async (e) => {
     const b = e.target.closest?.("[data-note-act]"); if (!b) return;
     const id = encodeURIComponent(b.closest("[data-note]").dataset.note), a = b.dataset.noteAct;
     b.disabled = true;
     try {
-      if (a === "stage") { const i = STAGES.indexOf(b.dataset.stage); await send(`/api/plan/inbox/${id}/stage`, "POST", { stage: STAGES[(i + 1) % STAGES.length] }); }
-      else if (a === "task") { await send(`/api/plan/inbox/${id}/task`, "POST", { project_id: filter || null }); toast("Moved to Backlog"); }
-      else if (a === "done") await send(`/api/plan/inbox/${id}/done`, "POST", {});
-      else await send(`/api/plan/inbox/${id}`, "DELETE", {});
+      if (a === "stage") { const i = STAGES.indexOf(b.dataset.stage); await send(`api/plan/inbox/${id}/stage`, "POST", { stage: STAGES[(i + 1) % STAGES.length] }); }
+      else if (a === "task") { await send(`api/plan/inbox/${id}/task`, "POST", { project_id: filter || null }); toast("Moved to Backlog"); }
+      else if (a === "done") await send(`api/plan/inbox/${id}/done`, "POST", {});
+      else await send(`api/plan/inbox/${id}`, "DELETE", {});
     } catch (err) { fail(err); b.disabled = false; }
   });
   $("#planTaskForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const title = $("#planTaskTitle").value.trim(); if (!title) return;
     try {
-      await send("/api/plan/tasks", "POST", { title, column: col === "done" ? "backlog" : col, project_id: $("#planTaskProject").value || null, due: $("#planTaskDue").value || null });
+      await send("api/plan/tasks", "POST", { title, column: col === "done" ? "backlog" : col, project_id: $("#planTaskProject").value || null, due: $("#planTaskDue").value || null });
       $("#planTaskTitle").value = ""; $("#planTaskDue").value = "";
     } catch (err) { fail(err); }
   });
@@ -117,7 +117,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     const id = li.dataset.task, mv = e.target.closest("[data-move]");
     if (mv) {
       mv.disabled = true;
-      try { await send(`/api/plan/tasks/${encodeURIComponent(id)}`, "PATCH", { column: mv.dataset.move }); if (mv.dataset.move === "done") toast("Done. Nice work."); }
+      try { await send(`api/plan/tasks/${encodeURIComponent(id)}`, "PATCH", { column: mv.dataset.move }); if (mv.dataset.move === "done") toast("Done. Nice work."); }
       catch (err) { fail(err); mv.disabled = false; }
     } else if (e.target.closest("[data-edit]")) { editing = editing === id ? null : id; render(); }
     else if (e.target.closest("[data-edit-cancel]")) { editing = null; render(); }
@@ -125,25 +125,25 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   $("#planBoard").addEventListener("submit", async (e) => {
     const f = e.target.closest?.("[data-edit-form]"); if (!f) return; e.preventDefault();
     const id = f.closest("[data-task]").dataset.task, v = (n) => f.elements[n].value;
-    try { editing = null; await send(`/api/plan/tasks/${encodeURIComponent(id)}`, "PATCH", { title: v("title"), due: v("due") || null, priority: v("priority"), project_id: v("project_id") || null, goal_id: v("goal_id") || null }); }
+    try { editing = null; await send(`api/plan/tasks/${encodeURIComponent(id)}`, "PATCH", { title: v("title"), due: v("due") || null, priority: v("priority"), project_id: v("project_id") || null, goal_id: v("goal_id") || null }); }
     catch (err) { fail(err); }
   });
   $("#planStudy").addEventListener("click", async (e) => {
     const b = e.target.closest?.("[data-study-refresh]"); if (!b) return;
     b.disabled = true;
-    try { const d = await send("/api/plan/study/refresh", "POST", {}); toast(d.refresh?.ok ? "Study OS updated" : "Could not reach Study OS. Showing the last copy."); }
+    try { const d = await send("api/plan/study/refresh", "POST", {}); toast(d.refresh?.ok ? "Study OS updated" : "Could not reach Study OS. Showing the last copy."); }
     catch (err) { fail(err); b.disabled = false; }
   });
   $("#planProjectForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const name = $("#planProjectName").value.trim(); if (!name) return;
-    try { await send("/api/plan/projects", "POST", { name, goal_id: $("#planProjectGoal").value || null }); $("#planProjectName").value = ""; } catch (err) { fail(err); }
+    try { await send("api/plan/projects", "POST", { name, goal_id: $("#planProjectGoal").value || null }); $("#planProjectName").value = ""; } catch (err) { fail(err); }
   });
   $("#planProjects").addEventListener("click", async (e) => {
     const b = e.target.closest?.("[data-project-act]"); if (!b) return;
     const id = encodeURIComponent(b.closest("[data-project]").dataset.project), a = b.dataset.projectAct;
     try {
-      if (a === "delete") { if (!confirm("Delete this project? Its tasks are kept, just without a project.")) return; await send(`/api/plan/projects/${id}`, "DELETE", { confirm: true }); }
-      else await send(`/api/plan/projects/${id}`, "PATCH", { status: a });
+      if (a === "delete") { if (!confirm("Delete this project? Its tasks are kept, just without a project.")) return; await send(`api/plan/projects/${id}`, "DELETE", { confirm: true }); }
+      else await send(`api/plan/projects/${id}`, "PATCH", { status: a });
     } catch (err) { fail(err); }
   });
 
@@ -161,9 +161,9 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     const sel = $("#billCategory"), cur = sel.value;
     sel.innerHTML = bills.categories.map((c) => `<option ${c === (cur || (bills.categories.includes("Bills") ? "Bills" : "Other")) ? "selected" : ""}>${esc(c)}</option>`).join("");
   }
-  async function loadBills() { const t = ++billTicket; const d = await api("/api/bills"); if (t === billTicket && !isLocked()) { bills = d; renderBills(); } return d; }
+  async function loadBills() { const t = ++billTicket; const d = await api("api/bills"); if (t === billTicket && !isLocked()) { bills = d; renderBills(); } return d; }
   async function billAction(id, act, due, amount) {
-    const path = `/api/bills/${encodeURIComponent(id)}`;
+    const path = `api/bills/${encodeURIComponent(id)}`;
     if (act === "pay") return api(`${path}/pay`, { method: "POST", body: amount ? { due, amount } : { due } });
     if (act === "skip") return api(`${path}/skip`, { method: "POST", body: { due } });
     if (act === "delete") return api(path, { method: "DELETE", body: { confirm: true } });
@@ -174,7 +174,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   $("#billForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      bills = await api("/api/bills", { method: "POST", body: { name: $("#billName").value, amount: $("#billAmount").value, cycle: $("#billCycle").value,
+      bills = await api("api/bills", { method: "POST", body: { name: $("#billName").value, amount: $("#billAmount").value, cycle: $("#billCycle").value,
         next_due: $("#billDue").value, remind_days: Number($("#billRemind").value), category: $("#billCategory").value } });
       renderBills(); for (const id of ["billName", "billAmount", "billDue"]) $(`#${id}`).value = "";
       toast("Bill added. You'll see it on Today before it's due.");
@@ -216,7 +216,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   let ckSave = Promise.resolve();
   async function saveCk(patch) {
     Object.assign(ck, patch); renderCheckin();
-    ckSave = ckSave.then(async () => { const d = await api("/api/checkin", { method: "PUT", body: patch }); ck = { ...d.today_checkin }; renderCheckin(); }).catch(fail);
+    ckSave = ckSave.then(async () => { const d = await api("api/checkin", { method: "PUT", body: patch }); ck = { ...d.today_checkin }; renderCheckin(); }).catch(fail);
     return ckSave;
   }
   $("#ckPart").addEventListener("click", (e) => { const b = e.target.closest?.("[data-part]"); if (b) { part = b.dataset.part; renderCheckin(); } });

@@ -105,7 +105,7 @@ function notionLastImport(s) {
 
 async function loadToday() {
   let d;
-  try { d = await api("/api/today"); } catch (e) {
+  try { d = await api("api/today"); } catch (e) {
     if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">Could not load: ${esc(e.message)}</div>`;
     return;
   }
@@ -154,7 +154,7 @@ async function loadToday() {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   b.disabled = true;
-  try { await api(`/api/tasks/${b.dataset.id}/action`, { method: "POST", body: { action: b.dataset.act } }); loadToday(); }
+  try { await api(`api/tasks/${b.dataset.id}/action`, { method: "POST", body: { action: b.dataset.act } }); loadToday(); }
   catch (err) { toast(`Failed: ${err.message}`); b.disabled = false; }
 });
 $("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
@@ -169,7 +169,7 @@ $("#finList").addEventListener("click", async (event) => {
   if (!confirm(`Delete ${description} from your money history?\nA record of the delete is kept. This does not touch your real bank balance.`)) return;
   button.disabled = true;
   try {
-    await api(`/api/records/${encodeURIComponent(button.dataset.deleteTxn)}`, { method: "DELETE", body: { confirm: true } });
+    await api(`api/records/${encodeURIComponent(button.dataset.deleteTxn)}`, { method: "DELETE", body: { confirm: true } });
     await loadFinance();
     if (view === "today") loadToday();
     toast("Deleted from your money records");
@@ -181,21 +181,21 @@ $("#finList").addEventListener("click", async (event) => {
 
 // ---------- More ----------
 async function loadMore() {
-  const s = await api("/api/settings");
+  const s = await api("api/settings");
   moneyUI.renderCategories(s.categories || []);
   $("#setStop").checked = !!s.emergencyStop; $("#setLimit").value = s.autoSaveExpenseLimitTHB; $("#setUndo").value = s.undoSeconds; $("#setEvMin").value = s.defaultEventMinutes;
-  const ns = await api("/api/notion/status").catch(() => null);
+  const ns = await api("api/notion/status").catch(() => null);
   $("#notionStatus").textContent = !ns?.configured ? "Not connected" :
     notionLastImport(ns) + (ns.last_error === "notion_suspicious_drop" ?
       " · tasks dropped sharply; re-checking before hiding old ones" :
       ns.last_error ? " · sync problem; check permissions or the connection" : "") +
       (ns.open_count != null ? " · latest task count " + ns.open_count : "");
   $("#notionSync").hidden = !ns?.configured;
-  const a = await api("/api/activity");
+  const a = await api("api/activity");
   $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("en-GB"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
 }
 $("#saveSettings").addEventListener("click", async () => {
-  const s = await api("/api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
+  const s = await api("api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
   $("#stopBadge").hidden = !s.emergencyStop; toast("Settings saved"); loadMore();
 });
 
@@ -297,7 +297,7 @@ async function send(job, box) {
   }
   box.innerHTML = `<div class="msg-ai">Reading your message…</div>`;
   try {
-    const r = await api("/api/captures", { method: "POST", body: job });
+    const r = await api("api/captures", { method: "POST", body: job });
     renderResult(r, box);
     pendingQueue.remove(job.idempotency_key);
     updatePendingUI();
@@ -337,7 +337,7 @@ $("#retryPending").addEventListener("click", () => { manualRetryRequired = false
 async function finishPendingLogout() {
   if (!logoutPending || !navigator.onLine) return;
   try {
-    const response = await fetch(logoutAllPending ? "/api/logout-all" : "/api/logout", {
+    const response = await fetch(logoutAllPending ? "api/logout-all" : "api/logout", {
       method: "POST", headers: { "x-requested-with": "plos" },
     });
     if (response.ok) {
@@ -399,7 +399,7 @@ function addUndo(card, it) {
     b.textContent = `Undo (${left})`; setTimeout(tick, 500);
   };
   b.onclick = async () => {
-    try { await api("/api/undo", { method: "POST", body: { record_id: it.record_id } }); card.querySelector(".status").className = "status s-undone"; card.querySelector(".status").textContent = STATUS.undone; acts.remove(); if (view === "today") loadToday(); }
+    try { await api("api/undo", { method: "POST", body: { record_id: it.record_id } }); card.querySelector(".status").className = "status s-undone"; card.querySelector(".status").textContent = STATUS.undone; acts.remove(); if (view === "today") loadToday(); }
     catch (e) { toast(e.message); }
   };
   tick();
@@ -437,10 +437,10 @@ function addPendingControls(card, p) {
       const dur = new Date(p.data.end) - new Date(p.data.start || p.data.end);
       if (dur > 0) data.end = new Date(new Date(data.start).getTime() + dur + 7 * 3600e3).toISOString().slice(0, 19) + "+07:00";
     }
-    try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "confirm", data } }); finish(STATUS.confirmed, "s-saved"); }
+    try { await api(`api/inbox/${p.id}`, { method: "POST", body: { action: "confirm", data } }); finish(STATUS.confirmed, "s-saved"); }
     catch (e) { toast(e.message); }
   };
-  no.onclick = async () => { try { await api(`/api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("Discarded", "s-discarded"); } catch (e) { toast(e.message); } };
+  no.onclick = async () => { try { await api(`api/inbox/${p.id}`, { method: "POST", body: { action: "discard" } }); finish("Discarded", "s-discarded"); } catch (e) { toast(e.message); } };
 }
 function addRereadButton(anchor, n) {
   const b = document.createElement("button"); b.className = "btn small ghost"; b.style.marginLeft = "8px";
@@ -448,7 +448,7 @@ function addRereadButton(anchor, n) {
   b.onclick = async () => {
     b.disabled = true; b.textContent = "AI is re-reading…";
     try {
-      const s = await api("/api/captures/reprocess", { method: "POST", body: {} });
+      const s = await api("api/captures/reprocess", { method: "POST", body: {} });
       toast(s.reread ? `AI re-read ${s.reread} message${s.reread === 1 ? "" : "s"}: saved ${s.saved}, to review ${s.needs_review}` : s.still_failing ? "AI is still unavailable. It will retry at 07:15." : "Nothing to re-read");
       feed.innerHTML = ""; loadInbox(); if (view === "today") loadToday();
     } catch (e) { toast(e.message); b.disabled = false; }
@@ -456,10 +456,10 @@ function addRereadButton(anchor, n) {
   anchor.append(b);
 }
 async function loadInbox() {
-  const d = await api("/api/inbox");
+  const d = await api("api/inbox");
   feed.querySelector(".hint")?.remove();
   const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} to review` : "Nothing to review"; feed.append(h);
-  const u = await api("/api/captures/unread").catch(() => ({ unread: 0 }));
+  const u = await api("api/captures/unread").catch(() => ({ unread: 0 }));
   if (u.unread) addRereadButton(h, u.unread);
   for (const it of d.items) {
     const el = document.createElement("div"); el.innerHTML = resultCard({ type: it.type, status: it.status, reasons: it.reasons, proposed: it.data }, null);
@@ -472,7 +472,7 @@ async function loadInbox() {
 $("#notionSync").addEventListener("click", async () => {
   $("#notionSync").disabled = true;
   try {
-    const r = await api("/api/notion/sync", { method: "POST", body: {} });
+    const r = await api("api/notion/sync", { method: "POST", body: {} });
     toast(r.ok ? (r.warning ? "Imported new tasks; re-checking missing ones before hiding" :
       "Notion synced: " + r.open + " open tasks") :
       r.error === "notion_in_progress" ? "Notion sync already running" : "Notion sync failed. Please try again.");
@@ -500,7 +500,7 @@ let googleAsked = false;
 async function googleButton() {
   if (googleAsked || /; wv\)/.test(navigator.userAgent)) return;
   googleAsked = true;
-  const { clientId } = await fetch("/api/google-client").then((r) => r.json()).catch(() => ({}));
+  const { clientId } = await fetch("api/google-client").then((r) => r.json()).catch(() => ({}));
   if (!clientId) { googleAsked = false; return; }
   const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client?hl=en";
   s.onerror = () => { googleAsked = false; s.remove(); };
@@ -514,7 +514,7 @@ async function googleButton() {
 $("#loginForm").addEventListener("submit", (e) => { e.preventDefault(); return signIn({ passphrase: $("#pass").value }); });
 async function signIn(proof) {
   $("#loginErr").textContent = "";
-  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ ...proof, public_device: $("#publicDevice").checked }) });
+  const res = await fetch("api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ ...proof, public_device: $("#publicDevice").checked }) });
   const d = await res.json().catch(() => ({}));
   if (res.ok) {
     $("#pass").value = "";
@@ -536,7 +536,7 @@ $("#logout").addEventListener("click", async () => {
   logoutPending = true;
   logoutAllPending = false;
   try {
-    const response = await fetch("/api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
+    const response = await fetch("api/logout", { method: "POST", headers: { "x-requested-with": "plos" } });
     if (response.ok) {
       logoutPending = false;
       window.location.reload(); // Cancels any stale page work.
@@ -551,7 +551,7 @@ $("#logoutAll").addEventListener("click", async () => {
   if (!confirm("Sign out on every device?")) return;
   showLogin("logout"); logoutPending = true; logoutAllPending = true;
   try {
-    const response = await fetch("/api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
+    const response = await fetch("api/logout-all", { method: "POST", headers: { "x-requested-with": "plos" } });
     if (response.ok) { logoutPending = false; window.location.reload(); return; }
   } catch { /* Keep UI locked while logout is pending. */ }
   $("#loginErr").textContent = "Could not sign out everywhere. Connect to the internet and try again.";
@@ -561,7 +561,7 @@ $("#logoutAll").addEventListener("click", async () => {
 async function loadTelegram() {
   if (loginLocked) return;
   try {
-    const t = await api("/api/telegram");
+    const t = await api("api/telegram");
     $("#tgText").textContent = !t.configured ? "Not set up yet: add the TELEGRAM_BOT_TOKEN secret and deploy."
       : t.linked ? `Connected. Morning plan ~07:00, evening review ~21:00, weekly review on Sundays, and reminders when something is due.${t.replies ? " Bot replies are on: send the bot a note (lunch 65) or a slip photo and it saves it, with an Undo button." : " Turn on bot replies to send notes and slip photos to the bot."}`
       : "Press Connect to get a 6-digit code, send it to your bot in Telegram, then press Connect again.";
@@ -570,10 +570,10 @@ async function loadTelegram() {
 }
 $("#tgReplies").addEventListener("click", async () => {
   const on = $("#tgReplies").dataset.on === "1";
-  try { await api("/api/telegram/webhook", { method: on ? "DELETE" : "POST" }); toast(on ? "Bot replies off" : "Bot replies on"); } catch (e) { toast(e.message || "Telegram failed"); }
+  try { await api("api/telegram/webhook", { method: on ? "DELETE" : "POST" }); toast(on ? "Bot replies off" : "Bot replies on"); } catch (e) { toast(e.message || "Telegram failed"); }
   loadTelegram();
 });
-for (const [id, path, method, msg] of [["#tgConnect", "/api/telegram/link", "POST", "Telegram connected"], ["#tgTest", "/api/telegram/test", "POST", "Test sent"], ["#tgOff", "/api/telegram/link", "DELETE", "Telegram disconnected"]]) {
+for (const [id, path, method, msg] of [["#tgConnect", "api/telegram/link", "POST", "Telegram connected"], ["#tgTest", "api/telegram/test", "POST", "Test sent"], ["#tgOff", "api/telegram/link", "DELETE", "Telegram disconnected"]]) {
   $(id).addEventListener("click", async () => {
     try { await api(path, { method }); toast(msg); }
     catch (e) {
@@ -590,7 +590,7 @@ async function loadStatus() {
   if (loginLocked) return;
   $("#statusCheck").disabled = true; $("#statusCheck").textContent = "Checking…";
   try {
-    const st = await api("/api/status");
+    const st = await api("api/status");
     $("#statusList").innerHTML = st.items.map((x) => `<li class="status-row ${esc(x.state)}"><span class="dot" aria-hidden="true"></span><span class="status-main"><b>${esc(x.label)}</b><small>${esc(x.detail)}</small></span><span class="status-word">${esc(STATUS_WORD[x.state] || x.state)}</span></li>`).join("");
     $("#statusText").textContent = `${st.overall === "ok" ? "Everything is answering." : st.overall === "warn" ? "Working, but something is late." : "Something is down."} Checked ${new Date(st.checked_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`;
   } catch { $("#statusText").textContent = "Could not run the checks. Try again in a moment."; }
@@ -605,12 +605,12 @@ const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
 const planUI = initPlanUI({ api, esc, thb, toast, isLocked: () => loginLocked });
 const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked, onToday: (t) => planUI.renderToday(t) });
 planUI.onBillPaid(() => { if (view === "finance") loadFinance().catch(quiet); else if (view === "today") summaryUI.loadToday().catch(() => {}); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // Android "Share → Life OS" (Web Share Target) lands on /?url=…&text=…: open the clip library prefilled.
 const shared = new URLSearchParams(window.location.search || "");
 const sharedLink = shared.get("url") || (String(shared.get("text") || "").match(/https?:\/\/\S+/) || [""])[0];
 if (sharedLink) {
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", "./");
   show("clips");
   $("#clipUrl").value = sharedLink;
   $("#clipMsg").textContent = "Tap “Save + summarise” to keep the shared clip";

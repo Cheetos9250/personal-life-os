@@ -16,7 +16,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
   async function history() {
     const account=$("#balanceAccount").value;
     if(!account){$("#balanceHistory").replaceChildren();return;}
-    const d=await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots");
+    const d=await request("api/accounts/"+encodeURIComponent(account)+"/snapshots");
     if($("#balanceAccount").value!==account)return;
     $("#balanceHistory").innerHTML=d.snapshots.length ? d.snapshots.map(s=>
       '<li><span>'+esc(when(s.observed_at))+'</span><b>'+thb(s.balance_thb)+'</b>'+
@@ -25,7 +25,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
   }
 
   async function load() {
-    const d=await request("/api/accounts");
+    const d=await request("api/accounts");
     $("#balanceKnownTotal").textContent=d.known_account_count ? thb(d.known_total_thb) : "No data yet";
     $("#balanceKnownCount").textContent=String(d.known_account_count)+"/"+String(d.account_count);
     const now=$("#moneyNow");
@@ -61,7 +61,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(button.disabled)return;
     button.disabled=true;
     try{
-      const account=await request("/api/accounts",{method:"POST",body:{
+      const account=await request("api/accounts",{method:"POST",body:{
         name:$("#balanceAccountName").value.trim(),kind:$("#balanceAccountKind").value
       }});
       $("#balanceAccountName").value="";
@@ -84,7 +84,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!key)key=crypto.randomUUID(); // keep key after unknown network outcome
     button.disabled=true;
     try {
-      const r=await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots",{
+      const r=await request("api/accounts/"+encodeURIComponent(account)+"/snapshots",{
         method:"POST",body:{amount_thb:amount,confirm:true,idempotency_key:key}
       });
       key=null;
@@ -101,7 +101,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!account||!confirm("Delete this balance entry from Life OS? Your real bank does not change."))return;
     button.disabled=true;
     try{
-      await request("/api/accounts/"+encodeURIComponent(account)+"/snapshots/"+encodeURIComponent(button.dataset.balanceDelete),{
+      await request("api/accounts/"+encodeURIComponent(account)+"/snapshots/"+encodeURIComponent(button.dataset.balanceDelete),{
         method:"DELETE",body:{confirm:true}
       });
       message("Balance entry deleted; an audit record is kept.");
@@ -114,7 +114,7 @@ export function initBalanceUI({api,thb,esc,show,closeCapture,isLocked}) {
     if(!confirm("Archive this account in Life OS? Its history stays in the export, and your real bank account is not closed."))return;
     button.disabled=true;
     try{
-      await request("/api/accounts/"+encodeURIComponent(button.dataset.balanceArchive),{
+      await request("api/accounts/"+encodeURIComponent(button.dataset.balanceArchive),{
         method:"DELETE",body:{confirm:true}
       });
       key=null;message("Account archived. Its history stays in the export.");

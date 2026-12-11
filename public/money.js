@@ -10,7 +10,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
 
   async function load() {
     const ticket = ++loading;
-    const d = await api(`/api/transactions?month=${month}`);
+    const d = await api(`api/transactions?month=${month}`);
     if (ticket !== loading || isLocked()) return;
     categories = d.categories || categories;
     $("#finMonth").textContent = monthLabel(d.month);
@@ -53,7 +53,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     fillCategorySelect(sel, b.textContent.replace(" ▾", ""));
     b.replaceWith(sel); sel.focus();
     sel.addEventListener("change", async () => {
-      try { await api(`/api/transactions/${encodeURIComponent(b.dataset.editCat)}`, { method: "PATCH", body: { category: sel.value } }); toast("Category changed"); }
+      try { await api(`api/transactions/${encodeURIComponent(b.dataset.editCat)}`, { method: "PATCH", body: { category: sel.value } }); toast("Category changed"); }
       catch (err) { toast(err.message); }
       load().catch(() => {});
     });
@@ -66,7 +66,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     const text = $("#quickMoneyText").value.trim(); if (!text) return;
     const msg = $("#quickMoneyMsg"); msg.textContent = "Saving…";
     try {
-      const r = await api("/api/captures", { method: "POST", body: { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString(), source: "finance_quick" } });
+      const r = await api("api/captures", { method: "POST", body: { text, idempotency_key: `${Date.now()}-${crypto.randomUUID()}`, client_time: new Date().toISOString(), source: "finance_quick" } });
       const saved = (r.items || []).filter((i) => i.status === "saved" && i.type === "transaction");
       const pending = (r.items || []).filter((i) => ["needs_confirmation", "needs_info", "needs_approval"].includes(i.status));
       msg.textContent = saved.length ? `Saved ✓ ${saved.map((i) => `${i.data.description || i.data.category} ${thb(i.data.amount)} (${i.data.category})`).join(", ")}`
@@ -94,7 +94,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
     form.hidden = false; note.textContent = "AI is reading the slip…";
     form.querySelectorAll("input,select,button").forEach((x) => (x.disabled = true));
     try {
-      const p = await api("/api/slips/read", { method: "POST", body: { image: await shrink(file) } });
+      const p = await api("api/slips/read", { method: "POST", body: { image: await shrink(file) } });
       if (p?.error) throw new Error(p.message || p.error);
       form.querySelectorAll("input,select,button").forEach((x) => (x.disabled = false));
       $("#slipAmount").value = p.amount ?? ""; $("#slipDate").value = p.occurred_at || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -113,7 +113,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
   $("#slipForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      const r = await api("/api/transactions", { method: "POST", body: { source: "slip", amount: $("#slipAmount").value, occurred_at: $("#slipDate").value,
+      const r = await api("api/transactions", { method: "POST", body: { source: "slip", amount: $("#slipAmount").value, occurred_at: $("#slipDate").value,
         category: $("#slipCategory").value, description: $("#slipDesc").value, reference: $("#slipRef").value || null,
         direction: document.querySelector("input[name=slipDir]:checked")?.value } });
       if (r?.error) throw new Error(r.message);
@@ -125,7 +125,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
 
   // ---- Category editor (settings) ----
   async function saveCategories(list) {
-    const s = await api("/api/settings", { method: "PUT", body: { categories: list } });
+    const s = await api("api/settings", { method: "PUT", body: { categories: list } });
     renderCategories(s.categories);
   }
   function renderCategories(list) {

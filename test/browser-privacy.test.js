@@ -81,12 +81,12 @@ function harness(fetchImpl) {
 test("P3: expired session keeps unsent messages and requires explicit retry after login", async () => {
   let expired = true, captures = 0;
   const h = harness(async path => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") {
       captures++;
       return expired ? response(401, { error: "login_required" }) : response(200, { overall: "success", items: [] });
     }
-    if (path === "/api/login") return response(200, { ok: true });
+    if (path === "api/login") return response(200, { ok: true });
     throw Error("unexpected " + path);
   });
   h.nav.onLine = false;
@@ -117,8 +117,8 @@ test("P4: logging out prevents deferred Today API from repainting private tasks"
   let complete;
   const delayed = new Promise(resolve => complete = resolve);
   const h = harness(async path => {
-    if (path === "/api/today") return delayed;
-    if (path === "/api/logout") return response(200, { ok: true });
+    if (path === "api/today") return delayed;
+    if (path === "api/logout") return response(200, { ok: true });
     throw Error("unexpected " + path);
   });
   await h.get("logout").emit("click");
@@ -133,8 +133,8 @@ test("P4: logging out prevents deferred Today API from repainting private tasks"
 test("P2: offline logout warns, blocks UI, then retries and reloads on reconnect", async () => {
   let online = false;
   const h = harness(async path => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/logout") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/logout") {
       if (!online) throw Error("offline");
       return response(200, { ok: true });
     }
@@ -153,8 +153,8 @@ test("P2: offline logout warns, blocks UI, then retries and reloads on reconnect
 test("P5: online 503 leaves a visible manual retry for an unsent capture", async () => {
   let fail = true, attempts = 0;
   const h = harness(async path => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") {
       attempts++;
       return fail ? response(503, { message: "unavailable" }) : response(200, { overall: "success", items: [] });
     }
@@ -174,8 +174,8 @@ test("INTEGRATION: Notion warning is localized and disappears when session is lo
   const data={...today(),notion_sync:{stale:false,last_error:"notion_suspicious_drop",
     last_import_at:"2026-11-12T00:00:00.000Z",recent_hidden_count:3}};
   const h=harness(async path=>{
-    if(path==="/api/today")return response(200,data);
-    if(path==="/api/logout")return response(200,{ok:true});
+    if(path==="api/today")return response(200,data);
+    if(path==="api/logout")return response(200,{ok:true});
     throw Error("unexpected "+path);
   });
   await new Promise(resolve=>setImmediate(resolve));
@@ -191,9 +191,9 @@ test("INTEGRATION: Notion warning is localized and disappears when session is lo
 test("INTEGRATION: login sends selected device mode and logout-all locks UI",async()=>{
   let submitted;
   const h=harness(async (path, options)=>{
-    if(path==="/api/today")return response(200,today());
-    if(path==="/api/login") { submitted=JSON.parse(options.body);return response(200,{ok:true,mode:"public"}); }
-    if(path==="/api/logout-all")return response(200,{ok:true});
+    if(path==="api/today")return response(200,today());
+    if(path==="api/login") { submitted=JSON.parse(options.body);return response(200,{ok:true,mode:"public"}); }
+    if(path==="api/logout-all")return response(200,{ok:true});
     throw Error("unexpected "+path);
   });
   h.get("publicDevice").checked=true;
@@ -209,13 +209,13 @@ test("INTEGRATION: login sends selected device mode and logout-all locks UI",asy
 test("INTEGRATION: offline Logout All retries all-session revocation rather than single logout",async()=>{
   let online=false;const urls=[];
   const h=harness(async path=>{
-    if(path==="/api/today")return response(200,today());
-    if(path==="/api/logout-all"){
+    if(path==="api/today")return response(200,today());
+    if(path==="api/logout-all"){
       urls.push(path);
       if(!online)throw Error("offline");
       return response(200,{ok:true});
     }
-    if(path==="/api/logout")throw Error("wrong endpoint; revoked only current session");
+    if(path==="api/logout")throw Error("wrong endpoint; revoked only current session");
     throw Error("unexpected "+path);
   });
   h.nav.onLine=false;
@@ -223,7 +223,7 @@ test("INTEGRATION: offline Logout All retries all-session revocation rather than
   assert.equal(h.app.state().logoutPending,true);
   h.nav.onLine=true;online=true;
   await h.app.finishPendingLogout();
-  assert.deepEqual(urls,["/api/logout-all","/api/logout-all"]);
+  assert.deepEqual(urls,["api/logout-all","api/logout-all"]);
   assert.equal(h.win.reloads,1);
 });
 
@@ -232,9 +232,9 @@ test("PRIVACY: a capture response arriving AFTER logout never recreates the clea
   const delayed = new Promise(resolve => { finishCapture = resolve; });
   let sent = 0;
   const h = harness(async path => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") { sent++; return delayed; }
-    if (path === "/api/logout") return response(200, { ok: true });
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") { sent++; return delayed; }
+    if (path === "api/logout") return response(200, { ok: true });
     throw Error("unexpected " + path);
   });
   h.get("input").value = "PRIVATE TEXT — discard on logout";
@@ -253,8 +253,8 @@ test("OFFLINE: reconnect sends a queued capture exactly once, never writes brows
   let attempts = 0;
   const sentKeys = [];
   const h = harness(async (path, opts) => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") {
       attempts++;
       sentKeys.push(JSON.parse(opts.body).idempotency_key);
       return response(200, { overall: "success", items: [] });
@@ -283,8 +283,8 @@ test("OFFLINE: transient 503 leaves all drafts queued and retries them after rec
   let outage = true, attempts = 0;
   const sentKeys = [];
   const h = harness(async (path, opts) => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") {
       attempts++;
       sentKeys.push(JSON.parse(opts.body).idempotency_key);
       return outage ? response(503, { message: "temporary" }) : response(200, { overall: "success", items: [] });
@@ -316,9 +316,9 @@ test("OFFLINE: transient 503 leaves all drafts queued and retries them after rec
 test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but not capture", async () => {
   let captureCalls = 0;
   const h = harness(async path => {
-    if (path === "/api/today") return response(200, today());
-    if (path === "/api/captures") { captureCalls++; return response(200, { overall: "success" }); }
-    if (path === "/api/logout") {
+    if (path === "api/today") return response(200, today());
+    if (path === "api/captures") { captureCalls++; return response(200, { overall: "success" }); }
+    if (path === "api/logout") {
       if (!h.nav.onLine) throw Error("offline");
       return response(200, { ok: true });
     }
@@ -341,9 +341,9 @@ test("OFFLINE: explicit logout discards drafts; reconnect may retry logout but n
 test("OFFLINE: normal login without leftover drafts allows automatic resend on reconnect", async () => {
   let attempts = 0, authenticated = false;
   const h = harness(async path => {
-    if (path === "/api/today") return authenticated ? response(200, today()) : response(401, { error: "login_required" });
-    if (path === "/api/login") { authenticated = true; return response(200, { ok: true, mode: "public" }); }
-    if (path === "/api/captures") { attempts++; return response(200, { overall: "success", items: [] }); }
+    if (path === "api/today") return authenticated ? response(200, today()) : response(401, { error: "login_required" });
+    if (path === "api/login") { authenticated = true; return response(200, { ok: true, mode: "public" }); }
+    if (path === "api/captures") { attempts++; return response(200, { overall: "success", items: [] }); }
     throw Error("unexpected " + path);
   });
   await new Promise(resolve => setImmediate(resolve)); // initial 401 -> login screen

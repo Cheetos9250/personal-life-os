@@ -2,7 +2,7 @@
 export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
   const $ = (s) => document.querySelector(s);
   let ticket = 0;
-  const get = async () => { const t = ++ticket; const d = await api("/api/summary"); return t === ticket && !isLocked() ? d : null; };
+  const get = async () => { const t = ++ticket; const d = await api("api/summary"); return t === ticket && !isLocked() ? d : null; };
   const fmt = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const change = (now, prev, unit = "") => {
     if (prev == null || now == null) return "";
@@ -17,7 +17,7 @@ export function initSummaryUI({ api, thb, esc, show, isLocked, onToday }) {
     const t = ++digestTicket[kind];
     box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}</h2><p class="why">Writing…</p>`;
     try {
-      const d = await api(`/api/digest?kind=${kind}${fresh ? "&fresh=1" : ""}`);
+      const d = await api(`api/digest?kind=${kind}${fresh ? "&fresh=1" : ""}`);
       if (t !== digestTicket[kind] || isLocked()) return;
       const lines = String(d.text || "").split("\n").map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
       box.innerHTML = `<h2 class="card-title">${DIGEST_TITLE[kind]}${d.source === "ai" ? " <small>AI</small>" : ""}</h2>

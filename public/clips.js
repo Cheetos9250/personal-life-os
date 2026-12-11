@@ -29,7 +29,7 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
   async function load() {
     const t = ++ticket;
     const q = $("#clipSearch").value.trim();
-    const d = await api(`/api/clips?${new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}) })}`);
+    const d = await api(`api/clips?${new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}) })}`);
     if (t !== ticket || isLocked()) return;
     $("#clipList").innerHTML = d.clips.map(card).join("") ||
       `<li class="empty card">${q || status ? "No matching clips" : "No clips yet. Paste a link above."}</li>`;
@@ -41,7 +41,7 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
     const msg = $("#clipMsg"); msg.textContent = "Saving and summarising… (a few seconds)";
     const btn = $("#clipForm button"); btn.disabled = true;
     try {
-      const r = await api("/api/clips", { method: "POST", body: { url, note } });
+      const r = await api("api/clips", { method: "POST", body: { url, note } });
       if (r?.duplicate) msg.textContent = "You already saved this clip";
       else if (r?.error) throw new Error(r.message);
       else { msg.textContent = r.clip.ai_status === "ok" ? "Saved ✓ The summary is below." : "Saved ✓ but AI could not summarise yet. Try again later."; $("#clipUrl").value = ""; $("#clipNote").value = ""; }
@@ -63,9 +63,9 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
     const id = encodeURIComponent(b.closest("[data-clip]").dataset.clip), act = b.dataset.clipAct;
     b.disabled = true;
     try {
-      if (act === "delete") { if (!confirm("Delete this clip from your library?")) { b.disabled = false; return; } await api(`/api/clips/${id}`, { method: "DELETE", body: { confirm: true } }); }
-      else if (act === "summarize") { b.textContent = "Summarising…"; await api(`/api/clips/${id}/summarize`, { method: "POST", body: {} }); }
-      else await api(`/api/clips/${id}`, { method: "PATCH", body: { status: act } });
+      if (act === "delete") { if (!confirm("Delete this clip from your library?")) { b.disabled = false; return; } await api(`api/clips/${id}`, { method: "DELETE", body: { confirm: true } }); }
+      else if (act === "summarize") { b.textContent = "Summarising…"; await api(`api/clips/${id}/summarize`, { method: "POST", body: {} }); }
+      else await api(`api/clips/${id}`, { method: "PATCH", body: { status: act } });
       await load();
     } catch (err) { toast(err.message); b.disabled = false; }
   });
