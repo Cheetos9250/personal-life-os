@@ -1,8 +1,10 @@
 // Offline shell ONLY. Never cache API data, arbitrary pages, external origins,
 // personal URLs or responses marked private/no-store.
-const CACHE = "plos-shell-v23";
+const CACHE = "plos-shell-v24";
 const PREFIX = "plos-shell-";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/balances.js", "/money.js", "/clips.js", "/life.js", "/summary.js", "/plan.js", "/offline-queue.js", "/manifest.json", "/icon.svg"];
+// The folder this app is served from: "/" on its own address, "/life/" behind the Home address.
+const BASE = (self.location.pathname || "/sw.js").replace(/[^/]*$/, "");
+const SHELL = ["", "index.html", "styles.css", "app.js", "balances.js", "money.js", "clips.js", "life.js", "summary.js", "plan.js", "offline-queue.js", "manifest.json", "icon.svg"].map((file) => BASE + file);
 const ALLOWED = new Set(SHELL);
 
 self.addEventListener("install", (event) => event.waitUntil(
@@ -22,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || request.headers.has("authorization")) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !ALLOWED.has(url.pathname)) return;
-  if (url.search && url.pathname !== "/") return; // No query-dependent assets.
+  if (url.search && url.pathname !== BASE) return; // No query-dependent assets.
 
   // Cache keys are canonical and must never include URL parameters.
   const path = url.pathname;

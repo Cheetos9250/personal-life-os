@@ -152,7 +152,7 @@ test("skin trend: needs 4 ratings; compares older half with newer half", async (
 test("service worker caches the new modules and the shell wires the Life and Progress views", async () => {
   const { readFileSync } = await import("node:fs");
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-  for (const f of ["/life.js", "/summary.js"]) assert.ok(sw.includes(`"${f}"`), f);
+  for (const f of ["life.js", "summary.js"]) assert.ok(sw.includes(`"${f}"`), f);
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   for (const id of ["view-life", "view-progress", "glance", "habitList", "journalList", "goalList", "skinChart", "productList"]) assert.ok(html.includes(`id="${id}"`), id);
 });

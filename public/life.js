@@ -76,17 +76,17 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
       + h.days.map((day, i) => `<i class="h${lvl(h.counts[i])}" title="${esc(fmtDay(day))}: ${h.counts[i]} of ${h.total}"${i === 0 ? ` style="grid-row:${pad + 1}"` : ""}></i>`).join("")
       + `</div><p class="note">${active} active days · darker = more habits done</p>`;
   }
-  async function loadHabits() { const ok = fresh(); const [d, k] = await Promise.all([api("/api/habits"), api("/api/skin")]); if (!ok()) return; renderHabits(d); skin = k; renderSkin(); }
+  async function loadHabits() { const ok = fresh(); const [d, k] = await Promise.all([api("api/habits"), api("api/skin")]); if (!ok()) return; renderHabits(d); skin = k; renderSkin(); }
   $("#habitForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const name = $("#habitName").value.trim(); if (!name) return;
-    try { renderHabits(await api("/api/habits", { method: "POST", body: { name } })); $("#habitName").value = ""; } catch (err) { fail(err); }
+    try { renderHabits(await api("api/habits", { method: "POST", body: { name } })); $("#habitName").value = ""; } catch (err) { fail(err); }
   });
   $("#habitList").addEventListener("click", async (e) => {
     const li = e.target.closest?.("[data-habit]"); if (!li) return;
     const id = encodeURIComponent(li.dataset.habit), dot = e.target.closest("[data-check]");
     try {
-      if (dot) { dot.disabled = true; renderHabits(await api(`/api/habits/${id}/check`, { method: "POST", body: { day: dot.dataset.check, done: dot.getAttribute("aria-pressed") !== "true" } })); }
-      else if (e.target.closest("[data-habit-del]")) { if (!confirm("Remove this habit? Its history is kept in your data export.")) return; renderHabits(await api(`/api/habits/${id}`, { method: "DELETE", body: { confirm: true } })); }
+      if (dot) { dot.disabled = true; renderHabits(await api(`api/habits/${id}/check`, { method: "POST", body: { day: dot.dataset.check, done: dot.getAttribute("aria-pressed") !== "true" } })); }
+      else if (e.target.closest("[data-habit-del]")) { if (!confirm("Remove this habit? Its history is kept in your data export.")) return; renderHabits(await api(`api/habits/${id}`, { method: "DELETE", body: { confirm: true } })); }
     } catch (err) { fail(err); if (dot) dot.disabled = false; }
   });
 
@@ -95,7 +95,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
   function resetJournal() { editingJournal = null; journalMood = null; $("#journalText").value = ""; $("#journalDay").value = ""; $("#journalSave").textContent = "Save entry"; $("#journalCancel").hidden = true; moodSeg("#journalMood", null, "mood"); }
   async function loadJournal() {
     const ok = fresh(); const q = $("#journalSearch").value.trim();
-    const d = await api(`/api/journal${q ? `?${new URLSearchParams({ q })}` : ""}`);
+    const d = await api(`api/journal${q ? `?${new URLSearchParams({ q })}` : ""}`);
     if (!ok()) return;
     $("#journalDay").max = d.today; if (!$("#journalDay").value) $("#journalDay").value = d.today;
     $("#journalList").innerHTML = d.entries.map((j) => `<li class="entry" data-entry="${esc(j.id)}">
@@ -110,8 +110,8 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     e.preventDefault(); const text = $("#journalText").value.trim(); if (!text) return;
     const body = { text, mood: journalMood, day: $("#journalDay").value || undefined };
     try {
-      if (editingJournal) await api(`/api/journal/${encodeURIComponent(editingJournal)}`, { method: "PATCH", body });
-      else await api("/api/journal", { method: "POST", body });
+      if (editingJournal) await api(`api/journal/${encodeURIComponent(editingJournal)}`, { method: "PATCH", body });
+      else await api("api/journal", { method: "POST", body });
       toast(editingJournal ? "Entry updated" : "Saved to your journal"); resetJournal(); await loadJournal();
     } catch (err) { fail(err); }
   });
@@ -127,7 +127,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
       return;
     }
     if (!confirm("Delete this journal entry?")) return;
-    try { await api(`/api/journal/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); if (editingJournal === id) resetJournal(); await loadJournal(); } catch (err) { fail(err); }
+    try { await api(`api/journal/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); if (editingJournal === id) resetJournal(); await loadJournal(); } catch (err) { fail(err); }
   });
 
   // ---------- Goals ----------
@@ -146,16 +146,16 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
         : `<button type="button" class="btn small ghost" data-goal-act="active">Reopen</button>`}<button type="button" class="btn small quiet" data-goal-act="delete">Delete</button></div></li>`;
   }
   async function loadGoals() {
-    const ok = fresh(); const d = await api("/api/goals"); if (!ok()) return;
+    const ok = fresh(); const d = await api("api/goals"); if (!ok()) return;
     loadGoals.goals = d.goals;
     $("#goalList").innerHTML = d.goals.map((g) => goalCard(g, d.today)).join("") || `<li class="empty">No long-term goals yet. Add one above: what do you want in 6–12 months?</li>`;
   }
   const goalById = (id) => (loadGoals.goals || []).find((g) => g.id === id);
-  const patchGoal = async (id, body) => { await api(`/api/goals/${encodeURIComponent(id)}`, { method: "PATCH", body }); await loadGoals(); };
+  const patchGoal = async (id, body) => { await api(`api/goals/${encodeURIComponent(id)}`, { method: "PATCH", body }); await loadGoals(); };
   $("#goalForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const title = $("#goalTitle").value.trim(); if (!title) return;
     try {
-      await api("/api/goals", { method: "POST", body: { title, why: $("#goalWhy").value.trim(), target_date: $("#goalDate").value || null } });
+      await api("api/goals", { method: "POST", body: { title, why: $("#goalWhy").value.trim(), target_date: $("#goalDate").value || null } });
       for (const id of ["goalTitle", "goalWhy", "goalDate"]) $(`#${id}`).value = "";
       await loadGoals();
     } catch (err) { fail(err); }
@@ -176,7 +176,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     const b = e.target.closest?.("[data-goal-act]"); if (!b) return;
     const id = b.closest("[data-goal]").dataset.goal, act = b.dataset.goalAct;
     try {
-      if (act === "delete") { if (!confirm("Delete this goal?")) return; await api(`/api/goals/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); await loadGoals(); }
+      if (act === "delete") { if (!confirm("Delete this goal?")) return; await api(`api/goals/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); await loadGoals(); }
       else await patchGoal(id, { status: act });
     } catch (err) { fail(err); }
   });
@@ -218,13 +218,13 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
   async function fillPhoto(fig) {
     const id = fig.dataset.photo, box = fig.querySelector(".ph-img");
     try {
-      if (!photoCache.has(id)) photoCache.set(id, api(`/api/skin/photos/${encodeURIComponent(id)}`).then((r) => r.image));
+      if (!photoCache.has(id)) photoCache.set(id, api(`api/skin/photos/${encodeURIComponent(id)}`).then((r) => r.image));
       const src = await photoCache.get(id);
       if (!isLocked() && /^data:image\/(jpeg|png|webp);base64,/.test(src)) { const img = new Image(); img.alt = "Skin progress photo"; img.src = src; box.replaceChildren(img); }
     } catch { photoCache.delete(id); box.textContent = "Could not load"; }
   }
-  async function loadSkin() { const ok = fresh(); const d = await api("/api/skin"); if (!ok()) return; skin = d; renderSkin(); }
-  const putLog = async (patch) => { const r = await api("/api/skin/log", { method: "PUT", body: { day: skin.today, ...patch } }); skin.today_log = r.log; const i = skin.logs.findIndex((l) => l.day === r.log.day); if (i >= 0) skin.logs[i] = r.log; else skin.logs.push(r.log); renderSkin(); };
+  async function loadSkin() { const ok = fresh(); const d = await api("api/skin"); if (!ok()) return; skin = d; renderSkin(); }
+  const putLog = async (patch) => { const r = await api("api/skin/log", { method: "PUT", body: { day: skin.today, ...patch } }); skin.today_log = r.log; const i = skin.logs.findIndex((l) => l.day === r.log.day); if (i >= 0) skin.logs[i] = r.log; else skin.logs.push(r.log); renderSkin(); };
   $("#life-skin").addEventListener("click", async (e) => {
     if (!skin) return; const t = skin.today_log;
     const r = e.target.closest?.("[data-routine]"), rate = e.target.closest?.("[data-rate]"), con = e.target.closest?.("[data-concern]");
@@ -235,13 +235,13 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
       else if (con) { const c = con.dataset.concern; await putLog({ concerns: t.concerns.includes(c) ? t.concerns.filter((x) => x !== c) : [...t.concerns, c] }); }
       else if (pa) {
         const id = pa.closest("[data-product]").dataset.product, p = skin.products.find((x) => x.id === id);
-        if (pa.dataset.productAct === "delete") { if (!confirm("Delete this product?")) return; await api(`/api/skin/products/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); }
-        else await api(`/api/skin/products/${encodeURIComponent(id)}`, { method: "PATCH", body: { active: !p.active } });
+        if (pa.dataset.productAct === "delete") { if (!confirm("Delete this product?")) return; await api(`api/skin/products/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); }
+        else await api(`api/skin/products/${encodeURIComponent(id)}`, { method: "PATCH", body: { active: !p.active } });
         await loadSkin();
       } else if (pd) {
         if (!confirm("Delete this photo?")) return;
         const id = pd.closest("[data-photo]").dataset.photo;
-        await api(`/api/skin/photos/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); photoCache.delete(id); await loadSkin();
+        await api(`api/skin/photos/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); photoCache.delete(id); await loadSkin();
       }
     } catch (err) { fail(err); }
   });
@@ -249,7 +249,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
   $("#productForm").addEventListener("submit", async (e) => {
     e.preventDefault(); const name = $("#productName").value.trim(); if (!name) return;
     try {
-      await api("/api/skin/products", { method: "POST", body: { name, kind: $("#productKind").value, slot: $("#productSlot").value, opened_at: $("#productOpened").value || null } });
+      await api("api/skin/products", { method: "POST", body: { name, kind: $("#productKind").value, slot: $("#productSlot").value, opened_at: $("#productOpened").value || null } });
       $("#productName").value = ""; $("#productOpened").value = ""; await loadSkin();
     } catch (err) { fail(err); }
   });
@@ -258,7 +258,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     const msg = $("#skinPhotoMsg"); msg.textContent = "Saving photo…";
     try {
       const image = await compressImage(file);
-      await api("/api/skin/photos", { method: "POST", body: { image, day: skin.today, note: $("#skinPhotoNote").value.trim() } });
+      await api("api/skin/photos", { method: "POST", body: { image, day: skin.today, note: $("#skinPhotoNote").value.trim() } });
       $("#skinPhotoNote").value = ""; msg.textContent = "Photo saved ✓"; await loadSkin();
     } catch (err) { msg.textContent = err.message; }
   });
