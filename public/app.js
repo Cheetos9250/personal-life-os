@@ -493,11 +493,28 @@ function showLogin(reason = "expired") {
     `Session expired with ${pendingQueue.size} unsent message${pendingQueue.size === 1 ? "" : "s"}. Please sign in again.` : "";
   updatePendingUI();
   setTimeout(() => $("#pass").focus(), 50);
+  googleButton();
 }
-$("#loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
+// Google button: shown only when the server has it switched on. Google refuses to run inside the Android app's WebView.
+let googleAsked = false;
+async function googleButton() {
+  if (googleAsked || /; wv\)/.test(navigator.userAgent)) return;
+  googleAsked = true;
+  const { clientId } = await fetch("/api/google-client").then((r) => r.json()).catch(() => ({}));
+  if (!clientId) { googleAsked = false; return; }
+  const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client?hl=en";
+  s.onerror = () => { googleAsked = false; s.remove(); };
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: clientId, callback: (r) => signIn({ credential: r.credential }) });
+    google.accounts.id.renderButton($("#gbtn"), { theme: matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline", size: "large", width: 260, text: "signin_with", locale: "en" });
+  };
+  document.head.append(s);
+}
+
+$("#loginForm").addEventListener("submit", (e) => { e.preventDefault(); return signIn({ passphrase: $("#pass").value }); });
+async function signIn(proof) {
   $("#loginErr").textContent = "";
-  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ passphrase: $("#pass").value, public_device: $("#publicDevice").checked }) });
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ ...proof, public_device: $("#publicDevice").checked }) });
   const d = await res.json().catch(() => ({}));
   if (res.ok) {
     $("#pass").value = "";
@@ -513,7 +530,7 @@ $("#loginForm").addEventListener("submit", async (e) => {
   }
   $("#loginErr").textContent = d.message || "Could not sign in";
   updatePendingUI();
-});
+}
 $("#logout").addEventListener("click", async () => {
   showLogin("logout"); // Lock/clear UI before any network round-trip.
   logoutPending = true;

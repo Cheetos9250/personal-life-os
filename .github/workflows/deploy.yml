@@ -54,6 +54,7 @@ jobs:
       TELEGRAM_NEWS_BOT_TOKEN: ${{ secrets.TELEGRAM_NEWS_BOT_TOKEN }}
       NEWS_PUSH_TOKEN: ${{ secrets.NEWS_PUSH_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
+      GOOGLE_ALLOWED_EMAIL: ${{ secrets.GOOGLE_ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
       ACCESS_AUD: ${{ vars.ACCESS_AUD }}
       MONEY_OS_URL: ${{ vars.MONEY_OS_URL }}
@@ -138,6 +139,7 @@ jobs:
           elif [ -n "$APP_PASSPHRASE" ]; then echo "::error::APP_PASSPHRASE must be at least 12 characters"; exit 1;
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
+          if [ -n "$GOOGLE_ALLOWED_EMAIL" ]; then printf '%s' "$GOOGLE_ALLOWED_EMAIL" | npx wrangler secret put GOOGLE_ALLOWED_EMAIL; fi
           if [ -n "$GEMINI_READ_TOKEN" ]; then
             printf '%s' "$GEMINI_READ_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GEMINI_READ_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
