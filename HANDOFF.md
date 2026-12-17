@@ -19,6 +19,8 @@
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
 - หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
+**11–12 ธ.ค. 2026:** ปุ่ม Sign in with Google ข้างรหัสผ่าน (#102), ไอคอนใหม่ (#98, #103), แอปเปิดใต้ `/life/` ของที่อยู่รวมทุกแอปได้ (#104; วิธีอยู่ใน `gateway/README.md` ของ Money OS)
+
 **สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#77 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
