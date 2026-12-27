@@ -42,7 +42,11 @@ var COURSE_NAMES = [
 var DRY = true, started = 0, stats = { files: 0, links: 0, skipped: 0, errors: 0 };
 
 function dryRun() { DRY = true; run_(); }
-function syncNow() { DRY = false; run_(); }
+function syncNow() {
+  // A long run must not overlap the next one, or the same file is copied twice.
+  if (!LockService.getScriptLock().tryLock(0)) return log_('Already running.');
+  DRY = false; run_();
+}
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
