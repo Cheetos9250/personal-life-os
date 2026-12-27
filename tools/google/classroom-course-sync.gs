@@ -2,7 +2,8 @@
  * Classroom - Course Sync (2026-11-29)
  * Run this in your UNIVERSITY Google account (the one that has Google Classroom).
  *
- * What it does, every 6 hours:
+ * What it does, within minutes of a Classroom email (checked every minute), and every 5 minutes as a backup
+ * (Classroom has no push for announcements or materials; keep its email notifications on):
  *  - reads every ACTIVE Classroom course you are a student in
  *  - copies every Drive file attached to Materials, Assignments and Announcements
  *    into  01_Projects / <term> Semester / <course> /   in your personal Drive
@@ -18,12 +19,13 @@
  *  2. Here: Services (+) -> Google Classroom API -> Add.
  *  3. Run dryRun, allow permissions, read the Execution log. Nothing is copied.
  *  4. Run syncNow to copy for real (if it stops at ~5 minutes, run it again: it continues).
- *  5. Run setup to make it run by itself every 6 hours.
+ *  5. Run setup to make it run by itself (checks mail every minute, full run every 5 minutes). Allow Gmail when asked.
  *  7. (Study OS tasks, optional) Script properties: STUDY_OS_URL = https://<your-study-progress-worker>.workers.dev,
  *     STUDY_OS_CLASSROOM_TOKEN = the same value as the Study OS GitHub secret CLASSROOM_PUSH_TOKEN.
  *  6. (Life OS tasks) Project Settings > Script properties: LIFE_OS_URL = https://<your-life-os>.workers.dev
  *     and CLASSROOM_SYNC_TOKEN = the same token as the GitHub secret CLASSROOM_SYNC_TOKEN. Never paste it in chat.
- *     Needs the oauthScopes in appsscript.json to include script.external_request.
+ *     Needs the oauthScopes in appsscript.json to include script.external_request,
+ *     and https://mail.google.com/ (to see that a Classroom email arrived; nothing is read, sent or changed).
  */
 
 var ROOT_ID = '1cWDNZpK2jcmcE8siLm2MMpW5L1t6qji1'; // 01_Projects (personal Drive)
@@ -42,21 +44,35 @@ var COURSE_NAMES = [
 var DRY = true, started = 0, stats = { files: 0, links: 0, skipped: 0, errors: 0 };
 
 function dryRun() { DRY = true; run_(); }
-function syncNow() { DRY = false; run_(); }
+function syncNow() {
+  // A long run must not overlap the next one, or the same file is copied twice.
+  if (!LockService.getScriptLock().tryLock(0)) { log_('Already running.'); return false; }
+  DRY = false; run_();
+}
 
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'syncNow') ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger('syncNow').timeBased().everyHours(6).create();
-  log_('Trigger set: syncNow every 6 hours.');
+  stop();
+  ScriptApp.newTrigger('watchMail').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('syncNow').timeBased().everyMinutes(5).create();
+  log_('Triggers set: watchMail every minute, syncNow every 5 minutes.');
+}
+
+/** Sync only when a Classroom email newer than the last one seen has arrived. */
+function watchMail() {
+  var threads = GmailApp.search('from:no-reply@classroom.google.com newer_than:1d', 0, 10);
+  var newest = Math.max.apply(null, [0].concat(threads.map(function (t) { return t.getLastMessageDate().getTime(); })));
+  var props = PropertiesService.getScriptProperties();
+  var last = props.getProperty('LAST_MAIL') || '0';
+  if (newest <= Number(last)) return;
+  props.setProperty('LAST_MAIL', String(newest));
+  if (syncNow() === false) props.setProperty('LAST_MAIL', last);   // another run is busy: try again next minute
 }
 
 function stop() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'syncNow') ScriptApp.deleteTrigger(t);
+    if (t.getHandlerFunction() === 'syncNow' || t.getHandlerFunction() === 'watchMail') ScriptApp.deleteTrigger(t);
   });
-  log_('Trigger removed. Nothing else changed.');
+  log_('Triggers removed. Nothing else changed.');
 }
 
 function run_() {
@@ -103,6 +119,7 @@ function handleMaterial_(m, postTitle, folder, courseLabel) {
     var key = 'f_' + src.id;
     if (props.getProperty(key)) { stats.skipped++; return; }
     var title = src.title || src.id;
+    if (alreadyThere_(src.id, title, folder)) { if (!DRY) props.setProperty(key, '1'); stats.skipped++; return; }
     if (DRY) { log_('[would copy] ' + title); stats.files++; return; }
     try {
       var copy = DriveApp.getFileById(src.id).makeCopy(title, folder);
@@ -119,6 +136,16 @@ function handleMaterial_(m, postTitle, folder, courseLabel) {
   if (m.youtubeVideo) return addLink_(folder, m.youtubeVideo.title || 'YouTube', m.youtubeVideo.alternateLink, postTitle);
   if (m.link) return addLink_(folder, m.link.title || m.link.url, m.link.url, postTitle);
   if (m.form) return addLink_(folder, m.form.title || 'Google Form', m.form.formUrl, postTitle);
+}
+
+/** Same name and size already in the folder (copied by hand, or posted twice): do not add it again. */
+function alreadyThere_(id, title, folder) {
+  try {
+    var size = DriveApp.getFileById(id).getSize();
+    var it = folder.getFilesByName(title);
+    while (size > 0 && it.hasNext()) if (it.next().getSize() === size) return true;
+  } catch (e) { /* unreadable: let the copy below report it */ }
+  return false;
 }
 
 function addLink_(folder, title, url, postTitle, doneKey) {

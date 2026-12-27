@@ -41,7 +41,7 @@
 **ทำเสร็จแล้ว (นอก repo):**
 - Google Drive ทั้งบัญชีส่วนตัวและบัญชีมหาวิทยาลัยจัดเป็น **PARA**: `00_Inbox`, `01_Projects` (`<ปี>-<เทอม> Semester/<วิชา>`), `02_Areas`, `03_Resources`, `04_Archives`, `99_System`. โฟลเดอร์ `Life OS for Gemini`, `Study OS for Gemini`, `Study OS Questions` ยังอยู่ที่ root — **ห้ามย้าย/เปลี่ยนชื่อ** (Study OS inbox script หาโฟลเดอร์ Questions ด้วยชื่อ)
 - Apps Script ตั้งชื่อแบบ `<ระบบ> - <หน้าที่>` แล้ว (เช่น `Life OS - Gemini Doc`, `Study OS - Question Inbox`) และย้ายไป `99_System`
-- **Classroom - Course Sync** (Apps Script ในบัญชีมหาวิทยาลัย) copy ไฟล์จาก Google Classroom ลงโฟลเดอร์วิชาใน Drive ส่วนตัวทุก 6 ชม.; เทอมใหม่สร้างโฟลเดอร์เทอมให้เอง
+- **Classroom - Course Sync** (Apps Script ในบัญชีมหาวิทยาลัย) copy ไฟล์จาก Google Classroom ลงโฟลเดอร์วิชาใน Drive ส่วนตัวภายในไม่กี่นาทีหลังมีเมลจาก Classroom (และทุก 5 นาที); เทอมใหม่สร้างโฟลเดอร์เทอมให้เอง
 
 - **Second Brain (Obsidian)** อยู่ใน GitHub repo private `second-brain` (iCloud เต็ม จึงไม่ใช้). iPad ใช้ Obsidian + ปลั๊กอิน Git (pull/commit-and-sync ทุก 10 นาที) ทดสอบส่งขึ้นได้แล้ว; คอมมหาวิทยาลัยแก้บน github.com. token เก็บในเครื่อง iPad เท่านั้น
 
