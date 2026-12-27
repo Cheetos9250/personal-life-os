@@ -2,7 +2,7 @@
  * Classroom - Course Sync (2026-11-29)
  * Run this in your UNIVERSITY Google account (the one that has Google Classroom).
  *
- * What it does, every 6 hours:
+ * What it does, every 15 minutes (Classroom has no push for announcements or materials):
  *  - reads every ACTIVE Classroom course you are a student in
  *  - copies every Drive file attached to Materials, Assignments and Announcements
  *    into  01_Projects / <term> Semester / <course> /   in your personal Drive
@@ -18,7 +18,7 @@
  *  2. Here: Services (+) -> Google Classroom API -> Add.
  *  3. Run dryRun, allow permissions, read the Execution log. Nothing is copied.
  *  4. Run syncNow to copy for real (if it stops at ~5 minutes, run it again: it continues).
- *  5. Run setup to make it run by itself every 6 hours.
+ *  5. Run setup to make it run by itself every 15 minutes.
  *  7. (Study OS tasks, optional) Script properties: STUDY_OS_URL = https://<your-study-progress-worker>.workers.dev,
  *     STUDY_OS_CLASSROOM_TOKEN = the same value as the Study OS GitHub secret CLASSROOM_PUSH_TOKEN.
  *  6. (Life OS tasks) Project Settings > Script properties: LIFE_OS_URL = https://<your-life-os>.workers.dev
@@ -48,8 +48,8 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'syncNow') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('syncNow').timeBased().everyHours(6).create();
-  log_('Trigger set: syncNow every 6 hours.');
+  ScriptApp.newTrigger('syncNow').timeBased().everyMinutes(15).create();
+  log_('Trigger set: syncNow every 15 minutes.');
 }
 
 function stop() {
