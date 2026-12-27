@@ -3,7 +3,7 @@
 // Rows live in external_tasks with source='classroom'; Notion sync never touches them.
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const DUE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?)?$/;
-const ACTIVE_MS = 26 * 3600000;   // the script pushes every 15 minutes; a day without a push = not active
+const ACTIVE_MS = 26 * 3600000;   // the script pushes every 5 minutes; a day without a push = not active
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 
