@@ -55,7 +55,7 @@ export function initClipsUI({ api, esc, toast, isLocked }) {
   $("#clipFilters").addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-clip-status]"); if (!b) return;
     status = b.dataset.clipStatus;
-    $("#clipFilters").querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === b));
+    $("#clipFilters").querySelectorAll(".chip").forEach((x) => { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b); });
     load().catch(() => {});
   });
   $("#clipList").addEventListener("click", async (e) => {

@@ -24,14 +24,15 @@ const staleSession = () => Object.assign(new Error("stale_session"), { code: "st
 async function api(path, opts = {}) {
   if (loginLocked) throw staleSession();
   const epoch = authEpoch;
-  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-requested-with": "plos", ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined })
+    .catch(() => { throw new Error("No connection. Please try again."); });
   let data = null; try { data = await res.json(); } catch {}
   if (epoch !== authEpoch || loginLocked) throw staleSession();
   if (res.status === 401 && data?.error === "login_required") {
     showLogin("expired");
     throw Object.assign(new Error("Please sign in"), { status: 401, data });
   }
-  if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || `HTTP ${res.status}`), { status: res.status, data });
+  if (!res.ok && res.status !== 409) throw Object.assign(new Error(data?.message || "Something went wrong. Please try again."), { status: res.status, data });
   return data;
 }
 function toast(text, action) {
@@ -43,39 +44,53 @@ function toast(text, action) {
 // ---------- Navigation ----------
 const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
-const quiet = (e) => { if (!loginLocked && e?.code !== "stale_session") toast(e.message); };
+// A page that could not load says so and offers a retry, instead of staying blank.
+const quiet = (e) => {
+  if (loginLocked || e?.code === "stale_session") return;
+  $("#loadError").hidden = false;
+};
+$("#retryLoad").addEventListener("click", () => show(view));
 let view = "today";
 // Set from /api/today when money has moved to Money OS: the Money tab then points there instead.
 let moneyOS = null;
 // Same for clips once they live in Clips OS.
 let clipsOS = null;
 const STUDY_LINK = { href: "https://cheetos9250.github.io/study-os/", text: "Open Study OS" };
+// Each page has its own address (#plan), so Back, Forward and reload work. Unknown addresses open Today.
+const viewFromUrl = () => { const v = location.hash.slice(1); return Object.hasOwn(TITLES, v) ? v : "today"; };
+window.addEventListener("popstate", () => { closeCapture(); if (loginLocked) view = viewFromUrl(); else show(viewFromUrl()); });
 function show(v, lifeTab) {
   if (loginLocked) return;
+  if (v !== viewFromUrl()) history.pushState(null, "", location.pathname + (v === "today" ? "" : `#${v}`));
   view = v;
-  document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
+  const failed = (e) => { if (v === view) quiet(e); }; // a slow failure must not land on the next page
+  $("#loadError").hidden = true;
+  document.querySelectorAll("[data-view]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === v);
+    if (b.dataset.view === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
-  else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(quiet); }
+  else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(failed); }
   else if (v === "finance" && moneyOS) {
     $("#view-placeholder").hidden = false;
     $("#phText").textContent = "Money now lives in Money OS: spending, slips, balances and bills. Telegram works as before.";
     Object.assign($("#phLink"), { href: moneyOS.url || "#", textContent: "Open Money OS", hidden: !moneyOS.url });
   }
-  else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(quiet); loadFinance().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
+  else if (v === "finance") { $("#view-finance").hidden = false; planUI.loadBills().catch(failed); loadFinance().catch(failed); balanceUI.load().catch((e) => { if (!loginLocked) $("#balanceMessage").textContent=e.message; }); }
   else if (v === "clips" && clipsOS) {
     $("#view-placeholder").hidden = false;
     $("#phText").textContent = "Clips now live in Clips OS. Send a video link to the Telegram bot, or open Clips OS.";
     Object.assign($("#phLink"), { href: clipsOS.url || "#", textContent: "Open Clips OS", hidden: !clipsOS.url });
   }
-  else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch((e) => { if (!loginLocked && e.code !== "stale_session") toast(e.message); }); }
-  else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(quiet); }
-  else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(quiet); }
-  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(() => {}); loadTelegram(); loadStatus(); }
+  else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch(failed); }
+  else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(failed); }
+  else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(failed); }
+  else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(failed); loadTelegram(); loadStatus(); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; Object.assign($("#phLink"), { ...STUDY_LINK, hidden: v !== "study" }); }
 }
-document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { show(b.dataset.view); window.scrollTo(0, 0); }));
 
 // ---------- Today ----------
 function notionWarningText(s) {
@@ -106,9 +121,10 @@ function notionLastImport(s) {
 async function loadToday() {
   let d;
   try { d = await api("api/today"); } catch (e) {
-    if (!loginLocked && e.code !== "stale_session") $("#nextCard").innerHTML = `<div class="why">Could not load: ${esc(e.message)}</div>`;
+    if (view === "today") quiet(e);
     return;
   }
+  if (view === "today") $("#loadError").hidden = true; // a later refresh worked
   const dt = new Date(`${d.date}T12:00:00+07:00`);
   $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   $("#stopBadge").hidden = !d.emergency_stop;
@@ -133,7 +149,7 @@ async function loadToday() {
        <div class="actions">${n.read_only ? `<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in ${n.source === "study" ? "Study OS" : "Notion"}</a><span class="why" style="align-self:center">Tick Done in ${n.source === "study" ? "Study OS" : "Notion"} when finished</span>` : n.status === "in_progress" ? `<button class="btn good" data-act="complete" data-id="${esc(n.id)}">Done</button><button class="btn quiet" data-act="pause" data-id="${esc(n.id)}">Pause</button>` : `<button class="btn" data-act="start" data-id="${esc(n.id)}">Start</button>`}</div>
        ${ev ? `<div class="why" style="margin-top:10px">Next on schedule: ${esc(hhmm(ev.start))} ${esc(ev.title)}</div>` : ""}`
     : ev ? `<div class="label">Next</div><div class="title">${esc(hhmm(ev.start))} ${esc(ev.title)}</div><div class="why">No open tasks</div>`
-    : `<div class="label">Today</div><div class="title">No tasks or events yet</div><div class="why">Tap + and type what you need to do</div>`;
+    : "";
   const nowStr = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 19);
   $("#timeline").innerHTML = d.events.length ? d.events.map((e) => `<li class="${e.end.slice(0, 19) < nowStr ? "past" : ""}"><span class="t">${esc(hhmm(e.start))}<br>${esc(hhmm(e.end))}</span>
       <span><span class="ev">${esc(e.title)}</span>${e.schedule_type === "fixed" ? '<span class="pill">Fixed</span>' : '<span class="pill flex">Flexible</span>'}
@@ -157,7 +173,7 @@ document.addEventListener("click", async (e) => {
   try { await api(`api/tasks/${b.dataset.id}/action`, { method: "POST", body: { action: b.dataset.act } }); loadToday(); }
   catch (err) { toast(`Failed: ${err.message}`); b.disabled = false; }
 });
-$("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(); loadInbox(); });
+$("#inboxBanner").addEventListener("click", (e) => { e.preventDefault(); openCapture(false); loadInbox().catch((err) => toast(err.message)); });
 
 // ---------- Finance ----------
 const loadFinance = () => moneyUI.load();
@@ -190,26 +206,37 @@ async function loadMore() {
       " · tasks dropped sharply; re-checking before hiding old ones" :
       ns.last_error ? " · sync problem; check permissions or the connection" : "") +
       (ns.open_count != null ? " · latest task count " + ns.open_count : "");
-  $("#notionSync").hidden = !ns?.configured;
+  $("#notionCard").hidden = !ns?.configured;
   const a = await api("api/activity");
   $("#activity").innerHTML = a.items.slice(0, 40).map((x) => `<li>${esc(new Date(x.at).toLocaleString("en-GB"))} · <b>${esc(x.actor)}</b> ${esc(x.action)} ${esc(x.entity_type || "")}</li>`).join("");
 }
 $("#saveSettings").addEventListener("click", async () => {
-  const s = await api("api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
-  $("#stopBadge").hidden = !s.emergencyStop; toast("Settings saved"); loadMore();
+  try {
+    const s = await api("api/settings", { method: "PUT", body: { emergencyStop: $("#setStop").checked, autoSaveExpenseLimitTHB: +$("#setLimit").value, undoSeconds: +$("#setUndo").value, defaultEventMinutes: +$("#setEvMin").value } });
+    $("#stopBadge").hidden = !s.emergencyStop; toast("Settings saved"); loadMore().catch(() => {});
+  } catch (e) { toast(`Not saved. ${e.message}`); }
 });
 
 // ---------- Capture ----------
 const panel = $("#capturePanel"), feed = $("#feed"), input = $("#input");
-function openCapture() { panel.classList.add("open"); $("#scrim").hidden = false; setTimeout(() => input.focus(), 50); }
-function closeCapture() { panel.classList.remove("open"); $("#scrim").hidden = true; }
+let captureOpener = null;
+// Typing here is only one reason to open the panel: pass false so the phone keyboard does not cover what to review.
+function openCapture(typing = true) {
+  if (!panel.classList.contains("open")) captureOpener = document.activeElement;
+  panel.classList.add("open"); $("#scrim").hidden = false;
+  setTimeout(() => (typing ? input : $("#closeCapture")).focus(), 50);
+}
+function closeCapture() {
+  if (panel.contains(document.activeElement)) captureOpener?.focus();
+  panel.classList.remove("open"); $("#scrim").hidden = true;
+}
 $("#openCapture").addEventListener("click", openCapture);
 $("#closeCapture").addEventListener("click", closeCapture);
 // Quick note bar on Today: same pipeline as "Tell AI" (AI proposes, you confirm), result opens in the panel.
 $("#quickNote").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#quickNoteText"), v = q.value.trim(); if (!v || loginLocked) return;
-  q.value = ""; input.value = v; openCapture(); $("#composer").requestSubmit();
+  q.value = ""; input.value = v; openCapture(false); $("#composer").requestSubmit();
 });
 $("#scrim").addEventListener("click", closeCapture);
 document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCapture(); } if (e.key === "Escape") closeCapture(); });
@@ -458,12 +485,13 @@ function addRereadButton(anchor, n) {
 async function loadInbox() {
   const d = await api("api/inbox");
   feed.querySelector(".hint")?.remove();
-  const h = document.createElement("div"); h.className = "msg-ai"; h.textContent = d.items.length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} to review` : "Nothing to review"; feed.append(h);
+  feed.querySelectorAll(".from-inbox").forEach((x) => x.remove()); // opened again: show each item once
+  const h = document.createElement("div"); h.className = "msg-ai from-inbox"; h.textContent = d.items.length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} to review` : "Nothing to review"; feed.append(h);
   const u = await api("api/captures/unread").catch(() => ({ unread: 0 }));
   if (u.unread) addRereadButton(h, u.unread);
   for (const it of d.items) {
     const el = document.createElement("div"); el.innerHTML = resultCard({ type: it.type, status: it.status, reasons: it.reasons, proposed: it.data }, null);
-    const card = el.firstElementChild; card.insertAdjacentHTML("afterbegin", `<div class="detail">“${esc(it.capture_text)}”</div>`); feed.append(card);
+    const card = el.firstElementChild; card.classList.add("from-inbox"); card.insertAdjacentHTML("afterbegin", `<div class="detail">“${esc(it.capture_text)}”</div>`); feed.append(card);
     addPendingControls(card, { id: it.id, type: it.type, status: it.status, data: it.data, missing: it.missing, options: it.options });
   }
   feed.scrollTop = feed.scrollHeight;
@@ -514,7 +542,8 @@ async function googleButton() {
 $("#loginForm").addEventListener("submit", (e) => { e.preventDefault(); return signIn({ passphrase: $("#pass").value }); });
 async function signIn(proof) {
   $("#loginErr").textContent = "";
-  const res = await fetch("api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ ...proof, public_device: $("#publicDevice").checked }) });
+  const res = await fetch("api/login", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "plos" }, body: JSON.stringify({ ...proof, public_device: $("#publicDevice").checked }) }).catch(() => null);
+  if (!res) { $("#loginErr").textContent = "No connection. Please try again."; return; }
   const d = await res.json().catch(() => ({}));
   if (res.ok) {
     $("#pass").value = "";
@@ -614,7 +643,7 @@ if (sharedLink) {
   show("clips");
   $("#clipUrl").value = sharedLink;
   $("#clipMsg").textContent = "Tap “Save + summarise” to keep the shared clip";
-} else show("today");
+} else show(viewFromUrl());
 
 /* Today's Study card from Study OS (read-only): next exam, what is due, accuracy per course, weakest chapter. */
 function studyCardHtml(sc, examText) {
