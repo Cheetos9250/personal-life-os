@@ -58,10 +58,15 @@
       <button type="button" class="btn small" id="retryPending">Send again</button>
     </div>
 
+    <div id="loadError" class="inbox-banner" role="alert" hidden>
+      <span>Could not load this page</span>
+      <button type="button" class="btn small" id="retryLoad">Try again</button>
+    </div>
+
     <section id="view-today" class="view">
       <form class="card quick-note" id="quickNote" autocomplete="off">
         <label class="sr-only" for="quickNoteText">Quick note</label>
-        <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="Jot it down: lunch 65, call mom, idea…" />
+        <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="lunch 65, call mom, idea…" />
         <button class="btn primary" type="submit">Save</button>
       </form>
       <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
@@ -98,7 +103,7 @@
       <div class="card">
         <h2 class="card-title">Quick Inbox <small id="planInboxCount"></small></h2>
         <form id="planInboxForm" class="quick-row">
-          <input type="text" id="planInboxText" maxlength="1000" autocomplete="off" placeholder="Anything on your mind? Keep it, sort it later" aria-label="Inbox item">
+          <input type="text" id="planInboxText" maxlength="1000" autocomplete="off" placeholder="Keep now, sort later" aria-label="Inbox item">
           <button type="submit" class="btn">Keep</button>
         </form>
         <ul class="plain inbox-list" id="planInbox"></ul>
@@ -142,7 +147,7 @@
       <div class="card quick-money">
         <h2 class="card-title">Add an entry</h2>
         <form id="quickMoney" class="quick-row">
-          <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="e.g. lunch 50 · fuel 500 · salary 15000" aria-label="Money entry">
+          <input type="text" id="quickMoneyText" maxlength="200" autocomplete="off" placeholder="e.g. lunch 50" aria-label="Money entry">
           <button type="submit" class="btn">Save</button>
         </form>
         <p class="why" id="quickMoneyMsg" role="status"></p>
@@ -231,8 +236,8 @@
       <div class="card">
         <h2 class="card-title">Save a clip</h2>
         <form id="clipForm" class="clip-form">
-          <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="Paste a TikTok / YouTube / IG / Facebook link" aria-label="Clip link" required>
-          <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="Short note (optional) to help the AI summary" aria-label="Note">
+          <input type="url" id="clipUrl" inputmode="url" autocomplete="off" placeholder="Paste a video link" aria-label="Clip link" required>
+          <input type="text" id="clipNote" maxlength="1000" autocomplete="off" placeholder="Note (optional)" aria-label="Note">
           <button type="submit" class="btn">Save + summarise</button>
         </form>
         <p class="why" id="clipMsg" role="status"></p>
@@ -259,7 +264,7 @@
         <div class="card">
           <h2 class="card-title">Habits</h2>
           <form id="habitForm" class="quick-row">
-            <input type="text" id="habitName" maxlength="60" autocomplete="off" placeholder="New habit, e.g. drink 2L water" aria-label="New habit">
+            <input type="text" id="habitName" maxlength="60" autocomplete="off" placeholder="New habit, e.g. read" aria-label="New habit">
             <button type="submit" class="btn">Add</button>
           </form>
           <p class="why">Tap a day to tick it. You can fix the last 7 days.</p>
@@ -298,12 +303,12 @@
       <div id="life-skin" class="life-panel" data-with="habits" hidden>
         <h2 class="card-title">Skincare</h2>
         <div class="card">
-          <h2 class="card-title">Today's skincare</h2>
+          <h2 class="card-title">Today</h2>
           <div class="routines" id="skinRoutine"></div>
           <div class="form-line"><span class="why">How does your skin look today?</span></div>
           <div class="chips" id="skinRating"></div>
           <div class="chips" id="skinConcerns" aria-label="Skin concerns today"></div>
-          <div class="quick-row"><input type="text" id="skinNote" maxlength="500" autocomplete="off" placeholder="Note, e.g. new breakout on chin" aria-label="Skin note"><button type="button" class="btn ghost" id="skinNoteSave">Save note</button></div>
+          <div class="quick-row"><input type="text" id="skinNote" maxlength="500" autocomplete="off" placeholder="Note (optional)" aria-label="Skin note"><button type="button" class="btn ghost" id="skinNoteSave">Save note</button></div>
         </div>
         <div class="card">
           <h2 class="card-title">Is my skin improving?</h2>
@@ -379,10 +384,10 @@
           <button type="submit" class="btn ghost">Add</button>
         </form>
       </div>
-      <div class="card">
+      <div class="card" id="notionCard" hidden>
         <h2>Notion (read-only)</h2>
         <p class="why" id="notionStatus">–</p>
-        <button class="btn ghost" id="notionSync" hidden>Sync now</button>
+        <button class="btn ghost" id="notionSync">Sync now</button>
       </div>
       <div class="card">
         <h2>My data</h2>

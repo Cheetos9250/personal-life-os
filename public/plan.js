@@ -67,8 +67,8 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     $("#planInboxCount").textContent = plan.inbox.length ? `(${plan.inbox.length})` : "";
     const active = plan.projects.filter((p) => p.status === "active");
     if (filter && !plan.projects.some((p) => p.id === filter)) filter = "";
-    $("#planFilter").innerHTML = [`<button type="button" class="chip ${filter ? "" : "active"}" data-filter="">All</button>`,
-      ...active.map((p) => `<button type="button" class="chip ${filter === p.id ? "active" : ""}" data-filter="${esc(p.id)}">${esc(p.name)}</button>`)].join("");
+    $("#planFilter").innerHTML = [`<button type="button" class="chip ${filter ? "" : "active"}" aria-pressed="${!filter}" data-filter="">All</button>`,
+      ...active.map((p) => `<button type="button" class="chip ${filter === p.id ? "active" : ""}" aria-pressed="${filter === p.id}" data-filter="${esc(p.id)}">${esc(p.name)}</button>`)].join("");
     $("#planFilter").hidden = !active.length;
     const shown = plan.tasks.filter((t) => !filter || t.project_id === filter);
     $("#planCols").innerHTML = COLS.map(([k, v]) => { const n = shown.filter((t) => t.column === k).length;
@@ -95,6 +95,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
   $("#planInbox").addEventListener("click", async (e) => {
     const b = e.target.closest?.("[data-note-act]"); if (!b) return;
     const id = encodeURIComponent(b.closest("[data-note]").dataset.note), a = b.dataset.noteAct;
+    if (a === "delete" && !confirm("Delete this note?")) return;
     b.disabled = true;
     try {
       if (a === "stage") { const i = STAGES.indexOf(b.dataset.stage); await send(`api/plan/inbox/${id}/stage`, "POST", { stage: STAGES[(i + 1) % STAGES.length] }); }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const src = readFileSync(new URL("../.github/workflows/d1-backup.yml", import.meta.url), "utf8");
+const src = readFileSync(new URL("../.github/workflows/d1-backup.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // Comments may mention forbidden operations in prose ("never deploys"); only executable text is checked.
 const code = src.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
 

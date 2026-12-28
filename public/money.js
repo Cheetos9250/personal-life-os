@@ -70,7 +70,7 @@ export function initMoneyUI({ api, thb, esc, toast, isLocked }) {
       const saved = (r.items || []).filter((i) => i.status === "saved" && i.type === "transaction");
       const pending = (r.items || []).filter((i) => ["needs_confirmation", "needs_info", "needs_approval"].includes(i.status));
       msg.textContent = saved.length ? `Saved ✓ ${saved.map((i) => `${i.data.description || i.data.category} ${thb(i.data.amount)} (${i.data.category})`).join(", ")}`
-        : pending.length ? "Waiting for you to confirm. Tap + to see items to review." : r.items?.[0]?.status === "not_recorded" ? "That is a balance, so it was not saved as income or expense." : "No amount found in the text";
+        : pending.length ? "Waiting for you to confirm. Open “waiting for review” on Today." : r.items?.[0]?.status === "not_recorded" ? "That is a balance, so it was not saved as income or expense." : "No amount found in the text";
       if (saved.length || pending.length) $("#quickMoneyText").value = "";
       load().catch(() => {});
     } catch (err) { msg.textContent = err.message; }

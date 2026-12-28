@@ -18,7 +18,7 @@ function harness(fetchImpl) {
       this.listeners = new Map(); this.hidden = false; this.value = ""; this.textContent = "";
       this.innerHTML = ""; this.style = {}; this.scrollHeight = 0; this.dataset = {};
       this.disabled = false;
-      this.classList = { add() {}, remove() {}, toggle() {} };
+      this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
     }
     addEventListener(kind, fn) {
       if (!this.listeners.has(kind)) this.listeners.set(kind, []);
@@ -29,6 +29,7 @@ function harness(fetchImpl) {
         await fn({ preventDefault() {}, stopPropagation() {} });
     }
     append() {}
+    contains() { return false; }
     replaceChildren() { this.innerHTML = ""; this.textContent = ""; }
     querySelector() { return null; }
     focus() {}
@@ -49,7 +50,7 @@ function harness(fetchImpl) {
   const win = {
     localStorage: { getItem: () => null, removeItem() {} },
     reloads: 0,
-    location: { reload() { win.reloads++; } },
+    location: { reload() { win.reloads++; }, pathname: "/", hash: "" },
     addEventListener(kind, fn) {
       if (!windowEvents.has(kind)) windowEvents.set(kind, []);
       windowEvents.get(kind).push(fn);
@@ -67,12 +68,12 @@ function harness(fetchImpl) {
     .replace('import { initLifeUI } from "./life.js";', 'const initLifeUI = () => ({ load: async () => {}, setTab: async () => {}, clear() {} });')
     .replace('import { initSummaryUI } from "./summary.js";', 'const initSummaryUI = () => ({ loadToday: async () => {}, loadWeek: async () => {}, clear() {} });')
     .replace('import { initPlanUI } from "./plan.js";', 'const initPlanUI = () => ({ load: async () => {}, loadBills: async () => {}, renderToday() {}, clear() {}, onBillPaid() {} });') +
-    '\nglobalThis.__testing = { flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
+    '\nglobalThis.__testing = { show, page: () => view, flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
   const context = {
-    document: doc, window: win, navigator: nav, fetch: fetchImpl,
+    document: doc, window: win, location: win.location, navigator: nav, fetch: fetchImpl,
     crypto: { randomUUID }, __queue: { createEphemeralQueue, purgeLegacyPersistentQueue },
     __balanceUI: { initBalanceUI: () => ({ load:async()=>{}, clear(){}, prefill(){} }) },
-    setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, URLSearchParams, Date, history: { replaceState() {} },
+    setTimeout() { return 0; }, clearTimeout() {}, confirm: () => true, console, URL, URLSearchParams, Date, history: { replaceState() {}, pushState(_state, _title, url) { win.location.hash = url.includes("#") ? url.slice(url.indexOf("#")) : ""; } },
   };
   runInNewContext(source, context, { filename: "app.js" });
   return { get, win, nav, app: context.__testing };
@@ -359,4 +360,29 @@ test("OFFLINE: normal login without leftover drafts allows automatic resend on r
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.app.pendingQueue.size, 0, "normal reconnect must flush queued draft");
   assert.equal(attempts, 1);
+});
+
+test("PAGES: each page has its own address, and Back returns to the page before", async () => {
+  const h = harness(async () => response(200, today()));
+  h.app.show("plan");
+  assert.equal(h.win.location.hash, "#plan");
+  h.win.location.hash = ""; // what the browser does on Back
+  await h.win.emit("popstate");
+  assert.equal(h.app.page(), "today");
+  h.win.location.hash = "#constructor";
+  await h.win.emit("popstate");
+  assert.equal(h.app.page(), "today", "an unknown address opens Today");
+});
+
+test("PAGES: a page that cannot load offers a retry, and the retry clears it", async () => {
+  let broken = true;
+  const h = harness(async () => broken ? response(500, { error: "internal" }) : response(200, today()));
+  h.get("loadError").hidden = true;
+  h.app.show("today");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.get("loadError").hidden, false);
+  broken = false;
+  await h.get("retryLoad").emit("click");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.get("loadError").hidden, true);
 });
