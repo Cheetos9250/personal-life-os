@@ -1,6 +1,6 @@
 // Offline shell ONLY. Never cache API data, arbitrary pages, external origins,
 // personal URLs or responses marked private/no-store.
-const CACHE = "plos-shell-v26";
+const CACHE = "plos-shell-v27";
 const PREFIX = "plos-shell-";
 // The folder this app is served from: "/" on its own address, "/life/" behind the Home address.
 const BASE = (self.location.pathname || "/sw.js").replace(/[^/]*$/, "");

@@ -59,11 +59,10 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
   // ---------- Habits ----------
   function renderHabits(d) {
     $("#habitList").innerHTML = d.habits.map((h) => `<li class="habit" data-habit="${esc(h.id)}">
-      <div class="habit-top"><b>${esc(h.name)}</b><small>${h.streak ? `Streak ${h.streak} day${h.streak === 1 ? "" : "s"}` : "No streak yet"}${h.best > h.streak ? ` · best ${h.best}` : ""}</small></div>
+      <div class="habit-top"><b>${esc(h.name)}</b><small>${h.streak ? `Streak ${h.streak} day${h.streak === 1 ? "" : "s"}` : "No streak yet"}${h.best > h.streak ? ` · best ${h.best}` : ""}</small><details class="more"><summary aria-label="More">•••</summary><button type="button" class="btn small quiet" data-habit-del>Remove</button></details></div>
       <div class="week-dots">${d.week.map((day) => { const on = h.done.includes(day); const isToday = day === d.today;
-        return `<button type="button" class="dot ${on ? "on" : ""} ${isToday ? "today" : ""}" data-check="${esc(day)}" aria-pressed="${on}" aria-label="${esc(fmtDay(day))}${on ? " done" : ""}"><span>${DOW[new Date(`${day}T12:00:00Z`).getUTCDay()]}</span></button>`; }).join("")}
-        <button type="button" class="btn small quiet" data-habit-del>Remove</button></div></li>`).join("")
-      || `<li class="empty">No habits yet. Add one above, e.g. drink 2L water, sleep before 23:00.</li>`;
+        return `<button type="button" class="dot ${on ? "on" : ""} ${isToday ? "today" : ""}" data-check="${esc(day)}" aria-pressed="${on}" aria-label="${esc(fmtDay(day))}${on ? " done" : ""}"><span>${DOW[new Date(`${day}T12:00:00Z`).getUTCDay()]}</span></button>`; }).join("")}</div></li>`).join("")
+      || `<li class="empty">No habits yet. Add one below, e.g. drink 2L water, sleep before 23:00.</li>`;
     renderHeat(d.heat);
   }
   // Heatmap: 12 weeks, one square a day, shade = share of habits done that day.
@@ -99,9 +98,8 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     if (!ok()) return;
     $("#journalDay").max = d.today; if (!$("#journalDay").value) $("#journalDay").value = d.today;
     $("#journalList").innerHTML = d.entries.map((j) => `<li class="entry" data-entry="${esc(j.id)}">
-      <div class="entry-top"><b>${esc(fmtDay(j.day))}</b>${j.mood ? `<span class="pill">Mood ${j.mood} · ${esc(MOODS[j.mood])}</span>` : ""}</div>
-      <p class="entry-text">${esc(j.text)}</p>
-      <div class="acts"><button type="button" class="btn small ghost" data-entry-act="edit">Edit</button><button type="button" class="btn small quiet" data-entry-act="delete">Delete</button></div></li>`).join("")
+      <div class="entry-top"><b>${esc(fmtDay(j.day))}</b>${j.mood ? `<span class="pill">Mood ${j.mood} · ${esc(MOODS[j.mood])}</span>` : ""}<details class="more"><summary aria-label="More">•••</summary><button type="button" class="btn small ghost" data-entry-act="edit">Edit</button><button type="button" class="btn small quiet" data-entry-act="delete">Delete</button></details></div>
+      <p class="entry-text">${esc(j.text)}</p></li>`).join("")
       || `<li class="empty">${q ? "No matching entries" : "Nothing written yet. How was today?"}</li>`;
     loadJournal.entries = d.entries;
   }
@@ -142,8 +140,8 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
       ${g.steps.length ? `<ul class="steps">${g.steps.map((s, i) => `<li><label><input type="checkbox" data-step="${i}" ${s.done ? "checked" : ""}> <span>${esc(s.text)}</span></label></li>`).join("")}</ul>`
         : g.status === "active" ? `<label class="manual">Progress without steps <input type="range" min="0" max="100" step="5" value="${g.manual_progress}" data-goal-progress aria-label="Progress"></label>` : ""}
       ${g.status === "active" ? `<form class="quick-row step-form"><input type="text" maxlength="140" placeholder="Add a step" aria-label="New step"><button type="submit" class="btn small ghost">Add step</button></form>` : ""}
-      <div class="acts">${g.status === "active" ? `<button type="button" class="btn small good" data-goal-act="done">Mark done</button><button type="button" class="btn small quiet" data-goal-act="dropped">Drop</button>`
-        : `<button type="button" class="btn small ghost" data-goal-act="active">Reopen</button>`}<button type="button" class="btn small quiet" data-goal-act="delete">Delete</button></div></li>`;
+      <div class="acts">${g.status === "active" ? `<button type="button" class="btn small good" data-goal-act="done">Mark done</button>`
+        : `<button type="button" class="btn small ghost" data-goal-act="active">Reopen</button>`}<details class="more"><summary aria-label="More">•••</summary>${g.status === "active" ? `<button type="button" class="btn small quiet" data-goal-act="dropped">Drop</button>` : ""}<button type="button" class="btn small quiet" data-goal-act="delete">Delete</button></details></div></li>`;
   }
   async function loadGoals() {
     const ok = fresh(); const d = await api("api/goals"); if (!ok()) return;

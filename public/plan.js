@@ -62,7 +62,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
     if (!plan) return;
     renderStudy();
     $("#planInbox").innerHTML = plan.inbox.map((n) => `<li data-note="${esc(n.id)}"><span class="note-text">${esc(n.text)}</span>
-        <span class="acts"><button type="button" class="btn small quiet stage ${esc(stageOf(n))}" data-note-act="stage" data-stage="${esc(stageOf(n))}" aria-label="Idea stage: ${esc(stageOf(n))}. Tap to move on">${esc(STAGE_LABEL[stageOf(n)])}</button><button type="button" class="btn small ghost" data-note-act="task">To task</button><button type="button" class="btn small quiet" data-note-act="done">Sorted</button><button type="button" class="btn small quiet" data-note-act="delete" aria-label="Delete">Delete</button></span></li>`).join("")
+        <span class="acts"><button type="button" class="btn small ghost" data-note-act="task">To task</button><details class="more"><summary aria-label="More">•••</summary><button type="button" class="btn small quiet stage ${esc(stageOf(n))}" data-note-act="stage" data-stage="${esc(stageOf(n))}" aria-label="Idea stage: ${esc(stageOf(n))}. Tap to move on">${esc(STAGE_LABEL[stageOf(n)])}</button><button type="button" class="btn small quiet" data-note-act="done">Sorted</button><button type="button" class="btn small quiet" data-note-act="delete" aria-label="Delete">Delete</button></details></span></li>`).join("")
       || `<li class="empty-row">Inbox is empty. Throw anything in here and sort it later.</li>`;
     $("#planInboxCount").textContent = plan.inbox.length ? `(${plan.inbox.length})` : "";
     const active = plan.projects.filter((p) => p.status === "active");
@@ -82,7 +82,7 @@ export function initPlanUI({ api, esc, thb, toast, isLocked }) {
       return `<li class="project ${esc(p.status)}" data-project="${esc(p.id)}"><div class="project-top"><b>${esc(p.name)}</b><small>${p.tasks_done}/${p.tasks_total} done${g ? ` · goal: ${esc(g.title)}` : ""}</small></div>
         <ul class="bars"><li><span class="cat">Progress</span><span class="track"><span class="bar" style="width:${p.progress}%"></span></span><span class="v">${p.progress}%</span></li></ul>
         <div class="acts">${p.status === "active" ? `<button type="button" class="btn small ghost" data-project-act="done">Mark done</button>` : `<button type="button" class="btn small ghost" data-project-act="active">Reopen</button>`}
-          <button type="button" class="btn small quiet" data-project-act="delete">Delete</button></div></li>`; }).join("")
+          <details class="more"><summary aria-label="More">•••</summary><button type="button" class="btn small quiet" data-project-act="delete">Delete</button></details></div></li>`; }).join("")
       || `<li class="empty">No projects yet. A project groups tasks toward one result, e.g. "Portfolio website".</li>`;
   }
   async function load() { const ok = fresh(); const d = await api("api/plan"); if (ok()) { plan = d; render(); } }
