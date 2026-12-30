@@ -110,8 +110,8 @@
       </div>
       <h2>Tasks</h2>
       <div class="chips plan-filter" id="planFilter" aria-label="Filter by project"></div>
-      <form id="planTaskForm" class="card task-form">
-        <input type="text" id="planTaskTitle" maxlength="200" autocomplete="off" placeholder="New task" aria-label="New task" required>
+      <form id="planTaskForm" class="card task-form calm">
+        <input type="text" id="planTaskTitle" maxlength="200" autocomplete="off" placeholder="+ New task" aria-label="New task" required>
         <select id="planTaskProject" aria-label="Project"></select>
         <label class="why">Due <input type="date" id="planTaskDue"></label>
         <button type="submit" class="btn">Add</button>
@@ -121,8 +121,8 @@
       <div class="card study-card" id="planStudy" hidden></div>
       <h2>Projects</h2>
       <ul class="projects" id="planProjects"></ul>
-      <form id="planProjectForm" class="card task-form">
-        <input type="text" id="planProjectName" maxlength="80" autocomplete="off" placeholder="New project, e.g. Portfolio website" aria-label="New project" required>
+      <form id="planProjectForm" class="card task-form calm">
+        <input type="text" id="planProjectName" maxlength="80" autocomplete="off" placeholder="+ New project, e.g. Portfolio website" aria-label="New project" required>
         <select id="planProjectGoal" aria-label="Goal"></select>
         <button type="submit" class="btn">Add project</button>
       </form>
@@ -261,23 +261,18 @@
       </div>
 
       <div id="life-habits" class="life-panel">
-        <div class="card">
-          <h2 class="card-title">Habits</h2>
-          <form id="habitForm" class="quick-row">
-            <input type="text" id="habitName" maxlength="60" autocomplete="off" placeholder="New habit, e.g. read" aria-label="New habit">
-            <button type="submit" class="btn">Add</button>
-          </form>
-          <p class="why">Tap a day to tick it. You can fix the last 7 days.</p>
-        </div>
         <ul class="habits" id="habitList"></ul>
+        <form id="habitForm" class="card quick-row calm">
+          <input type="text" id="habitName" maxlength="60" autocomplete="off" placeholder="+ New habit, e.g. read" aria-label="New habit">
+          <button type="submit" class="btn">Add</button>
+        </form>
         <section class="heatbox" id="habitHeat" aria-label="Habit history"></section>
       </div>
 
       <div id="life-journal" class="life-panel" hidden>
         <div class="card">
-          <h2 class="card-title">Journal</h2>
-          <form id="journalForm" class="journal-form">
-            <textarea id="journalText" rows="4" maxlength="5000" placeholder="What happened today? What are you thinking about?" aria-label="Journal entry"></textarea>
+          <form id="journalForm" class="journal-form calm">
+            <textarea id="journalText" rows="4" maxlength="5000" placeholder="+ What happened today?" aria-label="Journal entry"></textarea>
             <div class="form-line"><span class="why">Mood</span><div class="chips" id="journalMood"></div></div>
             <div class="form-line"><label class="why" for="journalDay">Date</label><input type="date" id="journalDay"></div>
             <div class="acts"><button type="submit" class="btn" id="journalSave">Save entry</button><button type="button" class="btn quiet" id="journalCancel" hidden>Cancel edit</button></div>
@@ -289,9 +284,8 @@
 
       <div id="life-goals" class="life-panel" hidden>
         <div class="card">
-          <h2 class="card-title">Long-term goals</h2>
-          <form id="goalForm" class="journal-form">
-            <input type="text" id="goalTitle" maxlength="120" autocomplete="off" placeholder="Goal, e.g. save 50,000 THB" aria-label="Goal" required>
+          <form id="goalForm" class="journal-form calm">
+            <input type="text" id="goalTitle" maxlength="120" autocomplete="off" placeholder="+ New goal, e.g. save 50,000 THB" aria-label="Goal" required>
             <input type="text" id="goalWhy" maxlength="1000" autocomplete="off" placeholder="Why it matters (optional)" aria-label="Why it matters">
             <div class="form-line"><label class="why" for="goalDate">Target date</label><input type="date" id="goalDate"></div>
             <div class="acts"><button type="submit" class="btn">Add goal</button></div>

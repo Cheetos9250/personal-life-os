@@ -622,3 +622,18 @@ h1, h2, h3, b, strong { font-weight: 700; }
 .row input[type=number], .goal input[type=text], .step-form input[type=text] { font-size: 16px !important; }
 .plan-filter .chip.active, .board-tabs .chip.active { background: var(--panel-2) !important; color: var(--text) !important; border-color: transparent !important; }
 .clip-tools input { border: 1px solid var(--line-soft); }
+
+/* ----- Clean pages (owner, 30 Dec 2026): add forms show one box until tapped, rare buttons sit behind ••• ----- */
+.calm:not(.on):has(> :is(input, textarea):first-child:placeholder-shown) > :not(:first-child) { display: none; }
+.journal-form.calm:not(.on) textarea:placeholder-shown { height: 48px; min-height: 48px; }
+.habits + .calm { margin: 10px 0 0; }
+.more { display: inline-flex; }
+.more > summary { list-style: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 6px; color: var(--muted); cursor: pointer; letter-spacing: 1px; font-size: 13px; }
+.more > summary::-webkit-details-marker { display: none; }
+.more[open] { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.more[open]::details-content { display: contents; }
+:is(.habit-top, .entry-top) { align-items: center; }
+:is(.habit-top, .entry-top) b { flex: 1 1 6em; min-width: 0; }
+:is(.habit-top, .entry-top) .more { margin: -10px -10px -10px 0; }
+.digest .card-title { display: flex; align-items: center; gap: 8px; }
+.digest .redo { margin: -8px -8px -8px auto; min-width: 44px; min-height: 44px; font-size: 18px; }

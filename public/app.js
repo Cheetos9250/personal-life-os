@@ -41,6 +41,13 @@ function toast(text, action) {
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), action?.ms || 3500);
 }
 
+// ---------- Add forms ----------
+// They show only their first box until you tap it; an untouched one folds back on a tap elsewhere.
+// Folds on click, not on leaving the box: the page must not move under a tap that is still on its way.
+for (const kind of ["focusin", "click"]) document.addEventListener(kind, (e) => document.querySelectorAll(".calm").forEach((f) => {
+  if (e.composedPath().includes(f)) f.classList.add("on"); else if (kind === "click") f.classList.remove("on");
+}));
+
 // ---------- Navigation ----------
 const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
 const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
