@@ -633,7 +633,7 @@ h1, h2, h3, b, strong { font-weight: 700; }
 .more[open] { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .more[open]::details-content { display: contents; }
 :is(.habit-top, .entry-top) { align-items: center; }
-:is(.habit-top, .entry-top) b { flex: 1 1 0; min-width: 0; }
+:is(.habit-top, .entry-top) b { flex: 1 1 6em; min-width: 0; }
 :is(.habit-top, .entry-top) .more { margin: -10px -10px -10px 0; }
 .digest .card-title { display: flex; align-items: center; gap: 8px; }
 .digest .redo { margin: -8px -8px -8px auto; min-width: 44px; min-height: 44px; font-size: 18px; }
