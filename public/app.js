@@ -118,6 +118,12 @@ function notionLastImport(s) {
     : "Last import " + date.toLocaleString("en-GB", { dateStyle:"short", timeStyle:"short" });
 }
 
+function showDate(day) {
+  const dt = new Date(`${day}T12:00:00+07:00`);
+  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+}
+// Every page shows the date, also when it is opened directly and Today has not loaded.
+showDate(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
 async function loadToday() {
   let d;
   try { d = await api("api/today"); } catch (e) {
@@ -125,8 +131,7 @@ async function loadToday() {
     return;
   }
   if (view === "today") $("#loadError").hidden = true; // a later refresh worked
-  const dt = new Date(`${d.date}T12:00:00+07:00`);
-  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  showDate(d.date);
   $("#stopBadge").hidden = !d.emergency_stop;
   const notionWarn = $("#notionWarning");
   if (notionWarn) {
