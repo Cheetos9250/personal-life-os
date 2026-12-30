@@ -71,6 +71,7 @@ function show(v, lifeTab) {
   });
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
+  showDate(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(failed); }
   else if (v === "finance" && moneyOS) {
@@ -120,10 +121,8 @@ function notionLastImport(s) {
 
 function showDate(day) {
   const dt = new Date(`${day}T12:00:00+07:00`);
-  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Bangkok" });
 }
-// Every page shows the date, also when it is opened directly and Today has not loaded.
-showDate(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
 async function loadToday() {
   let d;
   try { d = await api("api/today"); } catch (e) {
