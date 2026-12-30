@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101012" media="(prefers-color-scheme: dark)">
 <title>Life OS</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -45,7 +45,7 @@
     <header class="topbar">
       <div>
         <h1 id="viewTitle">Today</h1>
-        <div class="date" id="dateLabel">Today</div>
+        <div class="date" id="dateLabel"></div>
       </div>
       <div class="topbar-right">
         <span id="netBadge" class="badge warn" hidden>Offline</span>
@@ -69,6 +69,7 @@
         <input id="quickNoteText" type="text" maxlength="2000" enterkeyhint="send" placeholder="lunch 65, call mom, idea…" />
         <button class="btn primary" type="submit">Save</button>
       </form>
+      <div class="card next" id="nextCard" hidden></div>
       <a id="inboxBanner" class="inbox-banner" hidden href="#" data-open-inbox>
         <span id="inboxText"></span><span aria-hidden="true">›</span>
       </a>
@@ -77,7 +78,6 @@
       <div id="studyExams"></div>
       <div class="card" id="googleCard" hidden></div>
       <div class="card digest" id="digestToday"></div>
-      <div class="card next" id="nextCard"></div>
       <div class="grid">
         <div>
           <h2>Today's schedule</h2>
@@ -320,7 +320,7 @@
           <h2 class="card-title">Progress photos</h2>
           <div class="compare" id="skinCompare"></div>
           <div class="quick-row">
-            <input type="text" id="skinPhotoNote" maxlength="200" autocomplete="off" placeholder="Photo note (optional), e.g. front, daylight" aria-label="Photo note">
+            <input type="text" id="skinPhotoNote" maxlength="200" autocomplete="off" placeholder="Photo note (optional)" aria-label="Photo note">
             <label class="btn ghost"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg> Add photo<input type="file" id="skinPhotoFile" accept="image/*" hidden></label>
           </div>
           <p class="why" id="skinPhotoMsg" role="status"></p>
@@ -380,7 +380,7 @@
         <p class="why">AI sorts entries into these categories. Renaming does not change old entries.</p>
         <div class="chips" id="catChips"></div>
         <form id="catForm" class="quick-row">
-          <input type="text" id="catNew" maxlength="20" autocomplete="off" placeholder="New category, e.g. Bubble tea" aria-label="New category">
+          <input type="text" id="catNew" maxlength="20" autocomplete="off" placeholder="e.g. Bubble tea" aria-label="New category">
           <button type="submit" class="btn ghost">Add</button>
         </form>
       </div>

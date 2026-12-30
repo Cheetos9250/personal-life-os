@@ -17,7 +17,7 @@
 - Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
 - ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
-- หน้าตา Bento แบบ Study OS, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
+- หน้าตาแบบ Study OS (พื้นเทาอ่อน กล่องขาว มุม 8px ตั้งแต่ 30 ธ.ค. 2026), ไอคอนชุดคีย์บอร์ดสีเข้ม, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
 **11–12 ธ.ค. 2026:** ปุ่ม Sign in with Google ข้างรหัสผ่าน (#102), ไอคอนใหม่ (#98, #103), แอปเปิดใต้ `/life/` ของที่อยู่รวมทุกแอปได้ (#104; วิธีอยู่ใน `gateway/README.md` ของ Money OS)
 

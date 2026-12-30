@@ -71,6 +71,7 @@ function show(v, lifeTab) {
   });
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
   $("#viewTitle").textContent = TITLES[v];
+  showDate(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10));
   if (v === "today") { $("#view-today").hidden = false; loadToday(); }
   else if (v === "plan") { $("#view-plan").hidden = false; planUI.load().catch(failed); }
   else if (v === "finance" && moneyOS) {
@@ -118,6 +119,10 @@ function notionLastImport(s) {
     : "Last import " + date.toLocaleString("en-GB", { dateStyle:"short", timeStyle:"short" });
 }
 
+function showDate(day) {
+  const dt = new Date(`${day}T12:00:00+07:00`);
+  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Bangkok" });
+}
 async function loadToday() {
   let d;
   try { d = await api("api/today"); } catch (e) {
@@ -125,8 +130,7 @@ async function loadToday() {
     return;
   }
   if (view === "today") $("#loadError").hidden = true; // a later refresh worked
-  const dt = new Date(`${d.date}T12:00:00+07:00`);
-  $("#dateLabel").textContent = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  showDate(d.date);
   $("#stopBadge").hidden = !d.emergency_stop;
   const notionWarn = $("#notionWarning");
   if (notionWarn) {
