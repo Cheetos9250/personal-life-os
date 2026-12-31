@@ -112,6 +112,10 @@ npm run dev                   # http://localhost:8787 (โหมด dev ใช�
 - Emergency Stop ในหน้าตั้งค่า → ทุกอย่างต้องกดยืนยัน
 - สำรอง/กู้คืน: D1 Time Travel (บันทึกจุดกู้คืนก่อน migrate ทุกครั้ง) + ปุ่มดาวน์โหลดข้อมูลทั้งหมด (JSON)
 
+## Suggest steps (OpenRouter)
+
+Life → Goals → a goal with no steps → ••• → **Suggest steps (AI)**. Only the goal's title is sent, and nothing is saved until you confirm. Off until the GitHub secret `OPENROUTER_API_KEY` is set and deployed. Model: the `OPENROUTER_MODEL` line in `wrangler.toml`. The digest, captures and slips do not use it.
+
 ## Gemini (read-only)
 
 Gemini can read your data and the app's code through Google Drive Docs, the same way as Study OS. Setup: [docs/gemini.md](docs/gemini.md).

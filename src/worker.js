@@ -1,4 +1,6 @@
 // Personal Life OS — Phase 1 Worker (API + static PWA).
+import { suggestSteps } from "./steps.js";
+import { AiError } from "./openrouter.js";
 import { googleAllowed, googleClientId } from "./google.js";
 import { authenticate } from "./auth.js";
 import { passphraseConfigured, passphraseMatches, makeSession, readSession,
@@ -405,6 +407,12 @@ export async function handleApi(request, env, url, deps = {}) {
     if (money) s.today.money_os = { url: moneyUrl(env) }; // bills are paid in Money OS now: Today shows a link instead of Paid / Skip
     if (clipsRemote) s.today.clips_os = { url: clipsUrl(env) };
     return J(s);
+  }
+  if (p[1] === "goals" && p[2] && p[3] === "suggest-steps" && method === "POST") {
+    const goal = await db.prepare("SELECT title FROM goals WHERE id=? AND user_email=? AND deleted_at IS NULL").bind(p[2], auth.email).first();
+    if (!goal) return err(404, "not_found", "Goal not found.");
+    try { return J(await suggestSteps(env, goal.title, deps.fetch)); }
+    catch (e) { if (e instanceof AiError) return err(e.status, e.code, e.message); throw e; }
   }
   if (["habits", "journal", "goals", "skin", "summary"].includes(p[1]))
     return handleLifeApi(db, auth.email, method, p, body, url, (actor, action, type, id) => store.logActivity(actor, action, type, id, null, null));

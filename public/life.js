@@ -141,7 +141,7 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
         : g.status === "active" ? `<label class="manual">Progress without steps <input type="range" min="0" max="100" step="5" value="${g.manual_progress}" data-goal-progress aria-label="Progress"></label>` : ""}
       ${g.status === "active" ? `<form class="quick-row step-form"><input type="text" maxlength="140" placeholder="Add a step" aria-label="New step"><button type="submit" class="btn small ghost">Add step</button></form>` : ""}
       <div class="acts">${g.status === "active" ? `<button type="button" class="btn small good" data-goal-act="done">Mark done</button>`
-        : `<button type="button" class="btn small ghost" data-goal-act="active">Reopen</button>`}<details class="more"><summary aria-label="More">•••</summary>${g.status === "active" ? `<button type="button" class="btn small quiet" data-goal-act="dropped">Drop</button>` : ""}<button type="button" class="btn small quiet" data-goal-act="delete">Delete</button></details></div></li>`;
+        : `<button type="button" class="btn small ghost" data-goal-act="active">Reopen</button>`}<details class="more"><summary aria-label="More">•••</summary>${g.status === "active" ? `${g.steps.length ? "" : `<button type="button" class="btn small quiet" data-goal-act="suggest">Suggest steps (AI)</button>`}<button type="button" class="btn small quiet" data-goal-act="dropped">Drop</button>` : ""}<button type="button" class="btn small quiet" data-goal-act="delete">Delete</button></details></div></li>`;
   }
   async function loadGoals() {
     const ok = fresh(); const d = await api("api/goals"); if (!ok()) return;
@@ -175,6 +175,13 @@ export function initLifeUI({ api, esc, toast, isLocked }) {
     const id = b.closest("[data-goal]").dataset.goal, act = b.dataset.goalAct;
     try {
       if (act === "delete") { if (!confirm("Delete this goal?")) return; await api(`api/goals/${encodeURIComponent(id)}`, { method: "DELETE", body: { confirm: true } }); await loadGoals(); }
+      else if (act === "suggest") {
+        b.disabled = true; b.textContent = "Thinking…";
+        try {
+          const { steps } = await api(`api/goals/${encodeURIComponent(id)}/suggest-steps`, { method: "POST", body: {} });
+          if (confirm(`Add these steps?\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`)) await patchGoal(id, { steps: [...(goalById(id)?.steps || []), ...steps.map((text) => ({ text, done: false }))] });
+        } finally { b.disabled = false; b.textContent = "Suggest steps (AI)"; }
+      }
       else await patchGoal(id, { status: act });
     } catch (err) { fail(err); }
   });
