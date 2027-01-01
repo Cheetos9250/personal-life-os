@@ -72,6 +72,6 @@ Needs a computer with Node 22.13+, this repo (`npm ci`) and your Cloudflare sign
 9. Sign in again, link the Telegram bot again, and delete `backup.json`, `restore.sql` and `wrangler.restore.toml`: they hold all your data.
 
 ## Limits
-- One file can be 50 MB, about 200 skin photos. Over that the run stops with an error and keeps the older files.
+- One file can be 50 MB: about 200 skin photos at the usual 150–300 KB each. Over that the **whole** weekly backup stops, not only the photos. Google emails you, and the older files stay.
 - Changes made after Sunday's run are not in the file.
 - Tested with made-up data: the real script file against a local Worker, then steps 2, 3, 5 and 6 with Wrangler on a new **local** database. All 23 tables came back identical, including a 1.4 MB photo. The rename in step 8 was tried on a copy of the code: all tests pass. Not yet run against the real Google Drive and Cloudflare: do steps 1–7 once after turning it on.
