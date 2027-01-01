@@ -77,7 +77,7 @@ async function balances(db, email) {
 export const localMoney = (db, email) => ({ remote: false, money: (m) => money(db, email, m), transactions: (o) => transactions(db, email, o),
   balances: () => balances(db, email), bills: null, summary: async () => undefined });
 // The same object also says where clips come from (`clips`: null = Life OS table) once the Clips OS switch is on.
-const moneySourceFor = (env, email) => ({ ...(moneyOn(env) ? remoteMoneySource(env) : localMoney(env.DB, email)),
+export const moneySourceFor = (env, email) => ({ ...(moneyOn(env) ? remoteMoneySource(env) : localMoney(env.DB, email)),
   clips: clipsOn(env) ? remoteClipsSource(env) : null, clipSummary: () => clipsSummary(env) });
 
 async function tasks(db, email) {
@@ -241,7 +241,7 @@ export const TOOLS = [
 
 class RpcError extends Error { constructor(code, message) { super(message); this.code = code; } }
 
-async function callTool(db, email, name, args, now, ms = localMoney(db, email), priv = false) {
+export async function callTool(db, email, name, args, now, ms = localMoney(db, email), priv = false) {
   args = args && typeof args === "object" ? args : {};
   if (name === "get_overview") return overview(db, email, now, ms, priv);
   if (name === "get_transactions") {

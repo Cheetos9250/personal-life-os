@@ -11,6 +11,7 @@ on:
           - captures
           - tools-a
           - tools-b
+          - tools-c
       model:
         description: "Workers AI model id"
         required: false
@@ -38,7 +39,7 @@ jobs:
         if: inputs.suite == 'captures'
         run: node scripts/eval.mjs --provider=workers-ai --model="${{ inputs.model }}" --json="${{ inputs.json_mode }}" --out=eval-result.json
       - name: Evaluate tool selection
-        if: inputs.suite == 'tools-a' || inputs.suite == 'tools-b'
+        if: inputs.suite == 'tools-a' || inputs.suite == 'tools-b' || inputs.suite == 'tools-c'
         env:
           MODEL: ${{ inputs.model }}
           SUITE: ${{ inputs.suite }}

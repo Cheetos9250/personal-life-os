@@ -17,6 +17,7 @@
 - Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
 - ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทตัวเดียวกับที่เหลือ 07:00 (#85, #111, `docs/news.md`). ตรวจ 1 ม.ค. 2027: Doc ว่าง ไม่มีงานรายวันเขียนข่าว จึงยังไม่เคยส่งข่าวออกจริง — รอผู้ใช้เลือกว่าใครเขียน
 - Telegram แยกห้อง (#111, `docs/telegram-rooms.md`): secret `TELEGRAM_ROOMS` ใช้ค่าเดียวกันใน money-os. ไม่ตั้ง = แชตส่วนตัว. บอทข่าวเก่า (`TELEGRAM_NEWS_BOT_TOKEN`) โค้ดเลิกใช้แล้ว เหลือลบใน `deploy.yml`, `.dev.vars.example` และ secret หลังเห็นข่าวเข้าห้องข่าว
+- Sophia ใน worktree (ยังไม่ deploy) ใช้ Workers AI เลือกเครื่องมืออ่าน 6 ตัว ตอบเป็นอังกฤษ และเก็บ 20 ข้อความล่าสุดแยกตามแชตและหัวข้อ ต้องใช้ migration `0018_chat_messages` ก่อนเปิดใช้ คำถามนับรวมกับ captures ตอนตรวจโควตา 24 ชม. ถ้าตอบไม่ได้จะเข้าเส้นทางบันทึกเดิม
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
 - หน้าตาแบบ Study OS (พื้นเทาอ่อน กล่องขาว มุม 8px ตั้งแต่ 30 ธ.ค. 2026), ไอคอนชุดคีย์บอร์ดสีเข้ม, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 

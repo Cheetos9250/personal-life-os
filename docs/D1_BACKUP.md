@@ -4,6 +4,8 @@ Workflow: **D1 Backup (encrypted; manual)** (`.github/workflows/d1-backup.yml`).
 
 It exports one D1 database to SQL, checks that every table defined by `migrations/` is present and the file loads cleanly, encrypts it, and uploads only the encrypted file. It **never** deploys, migrates, restores, creates or deletes anything, and it does not replace D1 Time Travel. It exists because a Time Travel bookmark is not an independent copy (see `docs/PRODUCTION_DEPLOY_RUNBOOK.md`, section 1, step 5).
 
+Before verification and encryption, the workflow removes all rows from `chat_messages` in the temporary SQL file. The backup keeps the table and index for restores. The workflow stops if any chat rows remain.
+
 ## One-time setup (owner)
 
 1. Generate a passphrase of at least 20 characters and save it in your password manager. **If it is lost, every backup made with it is unreadable.**

@@ -97,7 +97,7 @@ jobs:
       - name: Verify completeness (table names and row counts only)
         run: |
           set -euo pipefail
-          node --no-warnings scripts/d1-backup-verify.mjs "$RUNNER_TEMP/dump.sql" > "$RUNNER_TEMP/counts.tsv"
+          node --no-warnings scripts/d1-backup-verify.mjs "$RUNNER_TEMP/dump.sql" --omit-chat > "$RUNNER_TEMP/counts.tsv"
 
       - name: Encrypt and prove the encrypted file decrypts to the same bytes
         run: |

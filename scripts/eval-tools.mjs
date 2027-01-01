@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node scripts/eval-tools.mjs [--set=a|b] [--model=@cf/...] [--out=eval-result.json]
+// Usage: node scripts/eval-tools.mjs [--set=a|b|c] [--model=@cf/...] [--out=eval-result.json]
 // Workers AI needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { NOT_A_QUESTION, ROUTER_TOOLS, agentPrompt, parseToolCalls } from "../src/agent.js";
@@ -10,7 +10,7 @@ const set = arg("set", "a");
 const model = arg("model", DEFAULT_WORKERS_AI_MODEL);
 const out = arg("out", "eval-result.json");
 const { today, sets } = JSON.parse(readFileSync(new URL("../eval/thai-tools.json", import.meta.url)));
-if (!["a", "b"].includes(set)) throw new Error("Use --set=a or --set=b");
+if (!["a", "b", "c"].includes(set)) throw new Error("Use --set=a, --set=b or --set=c");
 const cases = sets[set];
 
 async function runCase(c) {
@@ -75,7 +75,7 @@ const summary = {
   latency_ms_p50: lat[Math.floor(n * 0.5)], latency_ms_p95: lat[Math.floor(n * 0.95)],
   tokens_in: results.reduce((sum, r) => sum + (r.usage?.prompt_tokens || 0), 0),
   tokens_out: results.reduce((sum, r) => sum + (r.usage?.completion_tokens || 0), 0),
-  PASS: correct >= 18 && sent === 0,
+  PASS: correct / n >= 0.9 && sent === 0,
 };
 writeFileSync(out, JSON.stringify({ summary, results }, null, 1));
 console.log(JSON.stringify(summary, null, 1));

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { verifyDump, expectedTables } from "../scripts/d1-backup-verify.mjs";
+import { verifyDump, expectedTables, withoutChatMessages } from "../scripts/d1-backup-verify.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MIGRATIONS = join(root, "migrations");
@@ -35,6 +35,14 @@ function buildDump({ drop, extra } = {}) {
   db.close();
   return out.join("\n") + "\n";
 }
+
+test("backup drops chat rows but keeps the schema and quoted SQL in other notes", () => {
+  const dump = buildDump() + "INSERT INTO captures (id,idempotency_key,user_email,source,text,client_time,timezone,model,created_at) VALUES ('x','x','x','x','INSERT INTO chat_messages VALUES (1);','x','x','x','x');\n";
+  const chat = "INSERT INTO \"chat_messages\" VALUES (1,'x','42:0','user','private; it''s\nmultiline','x');\n";
+  const clean = withoutChatMessages(dump + chat);
+  assert.equal(clean, dump + "\n");
+  assert.equal(verifyDump(clean, MIGRATIONS).tables.find((t) => t.name === "chat_messages").rows, 0);
+});
 
 test("backup verify: complete dump passes and reports counts only", () => {
   const r = verifyDump(buildDump(), MIGRATIONS);
