@@ -2,6 +2,7 @@
 // daily/weekly summary shown on Today and Progress. Every query is scoped to the signed-in user.
 import { googleView } from "./googlefeed.js";
 import { planSummary } from "./plan.js";
+import { isRealDay } from "./core/dateResolver.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -10,8 +11,7 @@ const err = (status, code, message) => J({ error: code, message }, status);
 
 export const bkkDay = (ms = Date.now()) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
 export function addDays(day, n) { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const validDay = (d) => typeof d === "string" && ISO_DAY.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && d >= "2000-01-01";
+const validDay = (d) => isRealDay(d) && d >= "2000-01-01";
 const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const optText = (v, n) => text(v, n) || null;
 const intIn = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);

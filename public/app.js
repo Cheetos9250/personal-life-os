@@ -452,11 +452,11 @@ function addPendingControls(card, p) {
     const row = document.createElement("label"); row.className = "field";
     row.innerHTML = `<span>${esc(FIELD[f] || f)}</span>`;
     const inp = document.createElement("input"); inp.dataset.f = f;
-    inp.type = f === "amount" ? "number" : f === "title" ? "text" : "datetime-local";
+    inp.type = f === "amount" ? "number" : f === "title" ? "text" : f === "occurred_at" ? "date" : "datetime-local"; // an entry has a day, no time
     const cur = p.data?.[f];
     if (cur != null) inp.value = inp.type === "datetime-local" ? String(cur).slice(0, 16) : cur;
     row.append(inp);
-    if (opt) for (const o of opt) { const c = document.createElement("button"); c.type = "button"; c.className = "btn small ghost"; c.textContent = o; c.onclick = () => (inp.value = `${o}T${hhmm(p.data?.start) || "09:00"}`); row.append(c); }
+    if (opt) for (const o of opt) { const c = document.createElement("button"); c.type = "button"; c.className = "btn small ghost"; c.textContent = o; c.onclick = () => (inp.value = inp.type === "date" ? o : `${o}T${hhmm(p.data?.start) || "09:00"}`); row.append(c); }
     card.append(row);
   }
   acts.className = "acts";
@@ -466,6 +466,9 @@ function addPendingControls(card, p) {
   acts.append(ok, no); card.append(acts);
   const finish = (label, cls) => { const s = card.querySelector(".status"); s.textContent = label; s.className = `status ${cls}`; acts.remove(); card.querySelectorAll(".field").forEach((x) => x.remove()); if (view === "today") loadToday(); };
   ok.onclick = async () => {
+    // A date the browser can't read (31 Feb) looks empty to the code below: stop here instead of saving without it.
+    const bad = [...card.querySelectorAll("input[data-f]")].find((i) => i.validity.badInput);
+    if (bad) return bad.reportValidity();
     const data = {};
     card.querySelectorAll("input[data-f]").forEach((i) => {
       if (!i.value) return;

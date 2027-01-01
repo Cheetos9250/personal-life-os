@@ -2,6 +2,7 @@
 // subscriptions (tied into Money), and the daily mood / energy / sleep check-in.
 // Every query is scoped to the signed-in user. Nothing here rewrites older rows.
 import { studyFeed, syncStudyOs } from "./studyos.js";
+import { isRealDay } from "./core/dateResolver.js";
 const nowIso = () => new Date().toISOString();
 const uid = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 const J = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -11,8 +12,7 @@ const err = (status, code, message) => J({ error: code, message }, status);
 const bkkDay = (ms = Date.now()) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
 const addDays = (day, n) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const validDay = (d) => typeof d === "string" && ISO_DAY.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && d >= "2000-01-01" && d <= "2100-12-31";
+const validDay = (d) => isRealDay(d) && d >= "2000-01-01" && d <= "2100-12-31";
 const text = (v, n) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, n);
 const scale = (v) => (v === null ? null : Number.isInteger(v) && v >= 1 && v <= 5 ? v : undefined);
 
