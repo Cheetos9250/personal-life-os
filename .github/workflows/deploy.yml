@@ -171,9 +171,9 @@ jobs:
           # Group and topic ids, e.g. {"group":"-1001234","payments":2,"plan":3,"news":4,"other":5}. Not a password, but this
           # repository and its logs are public, so it is a secret and never a --var. Same value as in the money-os repository.
           if [ -n "$TELEGRAM_ROOMS" ]; then
-            printf '%s' "$TELEGRAM_ROOMS" | grep -Eq '^\{"group":"-[0-9]+"(,"(payments|plan|news|other)":[0-9]+)+\}$' || { echo "::error::TELEGRAM_ROOMS looks wrong (see docs/telegram-rooms.md)"; exit 1; }
+            printf '%s' "$TELEGRAM_ROOMS" | grep -Eq '^\{"group":"-[1-9][0-9]*"(,"(payments|plan|news|other)":(0|[1-9][0-9]*))+\}$' || { echo "::error::TELEGRAM_ROOMS looks wrong (see docs/telegram-rooms.md)"; exit 1; }
             printf '%s' "$TELEGRAM_ROOMS" | npx wrangler secret put TELEGRAM_ROOMS
-          fi
+          else yes | npx wrangler secret delete TELEGRAM_ROOMS >/dev/null 2>&1 || true; fi # removed on GitHub = back to the private chat
           # Notion was retired on 30 Nov 2026 (NOTION_RETIRED in wrangler.toml): its tokens are removed from the Worker
           # on every deploy. Errors are ignored when a secret is already gone.
           for s in NOTION_READ_TOKEN NOTION_TOKEN; do yes | npx wrangler secret delete "$s" >/dev/null 2>&1 || true; done

@@ -69,7 +69,7 @@ async function groupTarget(env, db, email, owner, u) {
     return null;
   }
   const re = m.reply_to_message; // in a topic every message "replies" to the service message that opened it
-  if (!groups.includes(String(m.chat.id)) || !(u.callback_query || m.text?.startsWith("/") || (re?.from?.is_bot && !re.forum_topic_created))) return null;
+  if (!groups.includes(String(m.chat.id)) || !(u.callback_query || m.text?.startsWith("/") || (String(re?.from?.id) === env.TELEGRAM_BOT_TOKEN.split(":")[0] && !re.forum_topic_created))) return null;
   return { chat_id: m.chat.id, ...(topic ? { message_thread_id: topic } : {}) };
 }
 

@@ -40,7 +40,7 @@ async function post(env, update, f) {
 }
 let uid = 1;
 const inTopic = (text, topic, extra = {}) => ({ update_id: ++uid, message: { message_id: uid, from: { id: OWNER }, chat: { id: Number(GROUP), type: "supergroup" }, is_topic_message: true, message_thread_id: topic,
-  reply_to_message: { message_id: topic, from: { id: 1, is_bot: true }, forum_topic_created: { name: "x" } }, text, ...extra } });
+  reply_to_message: { message_id: topic, from: { id: 123456789, is_bot: true }, forum_topic_created: { name: "x" } }, text, ...extra } });
 const count = async (db, sql) => (await db.prepare(sql).first()).n;
 
 test("room settings: bad or missing values mean no room; General has no thread id", () => {
@@ -110,7 +110,8 @@ test("in the group: commands and replies to the bot are answered in the same top
   assert.equal(await count(db, "SELECT COUNT(*) AS n FROM transactions"), 0); assert.equal(await count(db, "SELECT COUNT(*) AS n FROM notify_log"), 0);
   await post(e, inTopic("/tasks@SomeBot", 5), f);
   assert.deepEqual(f.where("🎉"), [[Number(GROUP), 5]]);
-  const review = { message_id: 50, from: { id: 1, is_bot: true }, date: Math.floor(Date.now() / 1000) - 60, text: `📅 Week in review\n${REVIEW_TAG}` };
+  const review = { message_id: 50, from: { id: 123456789, is_bot: true }, date: Math.floor(Date.now() / 1000) - 60, text: `📅 Week in review\n${REVIEW_TAG}` };
+  await post(e, inTopic("1. copied by another bot", 3, { reply_to_message: { ...review, from: { id: 55, is_bot: true } } }), f);
   await post(e, inTopic("1. good", 3, { reply_to_message: review }), f);
   assert.equal(await count(db, "SELECT COUNT(*) AS n FROM journal_entries"), 1);
   assert.deepEqual(f.where("📓"), [[Number(GROUP), 3]]);

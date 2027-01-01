@@ -24,4 +24,4 @@ Telegram group; without it (or for a room that is missing from it) the message g
 2. While `TELEGRAM_ROOMS` is not set, type the room's name in each topic. The bot keeps the ids in `notify_log` as
    `tgroom:<group>:<topic>:<text>` (`getUpdates` cannot be used while the webhook is on). Needs "bot replies" on in Settings.
 3. Set the GitHub secret `TELEGRAM_ROOMS` to the same value in `personal-life-os` and `money-os`, exactly in the form above (no spaces), then deploy both.
-   It is a secret and not a variable because this repository and its logs are public.
+   To go back to the private chat, delete the secret and deploy. It is a secret and not a variable because this repository and its logs are public.
