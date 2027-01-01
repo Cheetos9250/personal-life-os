@@ -15,7 +15,8 @@
 **production deploy แล้วถึง #78** (10 ธ.ค., Actions "Test and Deploy" บน `main`). repo เป็น **public** (ทุก push รัน secret scan)
 - Classroom เข้า Life OS ตรง (`/api/classroom-sync`, #82) ข้ามโพสต์ "Late submission" (#89); สคริปต์ส่งงานเข้า Study OS ได้ด้วย (ไม่บังคับ, #88). Skincare อยู่ใต้แท็บ Habits
 - Notion ปิดแล้ว (`NOTION_RETIRED = "true"`, #83); deploy ลบ secret `NOTION_READ_TOKEN`/`NOTION_TOKEN` ออกจาก Worker (#84). แถว Notion เดิมยังอยู่ใน D1 แค่ซ่อน
-- ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทข่าว 07:00 (#85, `docs/news.md`). ยังไม่ยืนยันว่ามีงานรายวันเขียนข่าวลง Doc แล้ว — ถามผู้ใช้
+- ข่าว: Google Doc "News Digest" → Apps Script `Life OS - News Push` → `/api/news-push` → บอทตัวเดียวกับที่เหลือ 07:00 (#85, #111, `docs/news.md`). ตรวจ 1 ม.ค. 2027: Doc ว่าง ไม่มีงานรายวันเขียนข่าว จึงยังไม่เคยส่งข่าวออกจริง — รอผู้ใช้เลือกว่าใครเขียน
+- Telegram แยกห้อง (#111, `docs/telegram-rooms.md`): secret `TELEGRAM_ROOMS` ใช้ค่าเดียวกันใน money-os. ไม่ตั้ง = แชตส่วนตัว. บอทข่าวเก่า (`TELEGRAM_NEWS_BOT_TOKEN`) โค้ดเลิกใช้แล้ว เหลือลบใน `deploy.yml`, `.dev.vars.example` และ secret หลังเห็นข่าวเข้าห้องข่าว
 - บล็อกเรียน (Today + Telegram) ตัดวิชาที่ Study OS บอกว่าจบแล้ว (#86–#87)
 - หน้าตาแบบ Study OS (พื้นเทาอ่อน กล่องขาว มุม 8px ตั้งแต่ 30 ธ.ค. 2026), ไอคอนชุดคีย์บอร์ดสีเข้ม, ไม่โหลด Google Fonts (#92); Today ซ่อนการ์ดว่าง (#93); ไม่มีคอลัมน์ "Tell AI" แล้ว ช่องจดเร็วชื่อ "Quick note" (#94). หลักออกแบบอยู่ใน `AGENTS.md`
 
