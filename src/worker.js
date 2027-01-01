@@ -21,6 +21,7 @@ import { systemStatus } from "./status.js";
 import { runNews, newsConfigured, handleNewsPush } from "./news.js";
 import { handleTelegramWebhook } from "./telegram-bot.js";
 import { handleQuickNote } from "./quicknote.js";
+import { handleBackupExport, lifeExport } from "./backup.js";
 import { handleGoogleSync } from "./googlefeed.js";
 import { handleClassroomSync, classroomActive, hideNotionClassroom, setNotionRetired } from "./classroom.js";
 import { studyCard, studyFeed, studyTasks } from "./studyos.js";
@@ -70,6 +71,8 @@ export default {
     // Token-only endpoint for the Classroom Apps Script: pushes open assignments (replaces Classroom → Notion).
     if (url.pathname === "/api/classroom-sync") return handleClassroomSync(request, env, ownerEmail(env));
     if (url.pathname === "/api/news-push") return handleNewsPush(request, env, ownerEmail(env));
+    // Token-only endpoint for the weekly Drive backup (Apps Script): reads all Life OS data, changes nothing but the activity log.
+    if (url.pathname === "/api/backup-export") return handleBackupExport(request, env, ownerEmail(env));
     if (url.pathname === "/api/quick-note") return handleQuickNote(request, env, ownerEmail(env));
     if (url.pathname === "/api/health") return J({ ok: true, version: env.APP_VERSION || "dev" });
     try {
@@ -426,11 +429,7 @@ export async function handleApi(request, env, url, deps = {}) {
     return J({ items: (await db.prepare("SELECT at,actor,action,entity_type,entity_id,detail_json FROM activity_log WHERE user_email=? ORDER BY at DESC LIMIT 100").bind(auth.email).all()).results });
   }
   if (p[1] === "export" && method === "GET") {
-    const out = { exported_at: nowIso(), user: auth.email, format: "plos-export-v1" };
-    for (const t of ["captures", "capture_items", "transactions", "tasks", "events", "ideas", "activity_log", "settings", "external_tasks", "balance_accounts", "account_balance_snapshots", "clips",
-      "habits", "habit_checks", "journal_entries", "goals", "skin_products", "skin_logs", "skin_photos",
-      "inbox_notes", "projects", "bills", "checkins"])
-      out[t] = (await db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(auth.email).all()).results;
+    const out = await lifeExport(db, auth.email);
     await store.logActivity("user", "export", null, null, null, null);
     return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="plos-export-${out.exported_at.slice(0, 10)}.json"`, "cache-control": "no-store" } });
   }

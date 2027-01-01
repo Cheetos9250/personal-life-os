@@ -53,6 +53,7 @@ jobs:
       CLASSROOM_SYNC_TOKEN: ${{ secrets.CLASSROOM_SYNC_TOKEN }}
       TELEGRAM_NEWS_BOT_TOKEN: ${{ secrets.TELEGRAM_NEWS_BOT_TOKEN }}
       NEWS_PUSH_TOKEN: ${{ secrets.NEWS_PUSH_TOKEN }}
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
       ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
       GOOGLE_ALLOWED_EMAIL: ${{ secrets.GOOGLE_ALLOWED_EMAIL }}
       ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN }}
@@ -189,6 +190,11 @@ jobs:
           if [ -n "$GOOGLE_SYNC_TOKEN" ]; then
             printf '%s' "$GOOGLE_SYNC_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GOOGLE_SYNC_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GOOGLE_SYNC_TOKEN" | npx wrangler secret put GOOGLE_SYNC_TOKEN
+          fi
+          # Weekly Drive backup (Apps Script): a long random token that can only read GET /api/backup-export.
+          if [ -n "$BACKUP_TOKEN" ]; then
+            printf '%s' "$BACKUP_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::BACKUP_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
+            printf '%s' "$BACKUP_TOKEN" | npx wrangler secret put BACKUP_TOKEN
           fi
           # Classroom Apps Script push (open assignments): a long random token that can only push that list.
           if [ -n "$CLASSROOM_SYNC_TOKEN" ]; then

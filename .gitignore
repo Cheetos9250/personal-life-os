@@ -8,3 +8,9 @@ node_modules/
 .DS_Store
 dist/
 coverage/
+
+# restoring a backup (docs/DRIVE_BACKUP.md)
+/backup.json
+/restore.sql
+/wrangler.restore.toml
+life-os-backup-*.json

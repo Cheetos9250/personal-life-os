@@ -21,7 +21,8 @@ Updated 1 Dec 2026. Start with the root [README.md](../README.md) and [HANDOFF.m
 | File | About |
 | --- | --- |
 | [PRODUCTION_DEPLOY_RUNBOOK.md](PRODUCTION_DEPLOY_RUNBOOK.md) | Deploying to production |
-| [D1_BACKUP.md](D1_BACKUP.md) | Encrypted D1 backups |
+| [D1_BACKUP.md](D1_BACKUP.md) | Encrypted D1 backups (manual) |
+| [DRIVE_BACKUP.md](DRIVE_BACKUP.md) | Weekly backup to Google Drive and how to restore it |
 | [gemini.md](gemini.md) | Gemini reads Life OS (read-only) |
 | [google.md](google.md) | Google Calendar + Gmail push (Apps Script) |
 | [news.md](news.md) | Daily news → Telegram via the Google Doc "News Digest" (no Notion) |
