@@ -4,7 +4,7 @@
 import { linkedChat, tgConfigured, bkkClock, digestMessage, roomTarget } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
-import { moneySummary } from "./moneyos.js";
+import { moneySummary, pressMoneyButton } from "./moneyos.js";
 import { answerFromData, chatKey, remember } from "./agent.js";
 import { clipsOn, clipFromMessage } from "./clipsos.js";
 
@@ -246,6 +246,13 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
     if (r.status === 409 || r.status === 404) return finish("Already handled.");
     if (r.status >= 400) return finish(`⚠️ Couldn't update: ${r.body?.message || "error"}`);
     return finish(`${kind === "i" ? "→ Moved to Backlog" : kind === "o" ? "✓ Sorted" : "🗑 Deleted"}: ${clip(note, 120)}`);
+  }
+  if (kind === "m") { // a category under a payment message from Money OS
+    const r = await pressMoneyButton(env, cq.data);
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: clip(r.note, 200), show_alert: !r.text }, fetchImpl).catch(() => {});
+    // The note already said what happened, so a failed edit (or the same category pressed again) needs no second message.
+    if (r.text) await tg(env, "editMessageText", { chat_id: chat.chat_id, message_id: mid, text: r.text, reply_markup: r.reply_markup }, fetchImpl).catch((e) => { if (!/not modified/i.test(e.reason)) console.error("payment_edit_failed", e.message); });
+    return;
   }
   if (kind === "x") return finish("✖ Not recorded.");
   if (kind === "b" || kind === "n") {

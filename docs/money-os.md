@@ -12,6 +12,12 @@ Nothing changes until **all three** are set. Until then Life OS reads and writes
 | `MONEY_SERVICE_TOKEN` | GitHub secret → `deploy.yml` puts it on the Worker (same value as in Money OS) |
 | `MONEY_OS_URL` (optional) | GitHub variable: the Money OS web address, used for the "Open Money OS" link |
 
+## Category buttons (separate from the switch)
+Money OS sends "Paid …" through our bot with a button per category. The press arrives here (this app owns the webhook), and `pressMoneyButton`
+passes it to Money OS through the binding `MONEY_BUTTONS`. That binding reaches only the `telegramButtons` entrypoint of money-os, which can
+only change a payment's category; it needs no token and works with `MONEY_OS` off. Money OS must be deployed first: the entrypoint has to exist.
+To back out, remove the binding from `wrangler.toml` and deploy; a press then answers "Money OS isn't answering".
+
 ## What the switch does
 - **Telegram bot**: notes like `lunch 65`, slips, duplicate slips, Undo, `balance 100`, `/money` → saved/read in Money OS
   (same messages as before). Notes, captures and pending items stay in Life OS; only the money row lives in Money OS.

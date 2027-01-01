@@ -23,6 +23,19 @@ export async function moneyCall(env, method, path, body) {
   }
 }
 
+/**
+ * A category button under a payment message (sent by Money OS, pressed in our bot). Works without the switch above: its own binding,
+ * MONEY_BUTTONS, reaches only the "telegramButtons" entrypoint of money-os. Returns { note, text?, reply_markup? }.
+ */
+export async function pressMoneyButton(env, data) {
+  try {
+    const res = await env.MONEY_BUTTONS.fetch(new Request(ORIGIN + "/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data }), signal: AbortSignal.timeout(TIMEOUT_MS) }));
+    const r = await res.json();
+    if (typeof r?.note === "string") return r;
+  } catch (e) { console.error("money_os_unreachable", e?.name || e?.message); }
+  return { note: "Money OS isn't answering. Try again in a minute." };
+}
+
 /** Money numbers for Today / digest / reminders. undefined = switch off (read Life OS tables); { unavailable: true } = Money OS down. */
 export async function moneySummary(env) {
   if (!moneyOn(env)) return undefined;

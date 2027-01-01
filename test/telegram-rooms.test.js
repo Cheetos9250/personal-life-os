@@ -7,6 +7,7 @@ import { runNotifications, roomTarget } from "../src/telegram.js";
 import { runNews } from "../src/news.js";
 import { webhookSecret } from "../src/telegram-bot.js";
 import { REVIEW_TAG } from "../src/digest.js";
+import { moneyOn } from "../src/moneyos.js";
 
 const ME = "me@example.com", TOKEN = "123456789:" + "A".repeat(35), OWNER = 4242, GROUP = "-1001";
 const ROOMS = JSON.stringify({ group: GROUP, payments: 2, plan: 3, news: 4, other: 5 });
@@ -152,4 +153,36 @@ test("buttons work in the group for the owner only", async () => {
   assert.equal((await db.prepare("SELECT status FROM tasks").first()).status, "todo");
   await post(e, press(OWNER), net());
   assert.equal((await db.prepare("SELECT status FROM tasks").first()).status, "done");
+});
+
+test("a category button under a payment goes to Money OS; the same message then shows the new category", async () => {
+  const db = makeD1(); await link(db);
+  const asked = [], calls = [];
+  let answer = () => Response.json({ note: "Category: Food", text: "Paid\nCategory: Food", reply_markup: { inline_keyboard: [[{ text: "✓ Food", callback_data: "m:txn_a:1" }]] } });
+  const e = mk(db, { MONEY_BUTTONS: { fetch: async (req) => { asked.push(await req.json()); return answer(); } } });
+  let edit = { ok: true, result: {} };
+  const f = async (url, init) => { const method = String(url).split("/").pop(); calls.push({ method, ...JSON.parse(init.body) }); const r = method === "editMessageText" ? edit : { ok: true, result: {} }; return new Response(JSON.stringify(r), { status: r.ok ? 200 : 400 }); };
+  const go = async (from = OWNER, chat = { id: Number(GROUP), type: "supergroup" }) => { calls.length = asked.length = 0;
+    await post(e, { update_id: ++uid, callback_query: { id: "cq", from: { id: from }, data: "m:txn_a:1", message: { message_id: 9, chat, ...(chat.type === "private" ? {} : { is_topic_message: true, message_thread_id: 2 }) } } }, f); return calls.map((c) => c.method); };
+
+  for (const chat of [undefined, { id: OWNER, type: "private" }]) {
+    assert.deepEqual(await go(OWNER, chat), ["answerCallbackQuery", "editMessageText"]);
+    assert.deepEqual(asked, [{ data: "m:txn_a:1" }]);
+    assert.deepEqual([calls[0].text, calls[0].show_alert], ["Category: Food", false]);
+    assert.deepEqual([String(calls[1].chat_id), calls[1].message_id, calls[1].text, calls[1].reply_markup.inline_keyboard[0][0].text], [String(chat?.id || GROUP), 9, "Paid\nCategory: Food", "✓ Food"]);
+  }
+  assert.deepEqual([await go(999), asked], [[], []], "someone else in the group");
+
+  // The same category again: Telegram refuses an edit that changes nothing. No second message.
+  edit = { ok: false, description: "Bad Request: message is not modified" };
+  assert.deepEqual(await go(), ["answerCallbackQuery", "editMessageText"]);
+
+  // Money OS says no, answers nonsense, is down, or is not connected: a pop-up, and the payment message stays as it was.
+  for (const bad of [() => Response.json({ note: "This payment was deleted in Money OS." }, { status: 404 }), () => new Response("oops", { status: 500 }), () => Response.json({}), () => { throw new Error("down"); }, null]) {
+    if (bad) answer = bad; else delete e.MONEY_BUTTONS;
+    assert.deepEqual(await go(), ["answerCallbackQuery"]);
+    assert.equal(calls[0].show_alert, true);
+    assert.ok(calls[0].text);
+  }
+  assert.equal(moneyOn(e), false); // the buttons do not turn the Money OS switch on
 });

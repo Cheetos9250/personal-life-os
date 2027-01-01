@@ -28,6 +28,13 @@ binding = "AI"
 binding = "STUDY_OS"
 service = "study-os-gemini-mcp"
 
+# Category buttons under payment messages (docs/money-os.md). Reaches only this entrypoint of money-os, which can only change a
+# payment's category. It is not the Money OS switch: MONEY_OS stays off.
+[[services]]
+binding = "MONEY_BUTTONS"
+service = "money-os"
+entrypoint = "telegramButtons"
+
 [vars]
 # Public; same as Study OS. Google sign-in stays off until the GOOGLE_ALLOWED_EMAIL secret is set.
 GOOGLE_CLIENT_ID = "889800561449-ka3173a6ut6saav776fpqa9v2hahc1o1.apps.googleusercontent.com"
