@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.js";
-import { serviceTokenMatches } from "../src/service-token.js";
+import { checkServiceToken, serviceTokenMatches } from "../src/service-token.js";
+import { LOGIN_MAX_TOTAL, recordAttempt } from "../src/session.js";
 import { makeD1 } from "./d1shim.js";
 
 const TOKEN = "s".repeat(40);
@@ -38,6 +39,14 @@ test("wrong service tokens hit the existing per-IP login attempt limit on each e
     assert.equal(await attempt(ip), 429, endpoint.path);
     assert.equal(await attempt(`198.51.100.${index + 1}`), unauthorized, endpoint.path);
   }
+});
+
+test("valid service token is not blocked by the login-wide failure ceiling", async () => {
+  const db = makeD1();
+  for (let i = 0; i < LOGIN_MAX_TOTAL; i++) await recordAttempt(db, `198.51.${i >> 8}.${i & 255}`, false);
+  const request = new Request("https://life.example/gemini/summary", { headers: { "cf-connecting-ip": "203.0.113.8" } });
+  assert.equal(await checkServiceToken(request, db, TOKEN, TOKEN), "ok");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM login_attempts").first()).n, LOGIN_MAX_TOTAL);
 });
 
 test("Gemini accepts the Authorization header and makes the old MCP path token switchable", async () => {

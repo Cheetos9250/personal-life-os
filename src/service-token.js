@@ -1,4 +1,4 @@
-import { loginBlocked, recordAttempt } from "./session.js";
+import { loginIpBlocked, recordAttempt } from "./session.js";
 
 const enc = new TextEncoder();
 
@@ -16,7 +16,7 @@ export async function serviceTokenMatches(given, expected) {
 
 export async function checkServiceToken(request, db, given, expected) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  if (await loginBlocked(db, ip)) return "limited";
+  if (await loginIpBlocked(db, ip)) return "limited";
   const ok = await serviceTokenMatches(given, expected);
   if (!ok) await recordAttempt(db, ip, false);
   return ok ? "ok" : "invalid";
