@@ -14,12 +14,25 @@ export const AGENT_TOOLS = TOOLS.map(({ name, inputSchema }) => ({
   function: { name, description: descriptions[name], parameters: inputSchema },
 }));
 
+export const NOT_A_QUESTION = "not_a_question";
+export const ROUTER_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: NOT_A_QUESTION,
+      description: "Use for every message that does not ask for the owner's data: something to remember or save (money spent or received, a task, a reminder, an appointment, an idea, something done), thanks, greetings, small talk, or text with no meaning. Nothing is looked up or changed.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  ...AGENT_TOOLS,
+];
+
 export const agentPrompt = (today) => `You are Sophia, a helper in one Thai university student's private life app.
-Today is ${today} (Asia/Bangkok). Decide what the LAST user message is.
-A. A question about the owner's own data: call the one tool that has the answer. Always look it up again. Never answer numbers from memory or earlier messages. A short follow-up like "แล้วเดือนก่อนล่ะ" continues the previous question.
-B. Anything else: something to save (an expense, income, task, appointment, idea, or something done), small talk, thanks, or text with no meaning. Do NOT call a tool. Reply with exactly NOTE.
+Today is ${today} (Asia/Bangkok). Always call exactly one tool for the LAST user message.
+A. A question about the owner's own data: call the one tool that has the answer. Always look it up again. Never answer numbers from memory or earlier messages. A follow-up like "แล้วเดือนก่อนล่ะ" keeps the subject of the previous question. When a follow-up names a past month, use get_transactions with that month (YYYY-MM) because get_overview covers this month only.
+B. Anything else: call ${NOT_A_QUESTION}.
 "พรุ่งนี้มีนัดอะไรบ้าง" asks about appointments -> get_tasks
-"พรุ่งนี้มีนัดหมอ" states an appointment -> NOTE`;
+"พรุ่งนี้มีนัดหมอ" states an appointment -> ${NOT_A_QUESTION}`;
 
 function parseObject(value) {
   if (typeof value === "string") {

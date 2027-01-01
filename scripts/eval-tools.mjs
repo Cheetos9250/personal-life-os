@@ -2,7 +2,7 @@
 // Usage: node scripts/eval-tools.mjs [--set=a|b] [--model=@cf/...] [--out=eval-result.json]
 // Workers AI needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
-import { AGENT_TOOLS, agentPrompt, parseToolCalls } from "../src/agent.js";
+import { NOT_A_QUESTION, ROUTER_TOOLS, agentPrompt, parseToolCalls } from "../src/agent.js";
 import { DEFAULT_WORKERS_AI_MODEL } from "../src/extract.js";
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) || d;
@@ -25,7 +25,7 @@ async function runCase(c) {
     const r = await fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "content-type": "application/json" },
-      body: JSON.stringify({ messages, tools: AGENT_TOOLS, temperature: 0, max_tokens: 256 }),
+      body: JSON.stringify({ messages, tools: ROUTER_TOOLS, temperature: 0, max_tokens: 256 }),
     });
     const raw = await r.json();
     if (!r.ok || raw.success === false) throw new Error(`HTTP ${r.status} ${JSON.stringify(raw.errors || raw).slice(0, 300)}`);
@@ -53,9 +53,10 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }));
 console.log("First raw result:", JSON.stringify(runs.find((r) => !r.error)?.raw ?? runs[0].error));
 
+const calls = runs.map(({ raw }) => parseToolCalls(raw));
 const results = cases.map((c, index) => {
   const { raw, error, ms } = runs[index];
-  const got = parseToolCalls(raw);
+  const got = calls[index].filter((call) => call.name !== NOT_A_QUESTION);
   const correct = !error && (c.accept.length === 0
     ? got.length === 0
     : got.length > 0 && got.every((call) => c.accept.includes(call.name)));
@@ -78,9 +79,11 @@ const summary = {
 };
 writeFileSync(out, JSON.stringify({ summary, results }, null, 1));
 console.log(JSON.stringify(summary, null, 1));
-const lines = results.map((r) => {
-  const wanted = (r.accept.join(", ") || "NOTE") + (r.args ? ` ${JSON.stringify(r.args)}` : "");
-  const got = r.error ? `ERROR ${r.error}` : r.got.map((call) => `${call.name} ${JSON.stringify(call.args)}`).join(", ") || "no tool";
+const lines = results.map((r, index) => {
+  const wanted = (r.accept.join(", ") || NOT_A_QUESTION) + (r.args ? ` ${JSON.stringify(r.args)}` : "");
+  const selected = calls[index].map(({ name, args }) =>
+    name === NOT_A_QUESTION ? name : `${name} ${JSON.stringify(args)}`);
+  const got = r.error ? `ERROR ${r.error}` : selected.join(", ") || "no tool";
   return `${r.correct ? "OK" : "MISS"} ${r.text} | wanted ${wanted} | got ${got}${r.argsOk === false ? " (args mismatch)" : ""}`.replace(/[\r\n]+/g, " ");
 });
 for (const line of lines) console.log(line);
