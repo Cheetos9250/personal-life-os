@@ -56,7 +56,7 @@ async function downloadImage(env, fileId, fetchImpl) {
  * Where to answer a message from a group, or null to ignore it. Only the owner is heard (a private chat id is the user's id),
  * and only commands, buttons and replies to the bot, so ordinary chat in a room is never saved as a note.
  * While no room is set, what the owner types in a topic is kept in notify_log ("tgroom:<group>:<topic>:<text>"): a bot with a
- * webhook cannot use getUpdates, so this is how the ids for TELEGRAM_ROOMS are found.
+ * webhook cannot use getUpdates, so this is how the ids for TELEGRAM_ROOMS are found. /rooms is answered then too: it makes the topics.
  */
 async function groupTarget(env, db, email, owner, u) {
   const m = u.message || u.callback_query.message, by = (u.message || u.callback_query).from;
@@ -64,6 +64,7 @@ async function groupTarget(env, db, email, owner, u) {
   const topic = m.is_topic_message ? m.message_thread_id : 0;
   const groups = ["payments", "plan", "news", "other"].map((r) => roomTarget(env, r)?.chat_id).filter(Boolean);
   if (!groups.length) {
+    if (/^\/rooms\b/.test(m.text || "")) return { chat_id: m.chat.id, ...(topic ? { message_thread_id: topic } : {}) };
     const name = clip(m.forum_topic_created?.name || m.text, 40);
     await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `tgroom:${m.chat.id}:${topic}:${name}`, new Date().toISOString()).run();
     return null;
@@ -71,6 +72,25 @@ async function groupTarget(env, db, email, owner, u) {
   const re = m.reply_to_message; // in a topic every message "replies" to the service message that opened it
   if (!groups.includes(String(m.chat.id)) || !(u.callback_query || m.text?.startsWith("/") || (String(re?.from?.id) === env.TELEGRAM_BOT_TOKEN.split(":")[0] && !re.forum_topic_created))) return null;
   return { chat_id: m.chat.id, ...(topic ? { message_thread_id: topic } : {}) };
+}
+
+/** /rooms: makes the three topics and keeps their ids like groupTarget does. A topic whose name is already kept is not made again, so it is safe to repeat. */
+async function makeRooms(env, db, email, chat, fetchImpl) {
+  const prefix = `tgroom:${chat.chat_id}:`;
+  const rows = (await db.prepare("SELECT key FROM notify_log WHERE user_email=? AND key LIKE 'tgroom:%'").bind(email).all()).results;
+  const known = rows.filter((r) => r.key.startsWith(prefix)).map((r) => r.key.slice(prefix.length)).filter((k) => !k.startsWith("0:")).map((k) => k.slice(k.indexOf(":") + 1).trim().toLowerCase());
+  for (const name of ["Payments", "Morning Plan", "News"]) {
+    if (known.includes(name.toLowerCase())) continue;
+    let t;
+    try { t = await tg(env, "createForumTopic", { chat_id: chat.chat_id, name }, fetchImpl); }
+    catch (e) {
+      if (!/^telegram_40[03]$/.test(e.message)) throw e;
+      const fix = /not a forum/i.test(e.reason) ? "Turn on Topics in the group settings" : /rights|admin/i.test(e.reason) ? "Open the group's Administrators, pick this bot and turn on Manage Topics" : `Telegram said: ${clip(e.reason)}`;
+      return say(env, chat, `I couldn't make the topic "${name}". ${fix}, then send /rooms again.`, fetchImpl);
+    }
+    await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `${prefix}${t.message_thread_id}:${name}`, new Date().toISOString()).run();
+  }
+  return say(env, chat, "✅ The topics Payments, Morning Plan and News are ready. Messages start going there once the rooms are linked.", fetchImpl);
 }
 
 /**
@@ -105,6 +125,7 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
   if (photo) return onSlip(env, chat, photo, handle, fetchImpl);
   const text = String(m.text || "").trim();
   const cmd = /^\/(\w+)/.exec(text)?.[1]?.toLowerCase();
+  if (cmd === "rooms" && m.chat.type === "supergroup" && !env.TELEGRAM_ROOMS) return makeRooms(env, db, email, chat, fetchImpl);
   if (cmd === "today" || cmd === "week") {
     const c = bkkClock(), kind = cmd === "week" ? "week" : c.hour < 15 ? "morning" : "evening";
     return say(env, chat, await digestMessage(env, db, email, kind, { today: c.day, fetchImpl, cacheMinutes: 30 }), fetchImpl);

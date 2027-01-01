@@ -102,6 +102,33 @@ test("finding the ids: with no room set, what the owner types in a topic is kept
   assert.equal(f.sent.length, 0); assert.equal(await count(db, "SELECT COUNT(*) AS n FROM transactions"), 0);
 });
 
+test("/rooms makes the three topics once, names the missing switch, and is only for the owner while no room is set", async () => {
+  const db = makeD1(); await link(db); const e = mk(db, { TELEGRAM_ROOMS: undefined });
+  const made = []; let refuse = "Bad Request: the chat is not a forum";
+  const f = net(), tg = async (url, init) => {
+    if (!String(url).endsWith("/createForumTopic")) return f(url, init);
+    const b = JSON.parse(init.body);
+    if (refuse && b.name !== "Payments") return new Response(JSON.stringify({ ok: false, description: refuse }), { status: 400 });
+    made.push(b.name); return new Response(JSON.stringify({ ok: true, result: { message_thread_id: 10 + made.length, name: b.name } }));
+  };
+  const general = (text, extra) => inTopic(text, undefined, { is_topic_message: undefined, reply_to_message: undefined, ...extra });
+  await post(e, general("Payments"), tg); // typed in General: not a room
+  await post(e, general("/rooms", { from: { id: 7 } }), tg);
+  assert.equal(f.sent.length, 0);
+  await post(e, general("/rooms"), tg); assert.match(f.sent.at(-1).text, /Morning Plan.*Turn on Topics/);
+  refuse = "Bad Request: not enough rights to create a topic";
+  await post(e, general("/rooms@SomeBot"), tg); assert.match(f.sent.at(-1).text, /Manage Topics/);
+  refuse = ""; const again = general("/rooms");
+  await post(e, again, tg); await post(e, again, tg); // Telegram retry of the same update
+  await post(e, general("/rooms"), tg);
+  assert.deepEqual(made, ["Payments", "Morning Plan", "News"]);
+  assert.match(f.sent.at(-1).text, /^✅/); assert.ok(f.sent.every((b) => b.chat_id === Number(GROUP)));
+  const keys = (await db.prepare("SELECT key FROM notify_log WHERE key LIKE 'tgroom:%' ORDER BY key").all()).results.map((r) => r.key);
+  assert.deepEqual(keys, ["tgroom:-1001:0:Payments", "tgroom:-1001:11:Payments", "tgroom:-1001:12:Morning Plan", "tgroom:-1001:13:News"]);
+  const set = net(); await post(mk(db), general("/rooms"), set); // rooms already linked: just the help text
+  assert.match(set.sent[0].text, /^Commands/);
+});
+
 test("in the group: commands and replies to the bot are answered in the same topic; chat, strangers and other groups are ignored", async () => {
   const db = makeD1(); await link(db); const e = mk(db), f = net();
   await post(e, inTopic("lunch 65", 5), f);
