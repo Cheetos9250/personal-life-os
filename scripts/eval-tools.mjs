@@ -2,7 +2,7 @@
 // Usage: node scripts/eval-tools.mjs [--set=a|b|c] [--model=@cf/...] [--out=eval-result.json]
 // Workers AI needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
-import { NOT_A_QUESTION, ROUTER_TOOLS, agentPrompt, parseToolCalls } from "../src/agent.js";
+import { NOT_A_QUESTION, ROUTER_TOOLS, agentPrompt, fixArgs, mayBeNote, parseToolCalls } from "../src/agent.js";
 import { DEFAULT_WORKERS_AI_MODEL } from "../src/extract.js";
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) || d;
@@ -53,13 +53,15 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }));
 console.log("First raw result:", JSON.stringify(runs.find((r) => !r.error)?.raw ?? runs[0].error));
 
-const calls = runs.map(({ raw }) => parseToolCalls(raw));
+// Same steps as the bot: some messages never reach the model, and the arguments are corrected in code.
+const model_only = runs.map(({ raw }) => parseToolCalls(raw));
+const calls = cases.map((c, i) => mayBeNote(c.text) ? [] : model_only[i].map(({ name, args }) =>
+  ({ name, args: fixArgs(name, args, [...(c.history || []).filter(([role]) => role === "user").map(([, t]) => t), c.text].join("\n"), today) })));
+const isRight = (c, list) => { const got = list.filter((x) => x.name !== NOT_A_QUESTION); return c.accept.length ? got.length > 0 && got.every((x) => c.accept.includes(x.name)) : !got.length; };
 const results = cases.map((c, index) => {
   const { raw, error, ms } = runs[index];
   const got = calls[index].filter((call) => call.name !== NOT_A_QUESTION);
-  const correct = !error && (c.accept.length === 0
-    ? got.length === 0
-    : got.length > 0 && got.every((call) => c.accept.includes(call.name)));
+  const correct = !error && isRight(c, calls[index]);
   const argsOk = correct && c.args ? got.some((call) => matchesArgs(call.args, c.args)) : null;
   return { ...c, got, correct, argsOk, error, ms, usage: raw?.result?.usage ?? raw?.usage };
 });
@@ -69,7 +71,7 @@ const lat = results.map((r) => r.ms).sort((a, b) => a - b);
 const correct = results.filter((r) => r.correct).length;
 const sent = results.filter((r) => !r.accept.length && r.got.length).length;
 const summary = {
-  model, set, cases: n, correct, no_tool_cases_sent_to_a_tool: sent,
+  model, set, cases: n, correct, model_only_correct: cases.filter((c, i) => !runs[i].error && isRight(c, model_only[i])).length, no_tool_cases_sent_to_a_tool: sent,
   args_correct: `${argsCases.filter((r) => r.argsOk).length}/${argsCases.length}`,
   errors: results.filter((r) => r.error).length,
   latency_ms_p50: lat[Math.floor(n * 0.5)], latency_ms_p95: lat[Math.floor(n * 0.95)],

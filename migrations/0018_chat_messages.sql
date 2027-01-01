@@ -1,4 +1,4 @@
--- Last 20 messages per chat, short-lived, not in export/backup.
+-- Sophia's memory: the newest 20 messages per chat and topic. Not in Download all data.
 CREATE TABLE chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_email TEXT NOT NULL,

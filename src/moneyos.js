@@ -102,5 +102,7 @@ export function remoteMoneySource(env) {
     async balances() { return (await get({ limit: "1" }))?.balances || []; },
     async bills() { return (await get({ limit: "1" }))?.bills || []; },
     summary: () => moneySummary(env),
+    /** True when a read above failed: its empty lists then mean "unknown", not zero. */
+    async failed() { return (await Promise.all(memo.values())).includes(null); },
   };
 }

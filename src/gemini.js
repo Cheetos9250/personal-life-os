@@ -32,7 +32,7 @@ function safeEqual(a, b) {
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra } });
 const bkk = (now) => new Date(now + 7 * 3600e3).toISOString();
-const thb = (n) => "฿" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+export const thb = (n) => "฿" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const addMonths = (m, n) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 const list = (s) => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const one = (s) => String(s ?? "").replace(/\s+/g, " ").trim();

@@ -1,18 +1,12 @@
 // Verifies a D1 SQL export is complete and loadable WITHOUT printing any row data.
 // Used by .github/workflows/d1-backup.yml before the dump is encrypted. Read-only: never contacts Cloudflare.
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const TABLES_SQL = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
 const fail = (check) => { throw new Error(check); };
-
-// Keep the schema for restores. Skip quoted strings so a note containing SQL stays intact.
-export function withoutChatMessages(sql) {
-  return sql.replace(/'(?:''|[^'])*'|INSERT\s+INTO\s+["\x60\[]?chat_messages["\x60\]]?\s*(?:\([^)]*\)\s*)?VALUES\s*(?:'(?:''|[^'])*'|[^';])*;/gi,
-    (match) => match.startsWith("'") ? match : "");
-}
 
 /** Tables every backup must contain: whatever the repository's migrations create. */
 export function expectedTables(migrationsDir) {
@@ -58,14 +52,7 @@ if (isCli) {
     let text;
     try { text = readFileSync(file, "utf8"); } catch { fail("dump file could not be read"); }
     const migrations = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
-    const redact = process.argv[3] === "--omit-chat";
-    if (redact) text = withoutChatMessages(text);
-    const { tables } = verifyDump(text, migrations);
-    if (redact) {
-      if (tables.find((t) => t.name === "chat_messages")?.rows) fail("chat messages still present");
-      writeFileSync(file, text);
-    }
-    for (const t of tables) console.log(`${t.name}\t${t.rows}`);
+    for (const t of verifyDump(text, migrations).tables) console.log(`${t.name}\t${t.rows}`);
   } catch (e) {
     console.error(`backup verification failed: ${e.message}`);
     process.exit(1);
