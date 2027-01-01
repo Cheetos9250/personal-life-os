@@ -25,6 +25,7 @@ Updated 1 Dec 2026. Start with the root [README.md](../README.md) and [HANDOFF.m
 | [DRIVE_BACKUP.md](DRIVE_BACKUP.md) | Weekly backup to Google Drive and how to restore it |
 | [gemini.md](gemini.md) | Gemini reads Life OS (read-only) |
 | [google.md](google.md) | Google Calendar + Gmail push (Apps Script) |
+| [telegram-rooms.md](telegram-rooms.md) | Which Telegram topic gets which message, and how to set the ids |
 | [news.md](news.md) | Daily news → Telegram via the Google Doc "News Digest" (no Notion) |
 | [shortcuts.md](shortcuts.md) | One-tap note to the Quick Inbox |
 | [PWA_CACHE_SECURITY.md](PWA_CACHE_SECURITY.md), [AUTH_PUBLIC_DEVICE.md](AUTH_PUBLIC_DEVICE.md), [BROWSER_E2E.md](BROWSER_E2E.md) | Offline cache, public-device login, browser tests |

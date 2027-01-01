@@ -1,12 +1,10 @@
-// Daily news bot (send only, separate from the secretary bot).
+// Daily news, sent by the same bot as everything else to the "news" room (TELEGRAM_ROOMS), or the private chat while it is not set.
 // Source (owner, 30 Nov 2026): the Apps Script tools/google/news-digest-push.gs reads today's section of the
 // Google Doc "News Digest" and POSTs it to /api/news-push (token NEWS_PUSH_TOKEN, can only push news).
 // It is kept in digest_cache (kind 'news'). The old Notion source is used only while Notion is not retired.
-// From 07:00 the news bot sends the headlines plus a link. Once per day, de-duplicated with notify_log.
-// The chat is the same Telegram chat as the secretary bot: a private chat id equals the user's id for every bot.
-import { linkedChat, bkkClock } from "./telegram.js";
+// From 07:00 the headlines plus a link are sent. Once per day, de-duplicated with notify_log.
+import { linkedChat, bkkClock, tgConfigured, sendRoom } from "./telegram.js";
 
-const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 const NOTION = "https://api.notion.com";
 const VERSION = "2025-09-03";
 
@@ -14,8 +12,7 @@ const notionToken = (env) => env.NOTION_TOKEN || env.NOTION_READ_TOKEN;
 const PUSH_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const notionNews = (env) => String(env.NOTION_RETIRED) !== "true" && !!notionToken(env) && !!env.NEWS_DATA_SOURCE;
 export const newsPushConfigured = (env) => typeof env.NEWS_PUSH_TOKEN === "string" && PUSH_RE.test(env.NEWS_PUSH_TOKEN);
-export const newsConfigured = (env) => typeof env.TELEGRAM_NEWS_BOT_TOKEN === "string" && TOKEN_RE.test(env.TELEGRAM_NEWS_BOT_TOKEN)
-  && (newsPushConfigured(env) || notionNews(env));
+export const newsConfigured = (env) => tgConfigured(env) && (newsPushConfigured(env) || notionNews(env));
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, n);
@@ -75,15 +72,6 @@ export function newsText(n) {
   return `📰 ${n.title}\n\n${n.headlines || "วันนี้ยังไม่มีหัวข้อข่าว"}${link}`.slice(0, 3900);
 }
 
-async function sendNews(env, chatId, text, fetchImpl) {
-  const res = await fetchImpl(`https://api.telegram.org/bot${env.TELEGRAM_NEWS_BOT_TOKEN}/sendMessage`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.ok) throw Object.assign(new Error(`telegram_${res.status}`), { reason: body.description || `http_${res.status}` });
-}
-
 /** Called every 15 minutes. Sends today's news once, between 07:00 and 11:59 Bangkok time. */
 export async function runNews(env, email, { now = Date.now(), fetchImpl = fetch } = {}) {
   if (!newsConfigured(env) || !env.DB) return { skipped: "not_configured" };
@@ -97,7 +85,7 @@ export async function runNews(env, email, { now = Date.now(), fetchImpl = fetch 
   if (!news) return { skipped: "no_page_yet" };
   const claimed = await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, key, new Date(now).toISOString()).run();
   if (claimed.meta.changes !== 1) return { skipped: "already_sent" };
-  try { await sendNews(env, chat, newsText(news), fetchImpl); }
+  try { await sendRoom(env, "news", chat, newsText(news), fetchImpl); }
   catch (e) { await db.prepare("DELETE FROM notify_log WHERE user_email=? AND key=?").bind(email, key).run().catch(() => {}); throw e; }
   return { sent: 1 };
 }
