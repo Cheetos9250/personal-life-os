@@ -194,8 +194,10 @@ export function extractWithRules(req) {
       items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc, date_phrase: day?.[1] } });
       continue;
     }
+    // "อ่านบท 1/2" is a chapter, so a bare date counts as the due date only with its year.
+    const fullDay = /\d{4}/.test(day?.[1]) ? day[1] : null;
     const due = p.match(/(ก่อน|ภายใน)\s*\S+|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส\S*|ศุกร์|เสาร์|อาทิตย์)\S*|พรุ่งนี้/);
-    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || day?.[1] || null } });
+    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || fullDay } });
   }
   return normalize({ items }, req);
 }

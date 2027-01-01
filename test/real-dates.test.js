@@ -142,6 +142,7 @@ test("backup reader: a typed date is the day, not the amount; a half kilo is not
   const due = async (text) => { const i = (await capture(e, text)).body.items[0]; return [i.status, (i.data ?? i.proposed).due ?? null]; };
   assert.deepEqual(await due("ส่งงาน 28/2/2027"), ["saved", "2027-02-28T23:59:00+07:00"]);
   assert.deepEqual(await due("ส่งงาน 31/2/2027"), ["needs_info", null]);
+  assert.deepEqual(await due("อ่านบท 1/2"), ["saved", null]);
 });
 
 test("a bad device clock does not break the capture box; a slip without a year is this year", async () => {
