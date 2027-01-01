@@ -4,6 +4,7 @@
 // It is kept in digest_cache (kind 'news'). The old Notion source is used only while Notion is not retired.
 // From 07:00 the headlines plus a link are sent. Once per day, de-duplicated with notify_log.
 import { linkedChat, bkkClock, tgConfigured, sendRoom } from "./telegram.js";
+import { checkServiceToken } from "./service-token.js";
 
 const NOTION = "https://api.notion.com";
 const VERSION = "2025-09-03";
@@ -16,14 +17,15 @@ export const newsConfigured = (env) => tgConfigured(env) && (newsPushConfigured(
 
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, n);
-const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 /** POST /api/news-push {date, title, headlines, count?, url?}: stores that day's digest. Token can only do this. */
 export async function handleNewsPush(request, env, email) {
   if (request.method !== "POST") return J({ error: "method_not_allowed" }, 405);
   if (!newsPushConfigured(env) || !env.DB) return J({ error: "not_configured", message: "News push is not set up yet." }, 503);
   const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") || "");
-  if (!m || !sameToken(m[1], env.NEWS_PUSH_TOKEN)) return J({ error: "unauthorized" }, 401);
+  const auth = await checkServiceToken(request, env.DB, m?.[1], env.NEWS_PUSH_TOKEN);
+  if (auth === "limited") return J({ error: "too_many_attempts" }, 429);
+  if (auth !== "ok") return J({ error: "unauthorized" }, 401);
   const raw = await request.text();
   if (raw.length > 40000) return J({ error: "too_big" }, 413);
   let b; try { b = JSON.parse(raw); } catch { return J({ error: "invalid_json" }, 400); }

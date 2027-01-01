@@ -11,6 +11,7 @@ import { billView, checkinInsights, COLUMN } from "./plan.js";
 import { classroomActive, hideNotionClassroom } from "./classroom.js";
 import { moneyOn, remoteMoneySource } from "./moneyos.js";
 import { clipsOn, clipsSummary, remoteClipsSource } from "./clipsos.js";
+import { checkServiceToken } from "./service-token.js";
 // Source code bundled at deploy by scripts/build-gemini-code.mjs (the committed file is an empty placeholder).
 import CODE from "./gemini-code.json" with { type: "json" };
 
@@ -21,14 +22,8 @@ export const PRIVATE_SHEETS = ["Journal", "Checkins", "Skincare", "Products", "B
 export const sharePrivate = (env) => String(env?.GEMINI_SHARE_PRIVATE || "").toLowerCase() === "on";
 const HIDDEN = (what) => `## ${what}\n- Hidden (private). The owner can share it by setting GEMINI_SHARE_PRIVATE=on.\n`;
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
-const enc = new TextEncoder();
-function safeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string") return false;
-  const x = enc.encode(a), y = enc.encode(b);
-  let d = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] || 0) ^ (y[i] || 0);
-  return d === 0;
-}
+// The MCP URL token is deprecated and can be disabled with GEMINI_ALLOW_LEGACY_TOKEN_PATH=off.
+export const legacyGeminiPathTokenAllowed = (env) => !["off", "false", "0"].includes(String(env?.GEMINI_ALLOW_LEGACY_TOKEN_PATH || "").toLowerCase());
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra } });
 const bkk = (now) => new Date(now + 7 * 3600e3).toISOString();
@@ -294,8 +289,11 @@ export async function handleGemini(request, env, url, email) {
   if (!m) return json({ error: "Not found" }, 404);
   const token = env.GEMINI_READ_TOKEN;
   if (typeof token !== "string" || !TOKEN_RE.test(token)) return json({ error: "Not configured" }, 503);
-  const given = m[1] || (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!safeEqual(given, token)) return json({ error: "Unauthorized" }, 401);
+  const header = /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") || "");
+  const given = header?.[1] || (m[1] && legacyGeminiPathTokenAllowed(env) ? m[1] : "");
+  const auth = await checkServiceToken(request, env.DB, given, token);
+  if (auth === "limited") return json({ error: "Too many wrong attempts. Try again in 15 minutes." }, 429);
+  if (auth !== "ok") return json({ error: "Unauthorized" }, 401);
   const now = Date.now(), ms = moneySourceFor(env, email), priv = sharePrivate(env);
   if (isSummary || isExport || isCode) {
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });

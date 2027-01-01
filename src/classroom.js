@@ -1,6 +1,7 @@
 // Google Classroom assignments, PUSHED by the "Classroom - Course Sync" Apps Script in the university account.
 // Replaces the old path Classroom → Notion → Life OS. The token (CLASSROOM_SYNC_TOKEN) can only push this list.
 // Rows live in external_tasks with source='classroom'; Notion sync never touches them.
+import { checkServiceToken } from "./service-token.js";
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const DUE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?)?$/;
 const ACTIVE_MS = 26 * 3600000;   // the script pushes every 5 minutes; a day without a push = not active
@@ -8,7 +9,6 @@ const J = (body, status = 200) => new Response(JSON.stringify(body), { status, h
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 
 export const classroomConfigured = (env) => typeof env.CLASSROOM_SYNC_TOKEN === "string" && TOKEN_RE.test(env.CLASSROOM_SYNC_TOKEN);
-const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const okUrl = (u) => /^https:\/\/classroom\.google\.com\//.test(String(u || ""));
 
 /** Keeps only the fields Life OS uses. Done (turned in) items are dropped, so they close. */
@@ -42,7 +42,9 @@ export async function handleClassroomSync(request, env, email) {
   if (request.method !== "POST") return J({ error: "method_not_allowed", message: "Use POST." }, 405);
   if (!classroomConfigured(env) || !env.DB) return J({ error: "not_configured", message: "Classroom sync is not set up yet." }, 503);
   const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") || "");
-  if (!m || !sameToken(m[1], env.CLASSROOM_SYNC_TOKEN)) return J({ error: "unauthorized", message: "Wrong or missing token." }, 401);
+  const auth = await checkServiceToken(request, env.DB, m?.[1], env.CLASSROOM_SYNC_TOKEN);
+  if (auth === "limited") return J({ error: "too_many_attempts", message: "Too many wrong attempts. Try again in 15 minutes." }, 429);
+  if (auth !== "ok") return J({ error: "unauthorized", message: "Wrong or missing token." }, 401);
   const raw = await request.text();
   if (raw.length > 300000) return J({ error: "too_big", message: "Payload too large." }, 413);
   let body; try { body = JSON.parse(raw); } catch { return J({ error: "invalid_json", message: "Send JSON: { tasks: [...] }." }, 400); }

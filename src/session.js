@@ -62,6 +62,11 @@ export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite
  * passphrases from a few networks. The passphrase is 12+ characters, so 200 guesses per 15 minutes is harmless.
  */
 export const LOGIN_MAX_PER_IP = 5, LOGIN_MAX_TOTAL = 200;
+export async function loginIpBlocked(db, ip) {
+  const since = new Date(Date.now() - 15 * 60000).toISOString();
+  const r = await db.prepare("SELECT COUNT(*) AS mine FROM login_attempts WHERE ip=? AND ok=0 AND at >= ?").bind(ip, since).first();
+  return (r?.mine || 0) >= LOGIN_MAX_PER_IP;
+}
 export async function loginBlocked(db, ip) {
   const since = new Date(Date.now() - 15 * 60000).toISOString();
   const r = await db.prepare("SELECT SUM(CASE WHEN ip=? THEN 1 ELSE 0 END) AS mine, COUNT(*) AS total FROM login_attempts WHERE ok=0 AND at >= ?").bind(ip, since).first();

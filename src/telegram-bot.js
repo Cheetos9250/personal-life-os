@@ -7,6 +7,7 @@ import { buildSummary } from "./life.js";
 import { moneySummary, pressMoneyButton } from "./moneyos.js";
 import { answerFromData, chatKey, remember } from "./agent.js";
 import { clipsOn, clipFromMessage } from "./clipsos.js";
+import { checkServiceToken } from "./service-token.js";
 
 const enc = new TextEncoder();
 const MAX_PHOTO_BYTES = 3_000_000;
@@ -17,8 +18,6 @@ export async function webhookSecret(env) {
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("plos-telegram-webhook-v1")));
   return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
 }
-const sameSecret = (a, b) => { a = String(a || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-
 async function tg(env, method, payload, fetchImpl) {
   const res = await fetchImpl(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   const body = await res.json().catch(() => ({}));
@@ -100,7 +99,9 @@ async function makeRooms(env, db, email, chat, fetchImpl) {
 export async function handleTelegramWebhook(request, env, { email, handle, fetchImpl = fetch }) {
   const ok = () => new Response("ok");
   if (request.method !== "POST" || !tgConfigured(env) || !env.DB) return new Response("not found", { status: 404 });
-  if (!sameSecret(request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(env))) return new Response("forbidden", { status: 403 });
+  const auth = await checkServiceToken(request, env.DB, request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(env));
+  if (auth === "limited") return new Response("Too many wrong attempts. Try again in 15 minutes.", { status: 429 });
+  if (auth !== "ok") return new Response("forbidden", { status: 403 });
   const u = await request.json().catch(() => null);
   if (!u || typeof u.update_id !== "number") return ok();
   const db = env.DB, owner = await linkedChat(db, email);
