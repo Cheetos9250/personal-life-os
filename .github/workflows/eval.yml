@@ -30,6 +30,9 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MODEL: ${{ inputs.model }}
+      JSON_MODE: ${{ inputs.json_mode }}
+      SUITE: ${{ inputs.suite }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,12 +40,9 @@ jobs:
           node-version: 22
       - name: Run 100 Thai messages through the model
         if: inputs.suite == 'captures'
-        run: node scripts/eval.mjs --provider=workers-ai --model="${{ inputs.model }}" --json="${{ inputs.json_mode }}" --out=eval-result.json
+        run: node scripts/eval.mjs --provider=workers-ai --model="$MODEL" --json="$JSON_MODE" --out=eval-result.json
       - name: Evaluate tool selection
         if: inputs.suite == 'tools-a' || inputs.suite == 'tools-b' || inputs.suite == 'tools-c'
-        env:
-          MODEL: ${{ inputs.model }}
-          SUITE: ${{ inputs.suite }}
         run: node scripts/eval-tools.mjs --set="${SUITE#tools-}" --model="$MODEL" --out=eval-result.json
       - uses: actions/upload-artifact@v4
         with:

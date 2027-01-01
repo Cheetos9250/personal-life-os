@@ -89,7 +89,7 @@ npm run dev                   # http://localhost:8787 (โหมด dev ใช�
 
 ## ตั้งค่าครั้งแรก (ทำจาก iPad ได้ ประมาณ 15 นาที)
 
-1. **GitHub:** สร้าง repo ใหม่ชื่อ `personal-life-os` แบบ **Private** ว่างๆ (ไม่ต้องติ๊ก README)
+1. **GitHub:** สร้าง repo ใหม่ชื่อ `personal-life-os` แบบ **Public** ว่างๆ (ไม่ต้องติ๊ก README)
 2. **Cloudflare API token:** dash.cloudflare.com → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers** → เพิ่มสิทธิ์ **Account · D1 · Edit** → จำกัดเฉพาะบัญชีของคุณ → คัดลอก token
    และคัดลอก **Account ID** (หน้า Workers & Pages ด้านขวา)
 3. **Claude API key:** console.anthropic.com → API Keys → สร้าง key ใหม่ และตั้ง **Spend limit** รายเดือนใน Billing
