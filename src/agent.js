@@ -66,7 +66,7 @@ export function parseToolCalls(out, strict = false) {
   } catch { return []; }
 }
 
-const YEAR = /(?:ปี|พ\.?ศ\.?|ค\.?ศ\.?|[ก-ฮี]\.[คยพ]\.?|ยน|คม|พันธ์|\b(?:year|in|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?)\s*\d{4}(?!\d)/gi;
+const YEAR = /(?:ปี|พ\.?ศ\.?|ค\.?ศ\.?|[ก-ฮี]\.[คยพ]\.?|ยน|คม|พันธ์|\b(?:year|in|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?)\s*(?:20[12]|25[5-7])\d(?!\d)/gi;
 /**
  * True for a message that goes straight to the save path: no words, or a number that may be an amount ("coffee 45, and how
  * much this month?"). Read as a question, the note would be lost; the save path can still answer a question. A year is fine.
@@ -186,6 +186,7 @@ export async function answerFromData({ env, db, email, key, text, updateId, now 
         if (!totals || await ms.failed()) return MONEY_DOWN;
         data.push(totals);
       } else if (await ms.failed?.()) data.push("Money OS is not answering: bills below are missing, not zero.");
+      else if (!ms.remote) data.push("Ignore spending and bills below: they are kept in Money OS, which you cannot read.");
       data.push(capTool(result, 12000 / picked.length));
     }
     const earlier = recent.map(({ role, content }) => `${role}: ${content}`).join("\n");

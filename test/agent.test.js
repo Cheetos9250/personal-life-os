@@ -99,14 +99,17 @@ test("an amount is saved without asking the router, even next to a question", as
   await send("lunch 65 and how much this month?");
   assert.ok(!calls.some((c) => c.tools));
   assert.equal(db.raw.prepare("SELECT count(*) AS n FROM transactions").get().n, 1);
-  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300"]) assert.equal(mayBeNote(note), true, note);
-  for (const q of ["เดือนนี้ใช้ไปเท่าไหร่", "พ.ย. 2026 ใช้ไปเท่าไร", "มี.ค. 2026 ใช้ไปเท่าไร", "พฤศจิกายน 2569 ใช้ไปเท่าไร", "ปี 2023 ล่ะ", "spending in Nov 2026?"]) assert.equal(mayBeNote(q), false, q);
+  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300", "invoice 2000", "market 2015", "ปี 1500"]) assert.equal(mayBeNote(note), true, note);
+  for (const q of ["เดือนนี้ใช้ไปเท่าไหร่", "พ.ย. 2026 ใช้ไปเท่าไร", "มี.ค. 2026 ใช้ไปเท่าไร", "พฤศจิกายน 2569 ใช้ไปเท่าไร", "ปี 2023 ล่ะ", "spending in Nov 2026?", "and in 2025?"]) assert.equal(mayBeNote(q), false, q);
 });
 
 test("money questions are never answered from the old Life OS tables or a failed read", async () => {
   const off = await bot({ money: null });
   await off.send("How much today?");
   assert.equal(off.sent[0].text, MONEY_OFF);
+  const life = await bot({ money: null, route: [tool("get_life")] });
+  await life.send("How was my week?");
+  assert.match(life.calls[1].messages[1].content, /Ignore spending and bills below/);
   for (const down of [["/api/"], ["/api/summary"], ["transactions_month"]]) {
     const b = await bot({ money: { down } });
     await b.send("How much today?");
