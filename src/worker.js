@@ -500,11 +500,13 @@ async function chatContext(db, email, env) {
   const tasks = (await db.prepare("SELECT title,due,priority,status FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
   const events = (await db.prepare('SELECT title,start,"end" FROM events WHERE user_email=? AND deleted_at IS NULL AND start >= ? ORDER BY start LIMIT 20').bind(email, `${today}T00:00:00+07:00`).all()).results;
   const notion = (await db.prepare("SELECT title,due,priority FROM external_tasks WHERE user_email=? AND status='open'" + hideNotionClassroom(await classroomActive(db, email)) + " ORDER BY due IS NULL, due LIMIT 30").bind(email).all()).results;
-  return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
+  return { today, timezone: "Asia/Bangkok", month, spending_this_month_by_category_thb: byCat.length || moneyOn(env) ? byCat : NO_MONEY, open_tasks: tasks, notion_tasks: notion, upcoming_events: events };
 }
 
+/** An empty list would read as "spent nothing". */
+const NO_MONEY = "Not available here (it does not mean zero). Spending is kept in Money OS.";
 /** This month's spending by category from Money OS, in the shape chatContext used before. */
 async function moneyByCategory(env, month) {
   const m = await remoteMoneySource(env).money(month);
-  return m.unavailable ? [] : m.by.map(([category, thb]) => ({ category, thb }));
+  return m.unavailable ? NO_MONEY : m.by.map(([category, thb]) => ({ category, thb }));
 }

@@ -22,7 +22,7 @@ function fakeMoney({ down = [], broken, entries = [] } = {}) {
       transactions: rows.map(([occurred_at, amount, category, description]) => ({ occurred_at, amount, category, description, direction: "expense" })) });
   } };
 }
-async function bot({ failOn, route = [question], answer = "No entries today.", limit, failSend = false, money = {} } = {}) {
+async function bot({ failOn, route = [question], answer = "No entries today.", limit, failSend = false, money = {}, item } = {}) {
   const db = makeD1({ failOn }), calls = [], sent = [];
   await db.prepare("INSERT INTO telegram_link (user_email,chat_id,linked_at) VALUES (?,?,?)").bind(email, "42", day).run();
   const env = { DB: db, AUTH_MODE: "dev", DEV_EMAIL: email, TELEGRAM_BOT_TOKEN: "123456789:" + "A".repeat(35), DAILY_CAPTURE_LIMIT: limit,
@@ -33,6 +33,7 @@ async function bot({ failOn, route = [question], answer = "No entries today.", l
         if (route instanceof Error) throw route;
         return { tool_calls: route };
       }
+      if (input.response_format && item) return { response: { items: [item] } };
       if (input.response_format && !input.messages[1].content.includes("65")) return { response: { items: [{ type: "task", confidence: 0.99, evidence_span: "call mom", data: { title: "call mom" } }] } };
       if (input.response_format) return { response: { items: [{ type: "transaction", confidence: 0.99, evidence_span: "lunch 65", data: { direction: "expense", amount: 65, category: "Food", description: "lunch" } }] } };
       return { response: answer };
@@ -100,14 +101,19 @@ test("an amount is saved without asking the router, even next to a question", as
   await send("lunch 65 and how much this month?");
   assert.ok(!calls.some((c) => c.tools));
   assert.equal(db.raw.prepare("SELECT count(*) AS n FROM transactions").get().n, 1);
-  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300", "invoice 2000", "market 2015", "ปี 1500", "paid membership fee for the year 2560 baht"]) assert.equal(mayBeNote(note), true, note);
-  for (const q of ["เดือนนี้ใช้ไปเท่าไหร่", "พ.ย. 2026 ใช้ไปเท่าไร", "มี.ค. 2026 ใช้ไปเท่าไร", "พฤศจิกายน 2569 ใช้ไปเท่าไร", "ปี 2023 ล่ะ", "spending in Nov 2026?", "and in 2025?"]) assert.equal(mayBeNote(q), false, q);
+  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300", "invoice 2000", "โอนให้แม่ห้าร้อย", "กาแฟสี่สิบห้าบาท", "market 2015", "ปี 1500", "paid membership fee for the year 2560 baht"]) assert.equal(mayBeNote(note), true, note);
+  for (const q of ["เดือนนี้ใช้ไปเท่าไหร่", "พ.ย. 2026 ใช้ไปเท่าไร", "มี.ค. 2026 ใช้ไปเท่าไร", "พฤศจิกายน 2569 ใช้ไปเท่าไร", "ปี 2023 ล่ะ", "spending in Nov 2026?", "and in 2025?", "กุมภาพันธ์ใช้ไปเท่าไร", "งานไหนเรียบร้อยแล้วบ้าง"]) assert.equal(mayBeNote(q), false, q);
 });
 
 test("money questions are never answered from the old Life OS tables or a failed read", async () => {
   const off = await bot({ money: null });
   await off.send("How much today?");
   assert.equal(off.sent[0].text, MONEY_OFF);
+  for (const money of [null, { down: ["/api/overview"] }]) {
+    const old = await bot({ money, item: { type: "question", confidence: 0.99, evidence_span: "7 days", data: {} } });
+    await old.send("How much in the last 7 days?");
+    assert.match(old.calls.at(-1).messages[1].content, /"spending_this_month_by_category_thb":"Not available here/);
+  }
   const life = await bot({ money: null, route: [tool("get_life")] });
   await life.send("How was my week?");
   assert.match(life.calls[1].messages[1].content, /Spending and bills are kept in Money OS[\s\S]*Money: not available/);

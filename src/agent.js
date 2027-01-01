@@ -68,10 +68,10 @@ export function parseToolCalls(out, strict = false) {
 
 const YEAR = /(?:ปี|พ\.?ศ\.?|ค\.?ศ\.?|[ก-ฮี]\.[คยพ]\.?|ยน|คม|พันธ์|\b(?:year|in|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?)\s*(?:20[12]|25[5-7])\d(?![\d,]|\.\d|\s*(?:บาท|baht|thb|฿))/gi;
 /**
- * True for a message that goes straight to the save path: no words, or a number that may be an amount ("coffee 45, and how
+ * True for a message that goes straight to the save path: no words, or a number, in digits or Thai words, that may be an amount ("coffee 45, and how
  * much this month?"). Read as a question, the note would be lost; the save path can still answer a question. A year is fine.
  */
-export const mayBeNote = (text) => !/\p{L}/u.test(text) || /\p{Nd}/u.test(text.replace(YEAR, ""));
+export const mayBeNote = (text) => !/\p{L}/u.test(text) || /\p{Nd}/u.test(text.replace(YEAR, "")) || /สิบ|(?<!เรียบ)ร้อย|พัน(?!ธ)|หมื่น|แสน/.test(text);
 
 export const chatKey = (chat) => `${chat.chat_id}:${chat.message_thread_id || 0}`;
 
