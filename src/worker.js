@@ -7,7 +7,7 @@ import { d1Store, tableFor } from "./store.js";
 import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
-import { validateExtraction, CATEGORIES } from "./core/validate.js";
+import { validateExtraction } from "./core/validate.js";
 import { resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";

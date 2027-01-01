@@ -20,4 +20,4 @@
 
 **Excluded for MVP:** automatic bank sync, inferred balances, transfers, reconciliation of expenses with balances, multiple currencies, debts/credit card liabilities, editing historical dates and calculating net worth.
 
-**Release:** Draft PR only. Do not merge, deploy Staging or Production, run D1 migrations on live data, or create wallets for the user without review and manual approval.
+**Status:** Implemented in Life OS. Account creation and balance entry remain explicit, owner-confirmed actions.
