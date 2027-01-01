@@ -173,6 +173,12 @@ test("a category button under a payment goes to Money OS; the same message then 
   }
   assert.deepEqual([await go(999), asked], [[], []], "someone else in the group");
 
+  // "Change category" and "Cancel" come back with an empty note: the message changes, no pop-up.
+  const before = answer; answer = () => Response.json({ note: "", text: "Paid", reply_markup: { inline_keyboard: [] } });
+  assert.deepEqual(await go(), ["answerCallbackQuery", "editMessageText"]);
+  assert.deepEqual([calls[0].text, calls[0].show_alert], ["", false]);
+  answer = before;
+
   // The same category again: Telegram refuses an edit that changes nothing. No second message.
   edit = { ok: false, description: "Bad Request: message is not modified" };
   assert.deepEqual(await go(), ["answerCallbackQuery", "editMessageText"]);

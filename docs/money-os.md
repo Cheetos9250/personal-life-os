@@ -13,7 +13,7 @@ Nothing changes until **all three** are set. Until then Life OS reads and writes
 | `MONEY_OS_URL` (optional) | GitHub variable: the Money OS web address, used for the "Open Money OS" link |
 
 ## Category buttons (separate from the switch)
-Money OS sends "Paid …" through our bot with a button per category. The press arrives here (this app owns the webhook), and `pressMoneyButton`
+Money OS sends "Paid …" through our bot with one button, "Change category"; it opens a button per category in the same message. Every press arrives here (this app owns the webhook), and `pressMoneyButton`
 passes it to Money OS through the binding `MONEY_BUTTONS`. That binding reaches only the `telegramButtons` entrypoint of money-os, which can
 only change a payment's category; it needs no token and works with `MONEY_OS` off. Money OS must be deployed first: the entrypoint has to exist.
 To back out, remove the binding from `wrangler.toml` and deploy; a press then answers "Money OS isn't answering".
