@@ -1,8 +1,17 @@
-name: AI eval (Thai capture set)
+name: AI eval (Thai messages)
 
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: "Evaluation suite"
+        type: choice
+        default: captures
+        options:
+          - captures
+          - tools-a
+          - tools-b
+          - tools-c
       model:
         description: "Workers AI model id"
         required: false
@@ -27,7 +36,14 @@ jobs:
         with:
           node-version: 22
       - name: Run 100 Thai messages through the model
+        if: inputs.suite == 'captures'
         run: node scripts/eval.mjs --provider=workers-ai --model="${{ inputs.model }}" --json="${{ inputs.json_mode }}" --out=eval-result.json
+      - name: Evaluate tool selection
+        if: inputs.suite == 'tools-a' || inputs.suite == 'tools-b' || inputs.suite == 'tools-c'
+        env:
+          MODEL: ${{ inputs.model }}
+          SUITE: ${{ inputs.suite }}
+        run: node scripts/eval-tools.mjs --set="${SUITE#tools-}" --model="$MODEL" --out=eval-result.json
       - uses: actions/upload-artifact@v4
         with:
           name: eval-result

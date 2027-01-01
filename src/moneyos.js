@@ -89,7 +89,7 @@ export function remoteMoneySource(env) {
   const memo = new Map();
   const get = (q) => {
     const path = `/api/overview?${new URLSearchParams(q)}`;
-    if (!memo.has(path)) memo.set(path, moneyCall(env, "GET", path).then((r) => (r.status === 200 ? r.body : null)));
+    if (!memo.has(path)) memo.set(path, moneyCall(env, "GET", path).then((r) => (r.status === 200 && r.body?.money ? r.body : null)));
     return memo.get(path);
   };
   return {
@@ -102,5 +102,7 @@ export function remoteMoneySource(env) {
     async balances() { return (await get({ limit: "1" }))?.balances || []; },
     async bills() { return (await get({ limit: "1" }))?.bills || []; },
     summary: () => moneySummary(env),
+    /** True when a read above failed: its empty lists then mean "unknown", not zero. */
+    async failed() { return (await Promise.all(memo.values())).includes(null); },
   };
 }

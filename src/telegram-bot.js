@@ -5,6 +5,7 @@ import { linkedChat, tgConfigured, bkkClock, digestMessage, roomTarget } from ".
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 import { moneySummary } from "./moneyos.js";
+import { answerFromData, chatKey, remember } from "./agent.js";
 import { clipsOn, clipFromMessage } from "./clipsos.js";
 
 const enc = new TextEncoder();
@@ -136,41 +137,53 @@ async function onMessage(env, db, email, chat, u, handle, fetchImpl) {
     return left > 0 ? say(env, chat, `…and ${left} more in the app (Plan › Quick Inbox).`, fetchImpl) : null;
   }
   if (!text || text.startsWith("/")) return say(env, chat, HELP, fetchImpl); // /start, /help, voice, stickers…
+  const key = chatKey(chat), replies = [];
+  const reply = async (message, buttons) => {
+    await say(env, chat, message, fetchImpl, buttons);
+    replies.push(message);
+  };
+  await onText(env, db, email, key, text, u, handle, fetchImpl, reply);
+  if (replies.length) await remember(db, email, key, text, replies.join("\n"));
+}
+
+async function onText(env, db, email, key, text, u, handle, fetchImpl, reply) {
   // Clips OS switch on: a video link (with or without a few words) is saved as a clip, not as a note.
   const clipMsg = clipsOn(env) ? clipFromMessage(text) : null;
   if (clipMsg) {
     const r = await handle("POST", "/api/clips", clipMsg);
-    if (r.status === 201) return say(env, chat, `🎬 Saved to Clips${r.body?.clip?.title ? `: ${clip(r.body.clip.title, 80)}` : ""}${r.body?.clip?.summary ? `\n${clip(r.body.clip.summary, 200)}` : ""}`, fetchImpl);
-    if (r.status === 409) return say(env, chat, "🎬 Already in Clips.", fetchImpl);
-    return say(env, chat, "🎬 Clips OS isn't answering right now. Send the link again in a minute.", fetchImpl);
+    if (r.status === 201) return reply(`🎬 Saved to Clips${r.body?.clip?.title ? `: ${clip(r.body.clip.title, 80)}` : ""}${r.body?.clip?.summary ? `\n${clip(r.body.clip.summary, 200)}` : ""}`);
+    if (r.status === 409) return reply("🎬 Already in Clips.");
+    return reply("🎬 Clips OS isn't answering right now. Send the link again in a minute.");
   }
+  const answer = await answerFromData({ env, db, email, key, text, updateId: u.update_id, fetchImpl });
+  if (answer) return reply(answer);
   const r = await handle("POST", "/api/captures", { text, idempotency_key: `telegram-update-${u.update_id}`, source: "telegram", client_time: new Date().toISOString() });
-  if (r.status === 429 || r.status === 400) return say(env, chat, r.body?.message || "I couldn't use that message.", fetchImpl);
+  if (r.status === 429 || r.status === 400) return reply(r.body?.message || "I couldn't use that message.");
   const items = r.body?.items || [];
-  if (r.body?.answer) return say(env, chat, r.body.answer, fetchImpl);
-  if (!items.length) return say(env, chat, "I couldn't find anything to save in that. Try e.g. \"lunch 65\" or \"call mom tomorrow\".", fetchImpl);
+  if (r.body?.answer) return reply(r.body.answer);
+  if (!items.length) return reply("I couldn't find anything to save in that. Try e.g. \"lunch 65\" or \"call mom tomorrow\".");
   for (const it of items) {
     if (it.status === "answer_only") continue;
-    if (it.status === "saved") { await say(env, chat, `✅ Saved: ${describe(it.type, it.data)}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `u:${it.record_id}` }]); continue; }
-    if (it.status === "discarded") { await say(env, chat, it.reason === "duplicate" ? "↩️ Already saved earlier. Skipped." : "Skipped.", fetchImpl); continue; }
-    if (it.status === "not_recorded") { await proposeBalance(env, chat, it.data?.amount, handle, fetchImpl); continue; }
+    if (it.status === "saved") { await reply(`✅ Saved: ${describe(it.type, it.data)}`, [{ text: "↩️ Undo", callback_data: `u:${it.record_id}` }]); continue; }
+    if (it.status === "discarded") { await reply(it.reason === "duplicate" ? "↩️ Already saved earlier. Skipped." : "Skipped."); continue; }
+    if (it.status === "not_recorded") { await proposeBalance(it.data?.amount, handle, reply); continue; }
     if (it.pending_id && it.status !== "unauthorized") {
       const missing = it.missing_fields || [];
       const line = describe(it.type, it.proposed) + (it.duplicate_of ? "\n⚠️ Looks like something you already saved." : "") + (missing.length ? `\n❓ Missing: ${missing.join(", ")}. Open the app to finish it.` : "");
-      await say(env, chat, `📝 ${line}`, fetchImpl, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
-    } else await say(env, chat, `⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`, fetchImpl);
+      await reply(`📝 ${line}`, missing.length ? [{ text: "✖ Discard", callback_data: `d:${it.pending_id}` }] : [{ text: "✅ Save", callback_data: `c:${it.pending_id}` }, { text: "✖ Discard", callback_data: `d:${it.pending_id}` }]);
+    } else await reply(`⚠️ I couldn't handle that (${it.type || "item"}). Open the app to review.`);
   }
 }
 
 /** "balance 56.61" is money you HAVE, not spending: you pick the account with a button (that press is the confirmation). */
-async function proposeBalance(env, chat, amount, handle, fetchImpl) {
+async function proposeBalance(amount, handle, reply) {
   const satang = Math.round(Number(amount) * 100);
-  if (!Number.isSafeInteger(satang) || satang < 0 || satang > 9999999999) return say(env, chat, "ℹ️ That looks like an account balance, but I couldn't read the amount. Add it in the app under Money › Accounts and balances.", fetchImpl);
+  if (!Number.isSafeInteger(satang) || satang < 0 || satang > 9999999999) return reply("ℹ️ That looks like an account balance, but I couldn't read the amount. Add it in the app under Money › Accounts and balances.");
   const accounts = (await handle("GET", "/api/accounts")).body?.accounts || [];
   const label = baht(satang / 100);
-  if (!accounts.length) return say(env, chat, `💰 Record ${label} as the money you have now? (Not income or spending.)`, fetchImpl, [{ text: `✅ Create "Cash" and record ${label}`, callback_data: `n:${satang}` }, { text: "✖ No", callback_data: "x:0" }]);
+  if (!accounts.length) return reply(`💰 Record ${label} as the money you have now? (Not income or spending.)`, [{ text: `✅ Create "Cash" and record ${label}`, callback_data: `n:${satang}` }, { text: "✖ No", callback_data: "x:0" }]);
   const rows = accounts.slice(0, 6).map((a) => ({ text: `✅ ${a.name}`.slice(0, 40), callback_data: `b:${a.id}:${satang}` }));
-  await say(env, chat, `💰 Record ${label} as the money you have now. Which account? (Not income or spending.)`, fetchImpl, [...rows, { text: "✖ No", callback_data: "x:0" }]);
+  await reply(`💰 Record ${label} as the money you have now. Which account? (Not income or spending.)`, [...rows, { text: "✖ No", callback_data: "x:0" }]);
 }
 
 async function onSlip(env, chat, fileId, handle, fetchImpl) {
