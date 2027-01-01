@@ -89,7 +89,7 @@ export function remoteMoneySource(env) {
   const memo = new Map();
   const get = (q) => {
     const path = `/api/overview?${new URLSearchParams(q)}`;
-    if (!memo.has(path)) memo.set(path, moneyCall(env, "GET", path).then((r) => (r.status === 200 ? r.body : null)));
+    if (!memo.has(path)) memo.set(path, moneyCall(env, "GET", path).then((r) => (r.status === 200 && r.body?.money ? r.body : null)));
     return memo.get(path);
   };
   return {

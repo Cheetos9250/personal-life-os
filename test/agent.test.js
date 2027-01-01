@@ -10,9 +10,10 @@ const tool = (name, args = {}) => ({ name, arguments: args });
 const question = tool("get_transactions");
 const SVC = "m".repeat(40);
 /** Money OS stand-in. `down` = paths that fail. Entries: [day, amount, category, description]. */
-function fakeMoney({ down = [], entries = [] } = {}) {
+function fakeMoney({ down = [], broken, entries = [] } = {}) {
   return { async fetch(req) {
     const u = new URL(req.url), q = u.searchParams, day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    if (broken && u.search.includes(broken)) return new Response("{bad");
     if (down.some((d) => (u.pathname + u.search).includes(d))) throw new TypeError("network down");
     if (u.pathname === "/api/categories") return Response.json({ categories: ["Books", "Food"] });
     if (u.pathname === "/api/summary") return Response.json({ today: { date: day, spend_thb: 12.5 }, week: { from: day, to: day, spend_thb: 1234.5 } });
@@ -99,7 +100,7 @@ test("an amount is saved without asking the router, even next to a question", as
   await send("lunch 65 and how much this month?");
   assert.ok(!calls.some((c) => c.tools));
   assert.equal(db.raw.prepare("SELECT count(*) AS n FROM transactions").get().n, 1);
-  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300", "invoice 2000", "market 2015", "ปี 1500"]) assert.equal(mayBeNote(note), true, note);
+  for (const note of ["???", "👍", "กาแฟ 45 แล้วเดือนนี้ใช้ไปเท่าไหร่แล้ว", "กาแฟ ๔๕", "จ่าย 2500", "พ.ย. 2026 จ่าย 300", "invoice 2000", "market 2015", "ปี 1500", "paid membership fee for the year 2560 baht"]) assert.equal(mayBeNote(note), true, note);
   for (const q of ["เดือนนี้ใช้ไปเท่าไหร่", "พ.ย. 2026 ใช้ไปเท่าไร", "มี.ค. 2026 ใช้ไปเท่าไร", "พฤศจิกายน 2569 ใช้ไปเท่าไร", "ปี 2023 ล่ะ", "spending in Nov 2026?", "and in 2025?"]) assert.equal(mayBeNote(q), false, q);
 });
 
@@ -109,13 +110,16 @@ test("money questions are never answered from the old Life OS tables or a failed
   assert.equal(off.sent[0].text, MONEY_OFF);
   const life = await bot({ money: null, route: [tool("get_life")] });
   await life.send("How was my week?");
-  assert.match(life.calls[1].messages[1].content, /Ignore spending and bills below/);
+  assert.match(life.calls[1].messages[1].content, /Spending and bills are kept in Money OS[\s\S]*Money: not available/);
   for (const down of [["/api/"], ["/api/summary"], ["transactions_month"]]) {
     const b = await bot({ money: { down } });
     await b.send("How much today?");
     assert.equal(b.sent[0].text, MONEY_DOWN, down[0]);
     assert.equal(b.calls.length, 1);
   }
+  const bad = await bot({ money: { broken: "transactions_month" } });
+  await bad.send("How much today?");
+  assert.equal(bad.sent[0].text, MONEY_DOWN);
   const plan = await bot({ money: { down: ["/api/overview"] }, route: [tool("get_plan")] });
   await plan.send("How did I sleep?");
   assert.match(plan.calls[1].messages[1].content, /bills below are missing, not zero/);
@@ -176,6 +180,7 @@ test("month, category and clip filters are constrained", () => {
   assert.deepEqual(fix("2566-11", "พ.ย. 2566"), { month: "2023-11" });
   assert.deepEqual(fix("2023-11", "จ่าย 1500"), { month: "2026-11" });
   assert.deepEqual(fix("2569-11"), { month: "2026-11" });
+  assert.deepEqual(fix("2025-11", "พ.ย. ปีก่อนโน้นใช้ไปเท่าไร"), { month: "2025-11" });
   assert.deepEqual(fix("2027-02"), { month: "2026-02" });
   assert.deepEqual(fix("2026-13"), {});
   assert.deepEqual(fixArgs("get_transactions", { category: "books" }, "", day, ["Books"]), { category: "Books" });

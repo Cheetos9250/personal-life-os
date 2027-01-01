@@ -66,7 +66,7 @@ export function parseToolCalls(out, strict = false) {
   } catch { return []; }
 }
 
-const YEAR = /(?:ปี|พ\.?ศ\.?|ค\.?ศ\.?|[ก-ฮี]\.[คยพ]\.?|ยน|คม|พันธ์|\b(?:year|in|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?)\s*(?:20[12]|25[5-7])\d(?!\d)/gi;
+const YEAR = /(?:ปี|พ\.?ศ\.?|ค\.?ศ\.?|[ก-ฮี]\.[คยพ]\.?|ยน|คม|พันธ์|\b(?:year|in|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?)\s*(?:20[12]|25[5-7])\d(?![\d,]|\.\d|\s*(?:บาท|baht|thb|฿))/gi;
 /**
  * True for a message that goes straight to the save path: no words, or a number that may be an amount ("coffee 45, and how
  * much this month?"). Read as a question, the note would be lost; the save path can still answer a question. A year is fine.
@@ -103,7 +103,7 @@ export function fixArgs(name, args, text, day, categories = DEFAULT_CATEGORIES) 
       const suffix = args.month.slice(4);
       if (year > 2400) year -= 543;
       const current = Number(day.slice(0, 4));
-      if ((year < current - 1 || year > current || (year === current && suffix > day.slice(4, 7))) && !text.includes(String(year)) && !text.includes(String(year + 543)))
+      if ((year < current - 1 || year > current || (year === current && suffix > day.slice(4, 7))) && !text.includes(String(year)) && !text.includes(String(year + 543)) && !/ปีก่อน(?:โน้น|นู้น|นู่น)|year before last|years ago/i.test(text))
         year = current - (suffix > day.slice(4, 7) ? 1 : 0);
       fixed.month = String(year).padStart(4, "0") + suffix;
     }
@@ -131,7 +131,7 @@ export function capTool(text, max = 12000) {
 /** Totals worked out here because the model must not add up. null = Money OS did not answer. */
 export async function moneyTotals(ms, day, month = day.slice(0, 7)) {
   const yesterday = addDays(day, -1);
-  const [m, sum, rows] = await Promise.all([ms.money(month), ms.summary(), ms.transactions({ month: yesterday.slice(0, 7), limit: 500 })]);
+  const [m, sum, rows] = await Promise.all([ms.money(month), ms.summary(), ms.transactions({ month: yesterday.slice(0, 7), limit: 5000 })]);
   if (m.unavailable || sum.unavailable) return null;
   // Money OS leaves moves between the owner's own accounts out of its totals, but not out of this list.
   const spent = rows.filter((r) => r.direction === "expense" && r.category !== "Own transfer" && r.occurred_at.slice(0, 10) === yesterday).reduce((a, r) => a + r.amount, 0);
@@ -175,7 +175,10 @@ export async function answerFromData({ env, db, email, key, text, updateId, now 
     const picked = calls.filter((c, i) => calls.findIndex((d) => d.name === c.name) === i).slice(0, 2);
     const ms = moneySourceFor(env, email), data = [];
     // The Life OS money tables stopped in November 2026, so a total from them would be wrong, not just old.
-    if (!ms.remote && picked.some(({ name }) => isMoney(name))) return MONEY_OFF;
+    if (!ms.remote) {
+      if (picked.some(({ name }) => isMoney(name))) return MONEY_OFF;
+      ms.summary = async () => ({ unavailable: true });
+    }
     const asked = [...recent.filter((m) => m.role === "user").map((m) => m.content), text].join("\n");
     for (const { name, args } of picked) {
       const categories = name === "get_transactions" ? await moneyCategories(env) : null;
@@ -186,7 +189,7 @@ export async function answerFromData({ env, db, email, key, text, updateId, now 
         if (!totals || await ms.failed()) return MONEY_DOWN;
         data.push(totals);
       } else if (await ms.failed?.()) data.push("Money OS is not answering: bills below are missing, not zero.");
-      else if (!ms.remote) data.push("Ignore spending and bills below: they are kept in Money OS, which you cannot read.");
+      else if (!ms.remote) data.push("Spending and bills are kept in Money OS, which you cannot read: none are shown below, which does not mean zero.");
       data.push(capTool(result, 12000 / picked.length));
     }
     const earlier = recent.map(({ role, content }) => `${role}: ${content}`).join("\n");

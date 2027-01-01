@@ -57,10 +57,12 @@ console.log("First raw result:", JSON.stringify(runs.find((r) => !r.error)?.raw 
 const model_only = runs.map(({ raw }) => parseToolCalls(raw));
 const calls = cases.map((c, i) => mayBeNote(c.text) ? [] : model_only[i].map(({ name, args }) =>
   ({ name, args: fixArgs(name, args, [...(c.history || []).filter(([role]) => role === "user").map(([, t]) => t), c.text].join("\n"), today) })));
-const isRight = (c, list) => { const got = list.filter((x) => x.name !== NOT_A_QUESTION); return c.accept.length ? got.length > 0 && got.every((x) => c.accept.includes(x.name)) : !got.length; };
+// One not_a_question in the list and the bot looks nothing up.
+const used = (list) => list.some((x) => x.name === NOT_A_QUESTION) ? [] : list;
+const isRight = (c, list) => { const got = used(list); return c.accept.length ? got.length > 0 && got.every((x) => c.accept.includes(x.name)) : !got.length; };
 const results = cases.map((c, index) => {
   const { raw, error, ms } = runs[index];
-  const got = calls[index].filter((call) => call.name !== NOT_A_QUESTION);
+  const got = used(calls[index]);
   const correct = !error && isRight(c, calls[index]);
   const argsOk = correct && c.args ? got.some((call) => matchesArgs(call.args, c.args)) : null;
   return { ...c, got, correct, argsOk, error, ms, usage: raw?.result?.usage ?? raw?.usage };
