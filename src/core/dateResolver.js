@@ -24,6 +24,8 @@ export function isRealDay(v) {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
+/** "YYYY-MM-DD", with or without a time in any zone, on a real day. For dates that other programs send. */
+export const isRealIso = (v) => typeof v === "string" && isRealDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v));
 /** "YYYY-MM-DDTHH:MM:SS+07:00" with a real day and a real time. */
 export const isRealBkkTime = (v) => typeof v === "string" && /^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d\+07:00$/.test(v) && isRealDay(v.slice(0, 10));
 
@@ -43,6 +45,9 @@ export function resolveDate(text, now) {
     const day = { y, m: +iso[2], d: +iso[1] };
     return isRealDay(isoDate(day)) ? one(day) : null; // 31/2 → ask, never guess
   }
+
+  const ymd = text.match(/\d{4}-\d{2}-\d{2}/);
+  if (ymd) return isRealDay(ymd[0]) ? { dates: [ymd[0]], ambiguous: false } : null;
 
   for (const [name, dow] of DAYS) {
     if (!text.includes(name)) continue;

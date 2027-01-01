@@ -165,8 +165,9 @@ export function extractWithRules(req) {
     const isIdea = /^(ไอเดีย|idea|จดไว้|หัวข้อ)[:：]?/i.test(p) || /^(อยาก|คิดว่า|ถ้า.*ก็ดี)/.test(p);
     const isDone = /(แล้ว|เสร็จ|จบแล้ว)$/.test(p) || /ไป\s*\d+\s*(นาที|ชั่วโมง|ชม|ใบ|ข้อ)/.test(p) || /^(เมื่อคืน|เช้านี้ตื่น)/.test(p) || /ได้\s*\d+\s*\/\s*\d+/.test(p);
     const isTask = /^(อย่าลืม|ต้อง|ส่ง|ทำ|อ่าน|เตรียม|จอง|ลงทะเบียน|คืน|เขียน|โทร|แก้|สรุป|ปริ้น|ซักผ้า|ต่ออายุ)/.test(p);
-    // A full date is read as the day, never as the amount ("coffee 65 28/2/2026" is 65 baht, not 2026).
-    const day = p.match(/(?:วันที่\s*)?(\d{1,2}\/\d{1,2}\/\d{4})/), spend = day ? p.replace(day[0], " ").trim() : p;
+    // A date is read as the day, never as the amount ("coffee 65 28/2/2026" is 65 baht, not 2026).
+    // Without a year only at the end or after "วันที่": "หมู 1/2 กิโล 65" is half a kilo.
+    const day = p.match(/(?:วันที่\s*)?(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/) || p.match(/วันที่\s*(\d{1,2}\/\d{1,2})(?!\d)/) || p.match(/(?<![\d\/])(\d{1,2}\/\d{1,2})$/), spend = day ? p.replace(day[0], " ").trim() : p;
     const money = spend.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(บาท)?\s*$/);
     const time = p.match(/(\d{1,2}[:.]\d{2})/) ? p.match(/(\d{1,2}[:.]\d{2})/)[0] : (/(โมง|ทุ่ม|บ่าย|เที่ยง|ตี\s*\d)/.test(p) ? p : null);
     const datePhrase = (p.match(/วันนี้|คืนนี้|พรุ่งนี้|มะรืนนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)?|\d{1,2}\/\d{1,2}\/\d{4}/) || [null])[0];
@@ -194,7 +195,7 @@ export function extractWithRules(req) {
       continue;
     }
     const due = p.match(/(ก่อน|ภายใน)\s*\S+|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส\S*|ศุกร์|เสาร์|อาทิตย์)\S*|พรุ่งนี้/);
-    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || null } });
+    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || day?.[1] || null } });
   }
   return normalize({ items }, req);
 }

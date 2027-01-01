@@ -8,6 +8,7 @@ import { validateExtraction } from "../src/core/validate.js";
 import { memoryStore, processExtraction } from "../src/core/pipeline.js";
 import { cleanClassroom } from "../src/classroom.js";
 import { cleanGoogle } from "../src/googlefeed.js";
+import { slipDate } from "../src/slip.js";
 
 const BAD = ["2027-02-31", "2027-02-29", "2027-04-31", "2027-13-01", "2027-00-10", "2027-01-00", "27-02-10", "2027-2-3", "hello"];
 const env = (db) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: "me@example.com", EXTRACT_MODE: "rules" });
@@ -129,4 +130,25 @@ test("pushed feeds: an impossible date is left out, the item is kept where it ma
   assert.equal(due("2027-02-10"), "2027-02-10"); assert.equal(due("2027-02-10T23:59"), "2027-02-10T23:59"); assert.equal(due("2027-02-10T16:59:00Z"), "2027-02-10T16:59:00Z");
   const starts = cleanGoogle({ events: ["2027-02-31", "2027-02-31T10:00:00Z", "2027-02-10", "2027-02-10T10:00:00Z"].map((start) => ({ title: "e", start })) }).events.map((x) => x.start);
   assert.deepEqual(starts, ["2027-02-10", "2027-02-10T10:00:00Z"]);
+});
+
+test("backup reader: a typed date is the day, not the amount; a half kilo is not a date", async () => {
+  const e = env(makeD1());
+  const item = async (text) => { const i = (await capture(e, text)).body.items[0]; return [i.status, (i.data ?? i.proposed).amount, (i.data ?? i.proposed).occurred_at ?? null]; };
+  assert.deepEqual(await item("coffee 65 2026-02-28"), ["saved", 65, "2026-02-28"]);
+  assert.deepEqual(await item("coffee 66 2026-02-31"), ["needs_info", 66, null]);
+  assert.deepEqual(await item("coffee 67 31/2"), ["needs_info", 67, null]);
+  assert.deepEqual(await item("หมู 1/2 กิโล 68"), ["saved", 68, "2027-01-01"]);
+  const due = async (text) => { const i = (await capture(e, text)).body.items[0]; return [i.status, (i.data ?? i.proposed).due ?? null]; };
+  assert.deepEqual(await due("ส่งงาน 28/2/2027"), ["saved", "2027-02-28T23:59:00+07:00"]);
+  assert.deepEqual(await due("ส่งงาน 31/2/2027"), ["needs_info", null]);
+});
+
+test("a bad device clock does not break the capture box; a slip without a year is this year", async () => {
+  for (const client_time of ["2027-13-01T05:00:00Z", "2027-02-31T05:00:00Z", "soon", 5]) {
+    const r = await call(env(makeD1()), "POST", "/api/captures", { text: "coffee 65", idempotency_key: `clock-${"x".repeat(20)}`, client_time });
+    assert.equal(r.status, 200, `${client_time}: ${JSON.stringify(r.body)}`); assert.equal(r.body.items[0].data.occurred_at, today());
+  }
+  for (const year of [null, "", undefined]) assert.equal(slipDate({ day: 28, month: 2, year }, new Date("2027-03-01T00:00:00Z")), "2027-02-28");
+  assert.deepEqual(cleanGoogle({ events: [{ title: "e", start: "2027-2-31" }] }).events, []);
 });

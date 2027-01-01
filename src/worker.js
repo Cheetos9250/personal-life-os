@@ -8,7 +8,7 @@ import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
-import { isRealBkkTime, isRealDay, resolveDate } from "./core/dateResolver.js";
+import { isRealBkkTime, isRealDay, isRealIso, resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
@@ -154,7 +154,7 @@ export async function handleApi(request, env, url, deps = {}) {
       if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 80)) return err(429, "daily_limit", "You have reached today's message limit.");
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
-      client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
+      client_time: isRealIso(body.client_time) ? body.client_time : new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
       model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}`, categories: (money && await moneyCategories(env)) || settings.categories };
     const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : async (r) => {
       try { return await extractWithAI(r, env, deps.fetch); }

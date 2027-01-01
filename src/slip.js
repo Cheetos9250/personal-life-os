@@ -31,7 +31,7 @@ export function parseDataUrl(s) {
 
 /** Thai slips print Buddhist-era years (2569 or 69). Returns YYYY-MM-DD or null. */
 export function slipDate({ day, month, year }, now = new Date()) {
-  let y = Number(year), mo = Number(month), d = Number(day);
+  let y = year == null || year === "" ? NaN : Number(year), mo = Number(month), d = Number(day);
   if (!Number.isInteger(mo) || !Number.isInteger(d) || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   if (!Number.isInteger(y)) y = new Date(now.getTime() + 7 * 3600e3).getUTCFullYear();
   else if (y < 100) y = y >= 60 ? 2500 + y - 543 : 2000 + y; // "69" → 2026; "26" → 2026
