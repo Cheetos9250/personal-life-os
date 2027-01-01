@@ -6,7 +6,7 @@ import vm from "node:vm";
 import worker from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
 import { LIFE_TABLES, NOT_BACKED_UP } from "../src/backup.js";
-import { buildRestore, countQuery } from "../scripts/restore-from-backup.mjs";
+import { buildRestore, countQuery, tryRestore } from "../scripts/restore-from-backup.mjs";
 
 const ME = "me@example.com", TOKEN = "b".repeat(40), T = "2027-01-01T00:00:00Z";
 const mk = (db, extra = {}) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, EXTRACT_MODE: "rules", BACKUP_TOKEN: TOKEN, ...extra });
@@ -72,10 +72,10 @@ function google(answers, existing = 0) {
   const add = (name, text, at) => { const f = { name, text, trashed: false, getName: () => name, getDateCreated: () => new Date(at), setTrashed: (v) => { f.trashed = v; } }; files.push(f); return f; };
   for (let i = 0; i < existing; i++) add(`life-os-backup-old-${i}.json`, "", Date.parse(T) + i * 864e5);
   add("my-notes.txt", "", Date.parse(T));
-  const folder = { getId: () => "folder-1", isTrashed: () => false, createFile: (name, text) => add(name, text, Date.parse(T) + 1000 * 864e5 + n++),
+  const folder = { getId: () => "folder-1", isTrashed: () => false, createFile: (b) => add(b.name, b.text, Date.parse(T) + 1000 * 864e5 + n++),
     getFiles: () => { const live = files.filter((f) => !f.trashed); let i = 0; return { hasNext: () => i < live.length, next: () => live[i++] }; } };
   const made = [];
-  const ctx = { Logger: { log() {} }, Utilities: { formatDate: () => "2030-03-01_0300", newBlob: (s) => ({ getBytes: () => Buffer.from(s) }) },
+  const ctx = { Logger: { log() {} }, Utilities: { formatDate: () => "2030-03-01_0300", newBlob: (text, type, name) => ({ text, name, getBytes: () => Buffer.from(text) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     DriveApp: { createFolder: (name) => { made.push(name); return folder; }, getFolderById: () => folder },
     UrlFetchApp: { fetch: (url, opt) => { calls.push({ url, opt }); const a = answers(new URL(url).search); return { getResponseCode: () => a.status, getContentText: () => JSON.stringify(a.body) }; } } };
@@ -96,6 +96,7 @@ test("round trip: Life OS → Apps Script file → SQL → empty database gives 
   assert.equal(g.files.find((f) => f.name === "my-notes.txt").trashed, false, "other files stay");
   assert.ok(g.calls.every((c) => c.url.startsWith("https://life.example/api/backup-export") && c.opt.headers.Authorization === `Bearer ${TOKEN}`));
   const { sql, counts } = buildRestore(g.ours().at(-1).text);
+  tryRestore({ sql, counts });
   for (const line of sql.split(/;\n(?=INSERT|UPDATE)/)) assert.ok(Buffer.byteLength(line) < 100_000, "D1 refuses statements over 100 KB");
   const dst = makeD1(); dst.raw.exec(sql);
   for (const t of LIFE_TABLES) assert.deepEqual(dump(dst, t), dump(src, t).filter((r) => r.user_email === ME && r.id !== "gone" && r.action !== "backup_export"), t);
@@ -110,11 +111,34 @@ test("a failed, wrong or empty answer saves nothing and deletes nothing", async 
   const empty = (await call(mk(makeD1()))).body;
   for (const [name, answers] of Object.entries({
     down: () => ({ status: 500, body: {} }), other: () => ({ status: 200, body: { hello: 1 } }), empty: () => ({ status: 200, body: structuredClone(empty) }),
-    photo: (q) => (q ? { status: 500, body: {} } : good(q)) })) {
+    photo: (q) => (q ? { status: 500, body: {} } : good(q)), otherPhoto: (q) => (q ? { status: 200, body: { id: "someone-else", image: PHOTO } } : good(q)),
+    noPicture: (q) => (q ? { status: 200, body: { id: "skin_photos-1" } } : good(q)) })) {
     const g = google(answers, 9);
     assert.throws(() => g.ctx.backup(), undefined, name);
     assert.equal(g.ours().length, 9, name);
   }
+});
+
+test("a note saved while the backup is being read cannot leave an item without its capture", async () => {
+  const db = makeD1(); seed(db); const batch = db.batch; let batches = 0;
+  db.batch = async (list) => { batches++; return batch(list); };
+  const prepare = db.prepare; const single = [];
+  db.prepare = (sql) => { const s = prepare(sql); return { ...s, bind: (...a) => { const b = s.bind(...a); return { ...b, all: async () => { single.push(sql); return b.all(); } }; } }; };
+  const r = await call(mk(db));
+  assert.equal(r.status, 200); assert.equal(batches, 1, "one transaction");
+  assert.ok(single.every((sql) => sql.includes("FROM skin_photos")), "only photos are read on their own");
+  const orphan = { ...r.body, captures: [], skin_photos: [] };
+  assert.throws(() => tryRestore(buildRestore(JSON.stringify(orphan))), /FOREIGN KEY/, "and the check finds such a file");
+});
+
+test("odd but real values come back: NUL characters, several long texts in one row, a long setting", () => {
+  const long = "ก'".repeat(30_000), src = makeD1(), dst = makeD1();
+  src.raw.prepare("INSERT INTO captures (id,idempotency_key,user_email,source,text,client_time,created_at) VALUES ('c','k',?,?,?,?,?)").run(ME, long, `a\0b\0${long}`, long, T);
+  src.raw.prepare("INSERT INTO settings (user_email,json,updated_at) VALUES (?,?,?)").run(ME, JSON.stringify({ x: "y".repeat(70_000) }), T);
+  const { sql, counts } = buildRestore(JSON.stringify({ format: "plos-export-v1", captures: dump(src, "captures"), settings: dump(src, "settings") }));
+  for (const line of sql.split(/;\n(?=INSERT|UPDATE)/)) assert.ok(Buffer.byteLength(line) < 100_000);
+  tryRestore({ sql, counts }); dst.raw.exec(sql);
+  for (const t of ["captures", "settings"]) assert.deepEqual(dump(dst, t), dump(src, t));
 });
 
 test("restore refuses other files, cut files, unsafe column names and photos without a picture", () => {

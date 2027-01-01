@@ -18,10 +18,16 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-/** Every backed-up table for one user. `queries` replaces the plain SELECT of a table. */
-export async function lifeExport(db, email, queries = {}) {
+/**
+ * Every backed-up table for one user. Read in one batch (one transaction), so a note saved meanwhile cannot leave a
+ * child row without its parent: such a file could not be restored. Photos are big and have no parent or child.
+ */
+export async function lifeExport(db, email, photoSql = "SELECT * FROM skin_photos WHERE user_email=?") {
   const out = { exported_at: new Date().toISOString(), user: email, format: "plos-export-v1" };
-  for (const t of LIFE_TABLES) out[t] = (await db.prepare(queries[t] || `SELECT * FROM ${t} WHERE user_email=?`).bind(email).all()).results;
+  const tables = LIFE_TABLES.filter((t) => t !== "skin_photos");
+  const read = await db.batch(tables.map((t) => db.prepare(`SELECT * FROM ${t} WHERE user_email=?`).bind(email)));
+  tables.forEach((t, i) => { out[t] = read[i].results; });
+  out.skin_photos = (await db.prepare(photoSql).bind(email).all()).results;
   return out;
 }
 
@@ -40,7 +46,7 @@ export async function handleBackupExport(request, env, email) {
     const r = await env.DB.prepare("SELECT image FROM skin_photos WHERE id=? AND user_email=? AND deleted_at IS NULL").bind(photo, email).first();
     return r ? J({ id: photo, image: r.image }) : J({ error: "not_found", message: "Photo not found." }, 404);
   }
-  const out = await lifeExport(env.DB, email, { skin_photos: "SELECT id, user_email, day, note, created_at, deleted_at FROM skin_photos WHERE user_email=? AND deleted_at IS NULL" });
+  const out = await lifeExport(env.DB, email, "SELECT id, user_email, day, note, created_at, deleted_at FROM skin_photos WHERE user_email=? AND deleted_at IS NULL");
   await env.DB.prepare("INSERT INTO activity_log (id,user_email,at,actor,action) VALUES (?,?,?,'system','backup_export')").bind(`act_${crypto.randomUUID()}`, email, out.exported_at).run();
   return J(out);
 }

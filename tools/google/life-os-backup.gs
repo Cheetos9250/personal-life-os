@@ -32,19 +32,24 @@ function backup() {
   if (data.format !== 'plos-export-v1') throw new Error('Life OS sent something that is not a backup. Nothing was saved.');
   var rows = Object.keys(data).reduce(function (n, t) { return n + (Array.isArray(data[t]) && t !== 'activity_log' && t !== 'settings' ? data[t].length : 0); }, 0);
   if (!rows) throw new Error('Life OS sent an empty backup. Nothing was saved and the older files are untouched.');
-  data.skin_photos.forEach(function (p) { p.image = get_('?photo=' + encodeURIComponent(p.id)).image; });
-  var text = JSON.stringify(data);
-  // shortcut: Drive takes at most 50 MB per file (about 200 skin photos); put photos in their own files if this ever stops a run.
-  if (Utilities.newBlob(text).getBytes().length > 50 * 1024 * 1024) throw new Error('The backup is over 50 MB. Nothing was saved and the older files are untouched.');
+  data.skin_photos.forEach(function (p) {
+    var got = get_('?photo=' + encodeURIComponent(p.id));
+    if (got.id !== p.id || !got.image) throw new Error('Life OS sent the wrong photo. Nothing was saved and the older files are untouched.');
+    p.image = got.image;
+  });
+  var name = PREFIX + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd_HHmm') + '.json';
+  var blob = Utilities.newBlob(JSON.stringify(data), 'application/json', name); // a blob: createFile(name, text, type) stops at 10 MB
+  // shortcut: Apps Script handles at most 50 MB at a time (about 200 skin photos); put photos in their own files if this ever stops a run.
+  if (blob.getBytes().length > 50 * 1024 * 1024) throw new Error('The backup is over 50 MB. Nothing was saved and the older files are untouched.');
 
-  var folder = folder_(), name = PREFIX + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd_HHmm') + '.json';
-  folder.createFile(name, text, 'application/json');
+  var folder = folder_();
+  folder.createFile(blob);
   // Only files this script made, and only after the new one is saved. Drive keeps trashed files for 30 days.
   var files = [], it = folder.getFiles();
   while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf(PREFIX) === 0) files.push(f); }
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(KEEP).forEach(function (f) { f.setTrashed(true); });
-  Logger.log('Saved ' + name + ': ' + rows + ' rows, ' + data.skin_photos.length + ' photos, ' + Math.ceil(text.length / 1024) + ' KB.');
+  Logger.log('Saved ' + name + ': ' + rows + ' rows, ' + data.skin_photos.length + ' photos, ' + Math.ceil(blob.getBytes().length / 1024) + ' KB.');
 }
 
 function get_(query) {

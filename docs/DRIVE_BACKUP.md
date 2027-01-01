@@ -11,7 +11,7 @@ Every Sunday around 03:00 an Apps Script in the owner's Google account saves one
 The file is **not encrypted**. Anyone who can open your Google Drive can read it, so do not share the folder. For an encrypted copy, see [D1_BACKUP.md](D1_BACKUP.md).
 
 ## Turn it on
-One new secret, **`BACKUP_TOKEN`**, goes in two places with the same value. It can only read the backup.
+One new secret, **`BACKUP_TOKEN`**, goes in two places with the same value. It opens only the backup: it reads all Life OS data and adds one line to the activity log each time.
 
 1. Make the token: 40+ random letters and digits from a password manager, or run this on your own computer:
    ```
@@ -27,12 +27,12 @@ One new secret, **`BACKUP_TOKEN`**, goes in two places with the same value. It c
 If a run fails, nothing is deleted and Google emails you about the failed script. `401` = the two tokens differ, `503` = the secret is not deployed yet. If the token leaks: change it in GitHub, deploy, then change the Script property.
 
 ## Restore
-Needs a computer with Node 22+, this repo (`npm ci`) and your Cloudflare sign-in (`npx wrangler login`). **Always load into a new, empty database first.** Nothing below touches the real one (`plos-db`).
+Needs a computer with Node 22.13+, this repo (`npm ci`) and your Cloudflare sign-in (`npx wrangler login`). **Always load into a new, empty database first.** Nothing below touches the real one (`plos-db`).
 
 > Changed or deleted something in the last days? Cloudflare's D1 Time Travel is quicker and newer than this file. Use the file when Time Travel is not enough or the database is gone.
 
 1. Download the newest `life-os-backup-….json` from Drive and save it as `backup.json` in this repo's folder. Older ones are in the Drive trash.
-2. Check the file. It prints the number of rows per table and writes nothing:
+2. Check the file. This loads it into a temporary database in memory, prints the number of rows per table and writes nothing. If it warns that tables are missing, use another file unless this one is very old:
    ```
    node scripts/restore-from-backup.mjs backup.json --check
    ```
@@ -68,10 +68,10 @@ Needs a computer with Node 22+, this repo (`npm ci`) and your Cloudflare sign-in
    ```
 8. **Switch the app to it** (changes the live app; an AI agent must ask the owner first). The deploy finds the database by its name, `plos-db`:
    - `plos-db` is gone: do steps 4–7 again with the name `plos-db`, then run **Test and Deploy**.
-   - `plos-db` still exists but is damaged: change the name `plos-db` to `life-os-restore` in `wrangler.toml` and `.github/workflows/deploy.yml`, then run **Test and Deploy**. The damaged database stays as it was.
+   - `plos-db` still exists but is damaged: in one pull request, replace the name `plos-db` with `life-os-restore` in `wrangler.toml`, `package.json`, `.github/`, `scripts/` and `test/` (14 files; leave `plos-db-staging` alone). The tests check this name, so changing only one file stops the deploy. When `npm test` passes, merge it and run **Test and Deploy**. The damaged database stays as it was.
 9. Sign in again, link the Telegram bot again, and delete `backup.json`, `restore.sql` and `wrangler.restore.toml`: they hold all your data.
 
 ## Limits
 - One file can be 50 MB, about 200 skin photos. Over that the run stops with an error and keeps the older files.
 - Changes made after Sunday's run are not in the file.
-- Tested with made-up data: the real script file against a local Worker, then steps 2, 3, 5, 6 and 7 with Wrangler on a new **local** database. All 23 tables came back identical, including a 1.4 MB photo. Not yet run against the real Google Drive and Cloudflare: do steps 1–7 once after turning it on.
+- Tested with made-up data: the real script file against a local Worker, then steps 2, 3, 5 and 6 with Wrangler on a new **local** database. All 23 tables came back identical, including a 1.4 MB photo. The rename in step 8 was tried on a copy of the code: all tests pass. Not yet run against the real Google Drive and Cloudflare: do steps 1–7 once after turning it on.
