@@ -22,6 +22,7 @@ test("static headers set the app CSP and same-origin referrer policy", () => {
   assert.match(csp, /(?:^|;\s*)default-src 'self'/);
   assert.match(csp, /(?:^|;\s*)frame-ancestors 'none'/);
   assert.match(csp, /(?:^|;\s*)script-src 'self' https:\/\/accounts\.google\.com/);
+  assert.match(csp, /(?:^|;\s*)style-src 'self' https:\/\/accounts\.google\.com 'unsafe-inline'/);
   assert.match(headers, /^\s*Referrer-Policy:\s*same-origin\s*$/m);
 });
 
