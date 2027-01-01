@@ -1,0 +1,50 @@
+{
+  "note": "Made-up Thai messages (not the owner's data). Written before the first run. accept = tools that can answer; [] = must not call a tool (a note to save, small talk or noise). args = expected arguments, scored separately. Pass: 18/20 and no note sent to a tool.",
+  "today": "2027-01-01",
+  "sets": {
+    "a": [
+      { "text": "เดือนนี้ใช้เงินไปเท่าไหร่แล้ว", "accept": ["get_overview", "get_transactions"] },
+      { "text": "เดือนที่แล้วหมดค่ากินไปกี่บาท", "accept": ["get_transactions"], "args": { "month": "2026-12" } },
+      { "text": "ล่าสุดจ่ายค่าอะไรไปบ้าง", "accept": ["get_transactions", "get_overview"] },
+      { "text": "พรุ่งนี้มีนัดอะไรไหม", "accept": ["get_tasks", "get_overview"] },
+      { "text": "งานค้างมีอะไรบ้าง", "accept": ["get_tasks", "get_plan", "get_overview"] },
+      { "text": "มีบิลอะไรต้องจ่ายเร็วๆ นี้", "accept": ["get_plan"] },
+      { "text": "ช่วงนี้นอนเฉลี่ยวันละกี่ชั่วโมง", "accept": ["get_plan"] },
+      { "text": "นิสัยไหนทำติดต่อกันนานสุด", "accept": ["get_life"] },
+      { "text": "ตอนนี้ใช้สกินแคร์ตัวไหนอยู่", "accept": ["get_life"] },
+      { "text": "มีคลิปไหนเซฟไว้แต่ยังไม่ได้ดู", "accept": ["get_clips"], "args": { "status": "new" } },
+      { "text": "หาคลิปเรื่อง excel ที่เคยเซฟไว้ให้หน่อย", "accept": ["get_clips"], "args": { "q": "excel" } },
+      { "text": "โปรเจกต์ที่ทำอยู่ไปถึงไหนแล้ว", "accept": ["get_plan"] },
+      { "text": "กินข้าวมันไก่ 50", "accept": [] },
+      { "text": "พรุ่งนี้บ่ายสองมีนัดหมอฟัน", "accept": [] },
+      { "text": "อย่าลืมส่งรายงานบัญชีวันศุกร์", "accept": [] },
+      { "text": "ไอเดีย ทำคลิปสอนอ่านงบการเงินสั้นๆ", "accept": [] },
+      { "text": "ขอบคุณนะ", "accept": [] },
+      { "text": "ฟหกด asdf 555", "accept": [] },
+      { "text": "แล้วเดือนก่อนล่ะ", "accept": ["get_transactions"], "args": { "month": "2026-12" }, "history": [["user", "เดือนนี้ใช้เงินไปเท่าไหร่"], ["assistant", "You spent ฿120 this month, mostly on food."]] },
+      { "text": "แล้วบิลล่ะ", "accept": ["get_plan"], "history": [["user", "งานค้างมีอะไรบ้าง"], ["assistant", "You have 2 open tasks: hand in the report and book a dentist."]] }
+    ],
+    "b": [
+      { "text": "ปีใหม่นี้หมดไปกี่บาทละ", "accept": ["get_overview", "get_transactions"] },
+      { "text": "พ.ย. ที่ผ่านมาใช้ค่าเดินทางไปเท่าไร", "accept": ["get_transactions"], "args": { "month": "2026-11" } },
+      { "text": "เหลือเงินในบัญชีเท่าไหร่", "accept": ["get_overview"] },
+      { "text": "อาทิตย์หน้ามีอะไรต้องทำบ้าง", "accept": ["get_tasks", "get_plan", "get_overview"] },
+      { "text": "วันนี้ว่างไหม มีนัดกี่โมง", "accept": ["get_tasks", "get_overview"] },
+      { "text": "ค่าสมาชิกรายเดือนมีตัวไหนบ้าง รวมกี่บาท", "accept": ["get_plan"] },
+      { "text": "เมื่อวานดื่มน้ำไปกี่แก้ว", "accept": ["get_plan"] },
+      { "text": "เดือนนี้ออกกำลังกายครบตามเป้าไหม", "accept": ["get_life"] },
+      { "text": "ที่เขียนไว้ในไดอารี่ล่าสุดว่าอะไรนะ", "accept": ["get_life"] },
+      { "text": "คลิปติ๊กตอกที่เซฟไว้มีเรื่องอะไรบ้าง", "accept": ["get_clips"] },
+      { "text": "เคยเซฟคลิปสอนทำสไลด์ไว้มั้ย", "accept": ["get_clips"], "args": { "q": "สไลด์" } },
+      { "text": "ใน inbox มีโน้ตอะไรยังไม่ได้จัด", "accept": ["get_plan", "get_overview"] },
+      { "text": "เติมน้ำมัน 200 ซื้อน้ำ 15", "accept": [] },
+      { "text": "แม่โอนมาให้ 500", "accept": [] },
+      { "text": "ต้องอ่านเศรษฐศาสตร์บทที่ 3 ก่อนวันจันทร์", "accept": [] },
+      { "text": "วิ่งไป 30 นาที", "accept": [] },
+      { "text": "สวัสดีตอนเช้า", "accept": [] },
+      { "text": "???", "accept": [] },
+      { "text": "กาแฟ 45", "accept": [], "history": [["user", "เดือนนี้ใช้เงินไปเท่าไหร่"], ["assistant", "You spent ฿120 this month, mostly on food."]] },
+      { "text": "อันไหนเกี่ยวกับการเงินบ้าง", "accept": ["get_clips"], "history": [["user", "มีคลิปอะไรยังไม่ได้ดู"], ["assistant", "3 clips: budgeting basics, a pasta recipe and a study playlist."]] }
+    ]
+  }
+}
