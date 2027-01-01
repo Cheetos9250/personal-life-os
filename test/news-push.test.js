@@ -5,8 +5,8 @@ import worker from "../src/worker.js";
 import { makeD1 } from "./d1shim.js";
 import { runNews, newsConfigured } from "../src/news.js";
 
-const ME = "me@example.com", TOKEN = "p".repeat(40), NEWS = "987654321:" + "N".repeat(35);
-const mk = (db, extra = {}) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, NEWS_PUSH_TOKEN: TOKEN, TELEGRAM_NEWS_BOT_TOKEN: NEWS, NOTION_RETIRED: "true", ...extra });
+const ME = "me@example.com", TOKEN = "p".repeat(40), BOT = "987654321:" + "N".repeat(35);
+const mk = (db, extra = {}) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, NEWS_PUSH_TOKEN: TOKEN, TELEGRAM_BOT_TOKEN: BOT, NOTION_RETIRED: "true", ...extra });
 const push = async (env, body, auth = `Bearer ${TOKEN}`) => {
   const r = await worker.fetch(new Request("http://localhost/api/news-push", { method: "POST", headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
     body: typeof body === "string" ? body : JSON.stringify(body) }), env, { waitUntil() {} });
@@ -15,8 +15,8 @@ const push = async (env, body, auth = `Bearer ${TOKEN}`) => {
 const at = (day, h) => Date.parse(`${day}T00:00:00+07:00`) + h * 3600000;
 
 test("configured by the push token even with Notion retired", () => {
-  assert.ok(newsConfigured({ TELEGRAM_NEWS_BOT_TOKEN: NEWS, NEWS_PUSH_TOKEN: TOKEN, NOTION_RETIRED: "true" }));
-  assert.ok(!newsConfigured({ TELEGRAM_NEWS_BOT_TOKEN: NEWS, NOTION_RETIRED: "true", NOTION_TOKEN: "secret_x", NEWS_DATA_SOURCE: "ds" }));
+  assert.ok(newsConfigured({ TELEGRAM_BOT_TOKEN: BOT, NEWS_PUSH_TOKEN: TOKEN, NOTION_RETIRED: "true" }));
+  assert.ok(!newsConfigured({ TELEGRAM_BOT_TOKEN: BOT, NOTION_RETIRED: "true", NOTION_TOKEN: "secret_x", NEWS_DATA_SOURCE: "ds" }));
 });
 
 test("push: token required, bad input refused, same day overwritten", async () => {

@@ -1,6 +1,7 @@
 // Telegram bot, receiving side. Text and slip photos you send to YOUR bot are saved right away (same rules as the
-// app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to.
-import { linkedChat, tgConfigured, bkkClock, digestMessage } from "./telegram.js";
+// app: unclear or risky items still wait for Save / Discard) with an Undo button. Only the linked chat is listened to, plus
+// the owner's own commands and replies in the rooms group (TELEGRAM_ROOMS).
+import { linkedChat, tgConfigured, bkkClock, digestMessage, roomTarget } from "./telegram.js";
 import { REVIEW_TAG, reviewJournalText } from "./digest.js";
 import { buildSummary } from "./life.js";
 import { moneySummary } from "./moneyos.js";
@@ -23,8 +24,9 @@ async function tg(env, method, payload, fetchImpl) {
   if (!res.ok || !body.ok) throw Object.assign(new Error(`telegram_${res.status}`), { reason: body.description || `http_${res.status}` });
   return body.result;
 }
+// `chat` from here on is where to answer: { chat_id, message_thread_id? }.
 const say = (env, chat, text, fetchImpl, buttons) =>
-  tg(env, "sendMessage", { chat_id: chat, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons.reduce((rows, b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push(b); return rows; }, []) } } : {}) }, fetchImpl);
+  tg(env, "sendMessage", { ...chat, text: String(text).slice(0, 3900), disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons.reduce((rows, b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push(b); return rows; }, []) } } : {}) }, fetchImpl);
 
 const baht = (n) => `฿${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const clip = (s, n = 120) => String(s ?? "").slice(0, n);
@@ -51,6 +53,27 @@ async function downloadImage(env, fileId, fetchImpl) {
 }
 
 /**
+ * Where to answer a message from a group, or null to ignore it. Only the owner is heard (a private chat id is the user's id),
+ * and only commands, buttons and replies to the bot, so ordinary chat in a room is never saved as a note.
+ * While no room is set, what the owner types in a topic is kept in notify_log ("tgroom:<group>:<topic>:<text>"): a bot with a
+ * webhook cannot use getUpdates, so this is how the ids for TELEGRAM_ROOMS are found.
+ */
+async function groupTarget(env, db, email, owner, u) {
+  const m = u.message || u.callback_query.message, by = (u.message || u.callback_query).from;
+  if (m.chat.type !== "supergroup" || String(by?.id) !== String(owner)) return null;
+  const topic = m.is_topic_message ? m.message_thread_id : 0;
+  const groups = ["payments", "plan", "news", "other"].map((r) => roomTarget(env, r)?.chat_id).filter(Boolean);
+  if (!groups.length) {
+    const name = clip(m.forum_topic_created?.name || m.text, 40);
+    await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `tgroom:${m.chat.id}:${topic}:${name}`, new Date().toISOString()).run();
+    return null;
+  }
+  const re = m.reply_to_message; // in a topic every message "replies" to the service message that opened it
+  if (!groups.includes(String(m.chat.id)) || !(u.callback_query || m.text?.startsWith("/") || (re?.from?.is_bot && !re.forum_topic_created))) return null;
+  return { chat_id: m.chat.id, ...(topic ? { message_thread_id: topic } : {}) };
+}
+
+/**
  * `handle(method, path, body)` calls the app's own API as the owner (the caller wires it to handleApi with trusted auth). Always answers 200 so Telegram does not retry.
  */
 export async function handleTelegramWebhook(request, env, { email, handle, fetchImpl = fetch }) {
@@ -59,9 +82,11 @@ export async function handleTelegramWebhook(request, env, { email, handle, fetch
   if (!sameSecret(request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(env))) return new Response("forbidden", { status: 403 });
   const u = await request.json().catch(() => null);
   if (!u || typeof u.update_id !== "number") return ok();
-  const db = env.DB, chat = await linkedChat(db, email);
+  const db = env.DB, owner = await linkedChat(db, email);
   const from = u.message?.chat || u.callback_query?.message?.chat;
-  if (!chat || !from || String(from.id) !== String(chat) || from.type !== "private") return ok(); // not you: ignore silently
+  if (!owner || !from) return ok();
+  const chat = from.type !== "private" ? await groupTarget(env, db, email, owner, u) : String(from.id) === String(owner) ? { chat_id: owner } : null;
+  if (!chat) return ok(); // not you: ignore silently
   const claimed = await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `upd:${u.update_id}`, new Date().toISOString()).run();
   if (claimed.meta.changes !== 1) return ok(); // Telegram retry of an update we already handled
   try {
@@ -167,7 +192,7 @@ async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
   const mid = cq.message.message_id;
   const finish = async (text) => {
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
-    await tg(env, "editMessageText", { chat_id: chat, message_id: mid, text }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
+    await tg(env, "editMessageText", { chat_id: chat.chat_id, message_id: mid, text }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
   };
   if (kind === "c" || kind === "d") {
     const r = await handle("POST", `/api/inbox/${encodeURIComponent(id)}`, { action: kind === "c" ? "confirm" : "discard" });

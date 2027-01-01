@@ -21,9 +21,30 @@ async function tg(env, method, payload, fetchImpl = fetch) {
   return body.result;
 }
 
-/** Plain text only (no Markdown), so nothing in a task title can break the message. */
-export async function tgSend(env, chatId, text, fetchImpl = fetch) {
-  await tg(env, "sendMessage", { chat_id: chatId, text: String(text).slice(0, 3900), disable_web_page_preview: true }, fetchImpl);
+/** Plain text only (no Markdown), so nothing in a task title can break the message. `to` = { chat_id, message_thread_id? }. */
+async function tgSend(env, to, text, fetchImpl = fetch) {
+  await tg(env, "sendMessage", { ...to, text: String(text).slice(0, 3900), disable_web_page_preview: true }, fetchImpl);
+}
+
+// Rooms = topics of one Telegram group. Their ids are in the secret TELEGRAM_ROOMS, e.g. {"group":"-1001","payments":2,"plan":3,"news":4,"other":5}.
+const ROOMS = { payments: "💳 Payments", plan: "🌅 Morning plan, evening and weekly review", news: "📰 News", other: "⏰ Other reminders and system checks" };
+
+/** Where a room is, or null while it is not set. The General topic (0 or 1) must be sent without a thread id. */
+export function roomTarget(env, room) {
+  let r; try { r = JSON.parse(env.TELEGRAM_ROOMS || "null"); } catch { r = null; }
+  const topic = r?.[room];
+  if (!/^-\d+$/.test(String(r?.group)) || !Number.isSafeInteger(topic) || topic < 0) return null;
+  return { chat_id: String(r.group), ...(topic > 1 ? { message_thread_id: topic } : {}) };
+}
+
+/** Sends to a room, or to the linked private chat when the room is not set or Telegram refuses it (topic deleted, bot removed). */
+export async function sendRoom(env, room, chat, text, fetchImpl = fetch) {
+  const to = roomTarget(env, room);
+  if (to) {
+    try { return await tgSend(env, to, text, fetchImpl); }
+    catch (e) { if (!/^telegram_40[03]$/.test(e.message)) throw e; console.error("telegram_room_refused", room, e.reason); }
+  }
+  await tgSend(env, { chat_id: chat }, text, fetchImpl);
 }
 
 export const linkedChat = async (db, email) => (await db.prepare("SELECT chat_id FROM telegram_link WHERE user_email=?").bind(email).first())?.chat_id || null;
@@ -51,7 +72,7 @@ export async function dueReminders(env, db, email, clock, { ctx, fetchImpl } = {
   for (const b of plan.today.bills_due) {
     const stage = b.state === "overdue" ? "overdue" : b.days_left === 0 ? "today" : "soon";
     const when = stage === "overdue" ? "is overdue" : stage === "today" ? "is due today" : `is due in ${b.days_left} day${b.days_left === 1 ? "" : "s"}`;
-    out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
+    out.push({ key: `bill:${b.id}:${b.next_due}:${stage}`, room: "payments", text: `💳 ${b.name} (${baht(b.amount_thb)}) ${when}` });
   }
   const g = await googleView(db, email, clock.day, clock.ms).catch(() => null);
   for (const e of g?.upcoming || []) out.push({ key: `gcal:${e.id}:${e.start}`, text: `📅 Soon: ${e.title} at ${new Date(Date.parse(e.start) + 7 * 3600000).toISOString().slice(11, 16)}${e.location ? ` (${e.location})` : ""}` });
@@ -95,15 +116,20 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
   const c = bkkClock(now), sent = [];
   // Housekeeping around 03:00: Telegram update ids are only needed for a few days, sent-message keys for 90.
   if (c.hour === 3) {
-    await db.prepare("DELETE FROM notify_log WHERE user_email=? AND ((key LIKE 'upd:%' AND sent_at < ?) OR sent_at < ?)")
+    await db.prepare("DELETE FROM notify_log WHERE user_email=? AND key NOT LIKE 'room:%' AND ((key LIKE 'upd:%' AND sent_at < ?) OR sent_at < ?)")
       .bind(email, new Date(now - 3 * 86400000).toISOString(), new Date(now - 90 * 86400000).toISOString()).run().catch(() => {});
   }
-  const once = async (key, build) => {
+  const once = async (key, send) => {
     if (!(await claim(db, email, key))) return;
-    try { await tgSend(env, chat, await build(), fetchImpl); sent.push(key); }
+    try { await send(); sent.push(key); }
     catch (e) { await release(db, email, key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
   };
-  const digest = (kind) => () => digestMessage(env, db, email, kind, { today: c.day, ctx, fetchImpl });
+  // One hello per room the first time it is set (never to the private chat), so a wrong id is noticed at once.
+  for (const [room, label] of Object.entries(ROOMS)) {
+    const to = roomTarget(env, room);
+    if (to) await once(`room:${room}:${to.chat_id}:${to.message_thread_id || 0}`, () => tgSend(env, to, `✅ This room gets: ${label}`, fetchImpl));
+  }
+  const digest = (kind) => async () => sendRoom(env, "plan", chat, await digestMessage(env, db, email, kind, { today: c.day, ctx, fetchImpl }), fetchImpl);
   if (c.hour >= 7 && c.hour < 12) await once(`digest:morning:${c.day}`, digest("morning"));
   if (c.hour >= 21) {
     await once(`digest:evening:${c.day}`, digest("evening"));
@@ -115,7 +141,7 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
       const down = [];
       for (const a of statusAlertLines(await systemStatus(env, email, { now, fetchImpl }))) if (await claim(db, email, `status:${a.key}:${c.day}`)) down.push(a);
       if (down.length) {
-        try { await tgSend(env, chat, `🩺 System check\n${down.map((a) => a.text).join("\n")}\nDetails: Life OS › Settings › System status.`, fetchImpl); sent.push(...down.map((a) => `status:${a.key}`)); }
+        try { await sendRoom(env, "other", chat, `🩺 System check\n${down.map((a) => a.text).join("\n")}\nDetails: Life OS › Settings › System status.`, fetchImpl); sent.push(...down.map((a) => `status:${a.key}`)); }
         catch (e) { for (const a of down) await release(db, email, `status:${a.key}:${c.day}`).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
       }
     } catch (e) { console.error("status_check_failed", e?.message); }
@@ -126,9 +152,10 @@ export async function runNotifications(env, email, { now = Date.now(), ctx, fetc
     if (fresh.length) {
       const claimed = [];
       for (const r of fresh) if (await claim(db, email, r.key)) claimed.push(r);
-      if (claimed.length) {
-        try { await tgSend(env, chat, `⏰ Reminder\n${claimed.map((r) => r.text).join("\n")}`, fetchImpl); sent.push(...claimed.map((r) => r.key)); }
-        catch (e) { for (const r of claimed) await release(db, email, r.key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
+      // One message per destination: bills go to the payments room, the rest to "other" (one message while no room is set).
+      for (const list of Object.values(Object.groupBy(claimed, (r) => JSON.stringify(roomTarget(env, r.room || "other"))))) {
+        try { await sendRoom(env, list[0].room || "other", chat, `⏰ Reminder\n${list.map((r) => r.text).join("\n")}`, fetchImpl); sent.push(...list.map((r) => r.key)); }
+        catch (e) { for (const r of list) await release(db, email, r.key).catch(() => {}); console.error("telegram_send_failed", e?.reason || e?.message); }
       }
     }
   }
@@ -174,12 +201,12 @@ export async function handleTelegramApi(db, email, env, method, p, deps = {}) {
     const id = [...chats.keys()][0];
     await db.prepare("INSERT INTO telegram_link (user_email,chat_id,linked_at) VALUES (?,?,?) ON CONFLICT(user_email) DO UPDATE SET chat_id=excluded.chat_id, linked_at=excluded.linked_at").bind(email, id, new Date().toISOString()).run();
     await db.prepare("DELETE FROM notify_log WHERE user_email=? AND key LIKE 'tglink:%'").bind(email).run();
-    try { await tgSend(env, id, "✅ Life OS is connected. You'll get a morning plan (~07:00), an evening review (~21:00), a weekly review on Sundays and reminders when something is due.", deps.fetch); } catch { /* linked anyway */ }
+    try { await tgSend(env, { chat_id: id }, "✅ Life OS is connected. You'll get a morning plan (~07:00), an evening review (~21:00), a weekly review on Sundays and reminders when something is due.", deps.fetch); } catch { /* linked anyway */ }
     return J({ configured, linked: true });
   }
   if (p[2] === "test" && method === "POST") {
     if (!chat) return err(400, "not_linked", "Connect Telegram first.");
-    try { await tgSend(env, chat, "🔔 Test from Life OS. If you can read this, notifications work.", deps.fetch); } catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
+    try { await tgSend(env, { chat_id: chat }, "🔔 Test from Life OS. If you can read this, notifications work.", deps.fetch); } catch (e) { return err(502, "telegram_failed", `Telegram said: ${e.reason || "error"}`); }
     return J({ ok: true });
   }
   if (p[2] === "webhook" && (method === "POST" || method === "DELETE")) {

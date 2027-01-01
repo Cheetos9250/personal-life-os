@@ -12,10 +12,10 @@ const N = { NOTION_TOKEN: "secret_" + "n".repeat(40), NOTION_READ_TOKEN: "secret
 const mk = (db, extra = {}) => ({ DB: db, AUTH_MODE: "dev", DEV_EMAIL: ME, EXTRACT_MODE: "rules", ...N, ...extra });
 const today = async (env) => (await (await worker.fetch(new Request("http://localhost/api/today", { headers: { "x-requested-with": "plos" } }), env, { waitUntil() {} })).json());
 
-test("retired: Notion sync and news bot are off", () => {
+test("retired: Notion sync and Notion news are off", () => {
   assert.equal(notionConfigured({ ...N }), true);
   assert.equal(notionConfigured({ ...N, NOTION_RETIRED: "true" }), false);
-  assert.equal(newsConfigured({ ...N, NOTION_RETIRED: "true", TELEGRAM_NEWS_BOT_TOKEN: "123456789:AA" + "x".repeat(33), NEWS_DATA_SOURCE: "x" }), false);
+  assert.equal(newsConfigured({ ...N, NOTION_RETIRED: "true", TELEGRAM_BOT_TOKEN: "123456789:AA" + "x".repeat(33), NEWS_DATA_SOURCE: "x" }), false);
 });
 
 test("retired: Notion rows disappear from Today but stay in the database; Classroom rows still show", async () => {
