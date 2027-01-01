@@ -59,8 +59,9 @@ test("every kind goes to its own room, once; each room gets one hello", async ()
   assert.deepEqual(f.where("✅ This room gets").map((x) => x[1]), [2, 3, 4, 5]);
   const g = net(); await run(e, g, 21);
   assert.deepEqual(g.where("🌙 Evening review"), [[GROUP, 3]]);
-  await runNotifications(e, ME, { now: at("2030-06-01", 3), fetchImpl: net() }); // housekeeping 5 months later
-  assert.equal(await count(db, "SELECT COUNT(*) AS n FROM notify_log WHERE key LIKE 'room:%'"), 4);
+  const later = net(); await runNotifications(e, ME, { now: at("2030-06-01", 3), fetchImpl: later }); // housekeeping 5 months later
+  assert.equal(await count(db, "SELECT COUNT(*) AS n FROM notify_log WHERE key LIKE 'digest:%'"), 0);
+  assert.equal(later.sent.length, 0); // no second hello
 });
 
 test("nothing set: everything still goes to the private chat and reminders stay one message", async () => {
