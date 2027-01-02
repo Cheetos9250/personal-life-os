@@ -18,6 +18,17 @@ function addDays({ y, m, d }, n) {
 const pad = (n) => String(n).padStart(2, "0");
 export const isoDate = (p) => `${p.y}-${pad(p.m)}-${pad(p.d)}`;
 
+/** "YYYY-MM-DD" that is on the calendar. JavaScript rolls 2027-02-31 over to 3 March instead of refusing it. */
+export function isRealDay(v) {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+/** "YYYY-MM-DD", with or without a time in any zone, on a real day. For dates that other programs send. */
+export const isRealIso = (v) => typeof v === "string" && isRealDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v));
+/** "YYYY-MM-DDTHH:MM:SS+07:00" with a real day and a real time. */
+export const isRealBkkTime = (v) => typeof v === "string" && /^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d\+07:00$/.test(v) && isRealDay(v.slice(0, 10));
+
 /** Resolve a Thai date phrase. Returns {dates:[iso...], ambiguous:boolean} or null. */
 export function resolveDate(text, now) {
   const today = bkkParts(now);
@@ -31,8 +42,12 @@ export function resolveDate(text, now) {
   if (iso) {
     let y = +iso[3];
     if (y > 2400) y -= 543; // Buddhist Era → CE
-    return one({ y, m: +iso[2], d: +iso[1] });
+    const day = { y, m: +iso[2], d: +iso[1] };
+    return isRealDay(isoDate(day)) ? one(day) : null; // 31/2 → ask, never guess
   }
+
+  const ymd = text.match(/\d{4}-\d{2}-\d{2}/);
+  if (ymd) return isRealDay(ymd[0]) ? { dates: [ymd[0]], ambiguous: false } : null;
 
   for (const [name, dow] of DAYS) {
     if (!text.includes(name)) continue;

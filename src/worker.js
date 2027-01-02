@@ -8,7 +8,7 @@ import { handleAccountsApi } from "./accounts.js";
 import { processCapture, toBkk } from "./core/pipeline.js";
 import { DEFAULTS } from "./core/permissions.js";
 import { validateExtraction, CATEGORIES } from "./core/validate.js";
-import { resolveDate } from "./core/dateResolver.js";
+import { isRealBkkTime, isRealDay, isRealIso, resolveDate } from "./core/dateResolver.js";
 import { reprocessForUser, reprocessAll, aiStatusOf } from "./reprocess.js";
 import { syncNotionTasks, notionConfigured, notionStatus } from "./notion.js";
 import { OWNER } from "./session.js";
@@ -155,7 +155,7 @@ export async function handleApi(request, env, url, deps = {}) {
       if (used.n >= Number(env.DAILY_CAPTURE_LIMIT || 80)) return err(429, "daily_limit", "You have reached today's message limit.");
     }
     const req = { capture_id: `cap_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`, idempotency_key: key,
-      client_time: body.client_time || new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
+      client_time: isRealIso(body.client_time) ? body.client_time : new Date().toISOString(), timezone: "Asia/Bangkok", source: body.source || "quick_capture", text,
       model: useRules ? "rules" : `${providerOf(env)}:${modelOf(env)}`, categories: (money && await moneyCategories(env)) || settings.categories };
     const extract = deps.extract || (useRules ? async (r) => extractWithRules(r) : async (r) => {
       try { return await extractWithAI(r, env, deps.fetch); }
@@ -189,6 +189,7 @@ export async function handleApi(request, env, url, deps = {}) {
   // ---- Today (PLAN-01/02/03/05) ----
   if (p[1] === "today" && method === "GET") {
     const day = url.searchParams.get("date") || resolveDate("วันนี้", new Date().toISOString()).dates[0];
+    if (!isRealDay(day)) return err(400, "invalid_date", "That date doesn't exist. Check the day and month.");
     const dayStart = `${day}T00:00:00+07:00`, dayEnd = `${day}T23:59:59+07:00`;
     const events = (await db.prepare('SELECT id,title,start,"end",schedule_type,location,created_by,inferred_fields FROM events WHERE user_email=? AND deleted_at IS NULL AND start <= ? AND "end" >= ? ORDER BY start').bind(auth.email, dayEnd, dayStart).all()).results;
     const open = (await db.prepare("SELECT * FROM tasks WHERE user_email=? AND deleted_at IS NULL AND status!='done' AND (due IS NULL OR due <= ?) ORDER BY due IS NULL, due LIMIT 100").bind(auth.email, `${addDays(day, 2)}T23:59:59+07:00`).all()).results;
@@ -241,6 +242,7 @@ export async function handleApi(request, env, url, deps = {}) {
   if (p[1] === "tasks" && method === "POST" && !p[2]) {
     const title = String(body.title || "").trim().slice(0, 200);
     if (!title) return err(400, "invalid_title", "A task needs a title.");
+    if (body.due && !okDue(body.due)) return err(400, "invalid_due", "That due date doesn't exist. Check the day and month.");
     const id = await store.insert("task", { title, due: body.due || null, priority: ["high", "medium", "low"].includes(body.priority) ? body.priority : "medium", created_by: "user" });
     return J(await store.get(id), 201);
   }
@@ -260,7 +262,8 @@ export async function handleApi(request, env, url, deps = {}) {
     if (!t || tableFor(p[2]) !== "tasks") return err(404, "not_found", "Task not found.");
     const title = body.title !== undefined ? String(body.title).trim().slice(0, 200) : t.title;
     if (!title) return err(400, "invalid_title", "A task needs a title.");
-    const due = body.due !== undefined ? body.due : t.due;
+    if (body.due && !okDue(body.due)) return err(400, "invalid_due", "That due date doesn't exist. Check the day and month.");
+    const due = body.due !== undefined ? body.due || null : t.due;
     const prio = ["high", "medium", "low"].includes(body.priority) ? body.priority : t.priority;
     await db.prepare("UPDATE tasks SET title=?, due=?, priority=?, updated_at=? WHERE id=? AND user_email=?").bind(title, due, prio, nowIso(), p[2], auth.email).run();
     await store.logActivity("user", "task_edit", "task", p[2], null, { before: { title: t.title, due: t.due, priority: t.priority }, after: { title, due, priority: prio } });
@@ -289,8 +292,9 @@ export async function handleApi(request, env, url, deps = {}) {
     const v = validateExtraction({ schema_version: "cap.v1", items: [{ type: row.type, confidence: 1, evidence_span: String(data.amount ?? ""), data, missing_fields: [] }] }, "", settings.categories);
     const it = v.items[0];
     const problems = [...it.missing_fields, ...it.issues.filter((i) => i !== "amount_not_in_source")];
-    if (row.type === "event" && !data.end) problems.push("end");
-    if (problems.length) return err(422, "invalid_data", `Missing information: ${problems.join(", ")}`);
+    if (row.type === "event" && !data.end && !problems.includes("end")) problems.push("end");
+    if (row.type === "transaction" && !data.occurred_at && !problems.includes("occurred_at")) problems.push("occurred_at");
+    if (problems.length) return err(422, "invalid_data", `Missing information: ${problems.map((f) => (f === "occurred_at" ? "date" : f)).join(", ")}`);
     const id = await store.insert(row.type, { ...it.data, source_capture_id: row.capture_id, created_by: "ai_confirmed", inferred_fields: proposed.inferred_fields || [] });
     if (!(await store.get(id))) return err(500, "save_failed", "Could not save.");
     await db.prepare("UPDATE capture_items SET status='confirmed', record_type=?, record_id=?, updated_at=? WHERE id=?").bind(row.type, id, nowIso(), row.id).run();
@@ -325,7 +329,7 @@ export async function handleApi(request, env, url, deps = {}) {
 
   // ---- Finance: month view, where money goes, manual entry, slips ----
   if (p[1] === "transactions" && !p[2] && method === "GET") {
-    const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
     const rows = (await db.prepare("SELECT id,direction,amount_satang,category,description,occurred_at,created_by,reference FROM transactions WHERE user_email=? AND deleted_at IS NULL AND occurred_at LIKE ? ORDER BY occurred_at DESC, created_at DESC").bind(auth.email, `${month}-%`).all()).results;
     const byCat = {}, incomeByCat = {};
     let expense = 0, income = 0;
@@ -469,13 +473,13 @@ async function softDelete(db, id, email) {
   await db.prepare(`UPDATE ${tableFor(id)} SET deleted_at=?, updated_at=? WHERE id=? AND user_email=?`).bind(nowIso(), nowIso(), id, email).run();
 }
 function addMonths(month, n) { const d = new Date(`${month}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const okDue = (v) => isRealDay(v) || isRealBkkTime(v);
 /** Validates a user-entered (or slip-confirmed) transaction. */
 function cleanTxn(b, categories) {
   const amount = typeof b.amount === "number" ? b.amount : Number(String(b.amount ?? "").replace(/,/g, ""));
   if (!(amount > 0) || amount >= 1e6 || Math.round(amount * 100) !== Math.round(amount * 100 * 1e6) / 1e6) return { error: "Invalid amount." };
   const occurred_at = b.occurred_at || new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-  if (!ISO_DAY.test(occurred_at) || Number.isNaN(Date.parse(`${occurred_at}T00:00:00Z`))) return { error: "Invalid date." };
+  if (!isRealDay(occurred_at)) return { error: "Invalid date." };
   const reference = b.reference ? String(b.reference).replace(/\s+/g, "").slice(0, 60) || null : null;
   return { direction: b.direction === "income" ? "income" : "expense", amount: Math.round(amount * 100) / 100, occurred_at, reference,
     category: toUserCategory(String(b.category || ""), categories), description: String(b.description || "").trim().slice(0, 200) || null };

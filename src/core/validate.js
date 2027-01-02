@@ -2,11 +2,10 @@
 export const TYPES = ["transaction", "task", "event", "routine_log", "study_update", "idea", "question", "command"];
 // Category set adopted from the existing Notion "My Finance Bot — Transactions" database.
 export const CATEGORIES = ["Food", "Drink", "Transport", "Shopping", "Bills", "Health", "Education", "Salary", "Other"];
-const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/;
-const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Returns {ok, errors[], items[] (with per-item `issues`)} — never throws. */
 import { toUserCategory } from "./categories.js";
+import { isRealBkkTime, isRealDay } from "./dateResolver.js";
 
 /** categories: the user's own list (optional); unknown categories fall back into it. */
 export function validateExtraction(x, rawText = "", categories = null) {
@@ -22,7 +21,9 @@ export function validateExtraction(x, rawText = "", categories = null) {
     const missing = [...(it.missing_fields || [])];
     if (!TYPES.includes(it.type)) issues.push(`unknown type ${it.type}`);
     if (typeof it.confidence !== "number" || it.confidence < 0 || it.confidence > 1) issues.push("confidence must be 0..1");
-    const d = it.data || {};
+    const d = { ...it.data };
+    // A date that is not on the calendar is dropped and asked for again, like one that was never given.
+    const dropBadDate = (f, ok) => { if (d[f] && !ok(d[f])) { delete d[f]; missing.push(f); } };
     if (it.type === "transaction") {
       if (!["expense", "income"].includes(d.direction)) issues.push("direction");
       if (d.amount == null) missing.push("amount");
@@ -31,18 +32,19 @@ export function validateExtraction(x, rawText = "", categories = null) {
       if (d.currency && d.currency !== "THB") issues.push("currency must be THB");
       if (categories?.length) d.category = toUserCategory(d.category, categories);
       else if (d.category && !CATEGORIES.includes(d.category)) d.category = "Other";
-      if (d.occurred_at && !ISO_D.test(d.occurred_at)) issues.push("occurred_at format");
+      dropBadDate("occurred_at", isRealDay);
     }
     if (it.type === "event") {
       if (!d.title) missing.push("title");
+      dropBadDate("start", isRealBkkTime);
+      dropBadDate("end", isRealBkkTime);
       if (!d.start) missing.push("start");
-      else if (!ISO_DT.test(d.start)) issues.push("start format");
-      if (d.end && (!ISO_DT.test(d.end) || d.end <= d.start)) issues.push("end must be after start");
+      else if (d.end && d.end <= d.start) issues.push("end must be after start");
       if (!["fixed", "flexible"].includes(d.schedule_type || "fixed")) issues.push("schedule_type");
     }
     if (it.type === "task") {
       if (!d.title) missing.push("title");
-      if (d.due && !ISO_DT.test(d.due) && !ISO_D.test(d.due)) issues.push("due format");
+      dropBadDate("due", (v) => isRealDay(v) || isRealBkkTime(v));
     }
     if (["task", "event", "idea"].includes(it.type) && d.title && d.title.length > 200) d.title = d.title.slice(0, 200);
     return { ...it, item_index: i, data: d, missing_fields: [...new Set(missing)], issues };

@@ -1,6 +1,7 @@
 // Google Calendar events + unread mail headers, PUSHED by an Apps Script in your own Google account.
 // No Google Cloud project, no OAuth. The token (GOOGLE_SYNC_TOKEN) can only push this feed, it reads nothing.
 // Mail: only sender, subject, date, unread flag (cut short). Bodies never leave Google.
+import { isRealDay, isRealIso } from "./core/dateResolver.js";
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -9,15 +10,14 @@ const STALE_MS = 3 * 3600000;
 
 export const googleConfigured = (env) => typeof env.GOOGLE_SYNC_TOKEN === "string" && TOKEN_RE.test(env.GOOGLE_SYNC_TOKEN);
 const sameToken = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-const okTime = (v) => typeof v === "string" && (DAY.test(v) || !Number.isNaN(Date.parse(v)));
 
 /** Keeps only the fields Life OS uses, whatever is pushed. */
 export function cleanGoogle(d) {
-  const events = (Array.isArray(d?.events) ? d.events : []).filter((e) => e && okTime(e.start)).slice(0, 150).map((e) => ({
-    id: str(e.id || `${e.title}-${e.start}`, 120), title: str(e.title, 120) || "(no title)", start: e.start, end: okTime(e.end) ? e.end : null,
+  const events = (Array.isArray(d?.events) ? d.events : []).filter((e) => e && isRealIso(e.start)).slice(0, 150).map((e) => ({
+    id: str(e.id || `${e.title}-${e.start}`, 120), title: str(e.title, 120) || "(no title)", start: e.start, end: isRealIso(e.end) ? e.end : null,
     all_day: e.all_day === true || DAY.test(String(e.start)), location: str(e.location, 100) || null }));
   const mail = (Array.isArray(d?.mail) ? d.mail : []).slice(0, 30).map((m) => ({
-    id: str(m?.id, 80), from: str(m?.from, 80), subject: str(m?.subject, 140) || "(no subject)", date: okTime(m?.date) ? m.date : null, unread: m?.unread !== false })).filter((m) => m.id);
+    id: str(m?.id, 80), from: str(m?.from, 80), subject: str(m?.subject, 140) || "(no subject)", date: isRealIso(m?.date) ? m.date : null, unread: m?.unread !== false })).filter((m) => m.id);
   return { events, mail };
 }
 
@@ -45,7 +45,7 @@ export async function examsForCalendar(db, email, today) {
   try { exams = JSON.parse(row?.json || "{}").exams || []; } catch { return []; }
   const seen = new Set(), out = [];
   for (const e of Array.isArray(exams) ? exams : []) {
-    if (!e || !DAY.test(String(e.date)) || e.date < today) continue;
+    if (!e || !isRealDay(e.date) || e.date < today) continue;
     const title = str(e.title, 120), course = str(e.course, 20);
     if (!title) continue;
     const key = `so-${await shortHash(`${course.toLowerCase()}|${title.toLowerCase().replace(/\s+/g, " ")}`)}`;

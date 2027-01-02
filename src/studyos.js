@@ -1,11 +1,11 @@
 // Read-only Study OS feed: open tasks, upcoming exams and the timetable from the Study OS Worker
 // (study-os-gemini-mcp, GET /plan with a Bearer token). Cached in D1 and refreshed in the background
 // when older than 10 minutes. Life OS never writes to Study OS; tick tasks done in Study OS itself.
+import { isRealDay } from "./core/dateResolver.js";
 const nowIso = () => new Date().toISOString();
 export const STUDY_OS_SITE = "https://cheetos9250.github.io/study-os/";
 const DEFAULT_URL = "https://study-os-gemini-mcp.kasidit09022550.workers.dev";
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const STALE_MS = 10 * 60000;
 
 export const studyConfigured = (env) => typeof env.STUDY_OS_TOKEN === "string" && TOKEN_RE.test(env.STUDY_OS_TOKEN);
@@ -15,10 +15,10 @@ const str = (v, n) => String(v ?? "").slice(0, n);
 /** Keeps only the fields Life OS uses, whatever the upstream sends. */
 export function cleanFeed(d) {
   const tasks = (Array.isArray(d?.tasks) ? d.tasks : []).filter((t) => t && t.title).slice(0, 500).map((t) => ({
-    id: str(t.id, 80), title: str(t.title, 200), date: DAY.test(t.date || "") ? t.date : null,
+    id: str(t.id, 80), title: str(t.title, 200), date: isRealDay(t.date) ? t.date : null,
     pri: ["high", "medium", "low"].includes(t.pri) ? t.pri : "medium", done: !!t.done,
     link: /^https:\/\//.test(t.link || "") ? str(t.link, 500) : null }));
-  const exams = (Array.isArray(d?.exams) ? d.exams : []).filter((e) => e && e.title && DAY.test(e.date || "")).slice(0, 100)
+  const exams = (Array.isArray(d?.exams) ? d.exams : []).filter((e) => e && e.title && isRealDay(e.date)).slice(0, 100)
     .map((e) => ({ title: str(e.title, 120), date: e.date, course: str(e.course, 20) }));
   const classes = (Array.isArray(d?.classes) ? d.classes : []).filter((c) => c && Number.isInteger(c.day) && /^\d{2}:\d{2}$/.test(c.start || "")).slice(0, 100)
     .map((c) => ({ day: c.day, start: c.start, end: /^\d{2}:\d{2}$/.test(c.end || "") ? c.end : c.start, name: str(c.name, 120) }));

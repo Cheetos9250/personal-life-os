@@ -1,8 +1,10 @@
 // Google Classroom assignments, PUSHED by the "Classroom - Course Sync" Apps Script in the university account.
 // Replaces the old path Classroom → Notion → Life OS. The token (CLASSROOM_SYNC_TOKEN) can only push this list.
 // Rows live in external_tasks with source='classroom'; Notion sync never touches them.
+import { isRealDay } from "./core/dateResolver.js";
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,200}$/;
 const DUE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)?)?$/;
+const okDue = (v) => DUE_RE.test(v) && isRealDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v));
 const ACTIVE_MS = 26 * 3600000;   // the script pushes every 5 minutes; a day without a push = not active
 const J = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
@@ -16,7 +18,7 @@ export function cleanClassroom(d) {
   const seen = new Set();
   return (Array.isArray(d?.tasks) ? d.tasks : []).slice(0, 300).map((t) => ({
     source_id: str(t?.id, 80), title: str(t?.title, 200) || "(no title)", course: str(t?.course, 80) || null,
-    due: DUE_RE.test(String(t?.due || "")) ? String(t.due) : null, url: okUrl(t?.url) ? String(t.url).slice(0, 400) : null,
+    due: okDue(String(t?.due || "")) ? String(t.due) : null, url: okUrl(t?.url) ? String(t.url).slice(0, 400) : null,
     done: t?.done === true }))
     // "Late submission" posts are for students who missed a deadline, not the owner (1 Dec 2026)
     .filter((t) => t.source_id && !t.done && !LATE_RE.test(t.title) && !seen.has(t.source_id) && seen.add(t.source_id));

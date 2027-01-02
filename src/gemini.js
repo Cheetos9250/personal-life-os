@@ -245,7 +245,7 @@ export async function callTool(db, email, name, args, now, ms = localMoney(db, e
   args = args && typeof args === "object" ? args : {};
   if (name === "get_overview") return overview(db, email, now, ms, priv);
   if (name === "get_transactions") {
-    if (args.month && !/^\d{4}-\d{2}$/.test(args.month)) throw new RpcError(-32602, "month must be YYYY-MM");
+    if (args.month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(args.month)) throw new RpcError(-32602, "month must be YYYY-MM");
     const rows = await ms.transactions({ month: args.month, category: args.category, limit: Math.min(500, Number(args.limit) || 100) });
     return rows.length ? rows.map((t) => `- ${t.occurred_at} ${t.direction === "income" ? "+" : "−"}${thb(t.amount)} ${t.category}${t.description ? ` · ${one(t.description)}` : ""}`).join("\n") : "No entries found.";
   }

@@ -165,7 +165,10 @@ export function extractWithRules(req) {
     const isIdea = /^(ไอเดีย|idea|จดไว้|หัวข้อ)[:：]?/i.test(p) || /^(อยาก|คิดว่า|ถ้า.*ก็ดี)/.test(p);
     const isDone = /(แล้ว|เสร็จ|จบแล้ว)$/.test(p) || /ไป\s*\d+\s*(นาที|ชั่วโมง|ชม|ใบ|ข้อ)/.test(p) || /^(เมื่อคืน|เช้านี้ตื่น)/.test(p) || /ได้\s*\d+\s*\/\s*\d+/.test(p);
     const isTask = /^(อย่าลืม|ต้อง|ส่ง|ทำ|อ่าน|เตรียม|จอง|ลงทะเบียน|คืน|เขียน|โทร|แก้|สรุป|ปริ้น|ซักผ้า|ต่ออายุ)/.test(p);
-    const money = p.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(บาท)?\s*$/);
+    // A date is read as the day, never as the amount ("coffee 65 28/2/2026" is 65 baht, not 2026).
+    // Without a year only at the end or after "วันที่": "หมู 1/2 กิโล 65" is half a kilo.
+    const day = p.match(/(?:วันที่\s*)?(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/) || p.match(/วันที่\s*(\d{1,2}\/\d{1,2})(?!\d)/) || p.match(/(?<![\d\/])(\d{1,2}\/\d{1,2})$/), spend = day ? p.replace(day[0], " ").trim() : p;
+    const money = spend.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(บาท)?\s*$/);
     const time = p.match(/(\d{1,2}[:.]\d{2})/) ? p.match(/(\d{1,2}[:.]\d{2})/)[0] : (/(โมง|ทุ่ม|บ่าย|เที่ยง|ตี\s*\d)/.test(p) ? p : null);
     const datePhrase = (p.match(/วันนี้|คืนนี้|พรุ่งนี้|มะรืนนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)?|\d{1,2}\/\d{1,2}\/\d{4}/) || [null])[0];
     // Standalone balances are blocked again by the shared pipeline guard.
@@ -178,8 +181,8 @@ export function extractWithRules(req) {
       items.push({ type: "event", confidence: 0.9, evidence_span: p, data: { title, date_phrase: datePhrase, time_phrase: time } });
       continue;
     }
-    if (money && !isTask && /\D/.test(p.replace(money[0], "").trim() || "x")) {
-      const desc = p.replace(money[0], "").replace(/^จ่าย/, "").trim();
+    if (money && !isTask && /\D/.test(spend.replace(money[0], "").trim() || "x")) {
+      const desc = spend.replace(money[0], "").replace(/^จ่าย/, "").trim();
       const income = /(ได้รับเงิน|รับเงิน|โอนเข้ามา|โอนมา|โอนเข้า|ได้เงิน|ได้ทุน|ทุนการศึกษา|เงินเดือน|รายได้|ยืม.*มา|\bsalary\b|\bincome\b|\breceived\b|\bgot paid\b)/i.test(desc);
       const category = income ? (/เงินเดือน|พาร์ทไทม์|salary|part-?time/i.test(desc) ? "Salary" : "Other")
         : /น้ำมัน|ปตท|บางจาก|เชลล์|เติมแก๊ส|\b(fuel|gas|petrol)\b/i.test(desc) ? "Fuel"
@@ -188,11 +191,13 @@ export function extractWithRules(req) {
         : /วิน|แท็กซี่|รถ|BTS|MRT|จักรยาน|แกร็บ|Grab|taxi|bus|train/i.test(desc) ? "Transport"
         : /หนังสือ|เรียน|ถ่ายเอกสาร|ปริ้น/.test(desc) ? "Education"
         : /ยา|หมอ|คลินิก|โรงพยาบาล|medicine|pharmacy|doctor|clinic|hospital/i.test(desc) ? "Medicine" : /ค่าหอ|ค่าน้ำ|ค่าไฟ|ค่าเน็ต|มือถือ|Spotify|Netflix/i.test(desc) ? "Bills" : "Other";
-      items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc } });
+      items.push({ type: "transaction", confidence: 0.9, evidence_span: p, data: { direction: income ? "income" : "expense", amount: Number(money[1].replace(/,/g, "")), category, description: desc, date_phrase: day?.[1] } });
       continue;
     }
+    // "อ่านบท 1/2" is a chapter, so a bare date counts as the due date only with its year.
+    const fullDay = /\d{4}/.test(day?.[1]) ? day[1] : null;
     const due = p.match(/(ก่อน|ภายใน)\s*\S+|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส\S*|ศุกร์|เสาร์|อาทิตย์)\S*|พรุ่งนี้/);
-    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || null } });
+    items.push({ type: "task", confidence: 0.88, evidence_span: p, data: { title: p.replace(/^อย่าลืม|^ต้อง/, "").trim(), due_phrase: due?.[0] || fullDay } });
   }
   return normalize({ items }, req);
 }

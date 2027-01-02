@@ -30,6 +30,8 @@
 **สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#77 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 
+**1 ม.ค. 2027 วันที่ต้องมีจริง (สถานะ deploy ดูที่ `STATUS.md`):** ทุกช่องที่รับวันที่ใช้ `isRealDay`/`isRealBkkTime` ใน `src/core/dateResolver.js`; 31 ก.พ. ถูกปฏิเสธหรือถามใหม่ ที่รับวันที่ใหม่ให้ใช้ตัวนี้ อย่าเช็กแค่รูปแบบ
+
 **ความปลอดภัย (#78, deploy แล้ว 10 ธ.ค.):** Gemini ได้รับ Journal/Check-in/Skincare/ยอดบัญชีเฉพาะเมื่อ repo variable `GEMINI_SHARE_PRIVATE=on` (ตอนนี้ **on** ตามที่เจ้าของเลือก; ลบ variable แล้ว deploy = ซ่อน, และต้องวาง `tools/gemini/life-os-doc.gs` ใหม่ใน Apps Script เพื่อล้างแท็บเก่า); ล็อกอินผิดจำกัด 5 ครั้ง/IP เพดานรวม 200; ผูก Telegram ต้องส่งรหัส 6 หลัก; จำกัด AI วันละ 80 ข้อความ / 30 สลิป; ไอเดียเก็บใน Quick Inbox (migration `0017_ideas_into_inbox` รันแล้ว)
 
 ## การตัดสินใจ 29 พ.ย. 2026 (ระบบรวมของผู้ใช้)
