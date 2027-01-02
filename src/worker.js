@@ -29,6 +29,7 @@ import { readSlip, parseDataUrl, visionProviderOf } from "./slip.js";
 import { cleanCategories, displayCategory, englishCategories, toUserCategory } from "./core/categories.js";
 const ownerEmail = (env) => (env.ACCESS_AUD && env.ALLOWED_EMAIL ? env.ALLOWED_EMAIL.toLowerCase() : env.AUTH_MODE === "dev" ? env.DEV_EMAIL : OWNER);
 import { handleGemini } from "./gemini.js";
+import { handleMcp } from "./mcp.js";
 import { clipsOn, clipsSummary, clipsUrl, isClipsRoute, moved as clipsMoved, forward as clipsForward } from "./clipsos.js";
 import { moneyOn, moneyStore, remoteMoneySource, moneySummary, moneyCategories, isMoneyRoute, moved, forward, undoInMoney, isTxn, moneyUrl } from "./moneyos.js";
 import { extractWithAI, extractWithRules, answerWithAI, modelOf, providerOf } from "./extract.js";
@@ -37,6 +38,28 @@ const J = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 const err = (status, code, message) => J({ error: code, message }, status);
 const nowIso = () => new Date().toISOString();
+
+function ownerApi(request, env, ctx) {
+  const email = ownerEmail(env);
+  const handle = async (method, path, body) => {
+    const u = new URL(path, request.url);
+    const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) }), env, u, { ctx, trustedEmail: email });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  };
+  return { email, handle };
+}
+
+// Service binding only. Never dispatch here from the public fetch handler.
+export const mcpActions = {
+  async fetch(request, env, ctx) {
+    setNotionRetired(env);
+    try { return await handleMcp(request, env, { ...ownerApi(request, env, ctx), cleanTxn, loadSettings }); }
+    catch {
+      console.error("mcp_server_error");
+      return J({ ok: false, error: "server_error", message: "Life OS could not finish the request." }, 500);
+    }
+  },
+};
 
 export default {
   async scheduled(event, env, ctx) {
@@ -55,13 +78,7 @@ export default {
       catch (e) { console.error("gemini_error", e?.stack || e); return err(502, "gemini_read_failed", "Could not read Life OS."); }
     }
     if (url.pathname === "/telegram/webhook") {
-      const email = ownerEmail(env);
-      const handle = async (method, path, body) => {
-        const u = new URL(path, url.origin);
-        const res = await handleApi(new Request(u, { method, headers: { "content-type": "application/json", "x-requested-with": "plos" }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) }), env, u, { ctx, trustedEmail: email });
-        return { status: res.status, body: await res.json().catch(() => ({})) };
-      };
-      try { return await handleTelegramWebhook(request, env, { email, handle }); }
+      try { return await handleTelegramWebhook(request, env, ownerApi(request, env, ctx)); }
       catch (e) { console.error("telegram_webhook_error", e?.message); return new Response("ok"); }
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
@@ -124,7 +141,7 @@ export async function handleApi(request, env, url, deps = {}) {
       "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie(),
     } });
   }
-  // deps.trustedEmail is set only by our own code (the Telegram webhook), never from a request.
+  // Only the webhook and the private service binding set trustedEmail, never a request.
   const auth = deps.trustedEmail ? { ok: true, email: deps.trustedEmail } : await authenticate(request, env, deps.fetch);
   if (!auth.ok) return err(auth.status, auth.why, "Not authorized.");
   const method = request.method;
