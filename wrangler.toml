@@ -35,11 +35,11 @@ binding = "MONEY_BUTTONS"
 service = "money-os"
 entrypoint = "telegramButtons"
 
-# Uncomment only after the os-mcp Worker exists. A missing service breaks every deploy.
-# [[services]]
-# binding = "MCP_CONFIRM"
-# service = "os-mcp"
-# entrypoint = "confirmations"
+# Confirm/Cancel taps for os-mcp (docs/mcp.md). The os-mcp Worker must exist, otherwise every deploy fails.
+[[services]]
+binding = "MCP_CONFIRM"
+service = "os-mcp"
+entrypoint = "confirmations"
 
 [vars]
 # Public; same as Study OS. Google sign-in stays off until the GOOGLE_ALLOWED_EMAIL secret is set.

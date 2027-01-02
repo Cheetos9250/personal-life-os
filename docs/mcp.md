@@ -5,7 +5,7 @@ Only the `LIFE` service binding on `os-mcp` should target the `mcpActions` entry
 ## Setup
 
 1. Configure the same secret `MCP_CONFIRM_KEY` on both Workers. Use 32–200 ASCII letters, digits, underscores or hyphens. Life OS deploy reads it from GitHub secrets. A missing or invalid key disables risky actions.
-2. Create the `os-mcp` Worker with its `confirmations` entrypoint before uncommenting the `MCP_CONFIRM` binding in `wrangler.toml`. A missing target breaks every deploy.
+2. Create the `os-mcp` Worker with its `confirmations` entrypoint before deploying Life OS with the `MCP_CONFIRM` binding in `wrangler.toml`. A missing target breaks every deploy.
 3. Link the owner's private Telegram chat and enable bot replies. Confirmation prompts include short details from the live records. A health entry shows only its kind, day and time, never its note or values. They bypass group rooms.
 
 ## Requests

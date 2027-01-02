@@ -27,7 +27,7 @@
 
 **2 ม.ค. 2027 (branch `claude/health-page`; สถานะ merge/deploy ดูที่ `STATUS.md`):** หน้า Health (`public/health.js`, `src/health.js`, `/api/vitals`, migration `0019_health`). วิธีใช้อยู่ใน README หัวข้อ Health. ต้องรัน migration 0019 บน production ก่อนใช้ (workflow deploy ทำให้). ห้ามต่อ `health_entries`/`food_log` เข้า Gemini, Sophia, สรุป AI หรือ Telegram โดยไม่ถามเจ้าของ (ยกเว้นคำถามยืนยันลบของ `os-mcp` ที่เจ้าของอนุมัติ 3 ม.ค. 2027: แสดงแค่ชนิด วัน เวลา). Food Log นำเข้าด้วยการเลือกไฟล์ (ดึงจาก GitHub เองต้องใช้ token = ยังไม่ทำ)
 
-**3 ม.ค. 2027** เพิ่ม [`mcpActions` และปุ่มยืนยันใน Telegram ส่วนตัว](docs/mcp.md) ฝั่ง Life OS แล้ว ยังไม่ deploy เปิด `MCP_CONFIRM` หลังสร้าง `os-mcp` และตั้ง `MCP_CONFIRM_KEY` ตรงกันทั้งสองฝั่ง
+**3 ม.ค. 2027** เพิ่ม [`mcpActions` และปุ่มยืนยันใน Telegram ส่วนตัว](docs/mcp.md) ฝั่ง Life OS แล้ว ต้อง deploy `os-mcp` และตั้ง `MCP_CONFIRM_KEY` ให้ตรงกันทั้งสองฝั่งก่อน deploy Life OS ที่มี binding `MCP_CONFIRM`
 
 **สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#77 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
