@@ -4,6 +4,7 @@ import { initBalanceUI } from "./balances.js";
 import { initMoneyUI } from "./money.js";
 import { initClipsUI } from "./clips.js";
 import { initLifeUI } from "./life.js";
+import { initHealthUI } from "./health.js";
 import { initSummaryUI } from "./summary.js";
 import { initPlanUI } from "./plan.js";
 const $ = (s, r = document) => r.querySelector(s);
@@ -49,8 +50,8 @@ for (const kind of ["focusin", "click"]) document.addEventListener(kind, (e) => 
 }));
 
 // ---------- Navigation ----------
-const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", progress: "Progress", more: "Settings & data" };
-const PH = { study: "Study and health live in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
+const TITLES = { today: "Today", plan: "Plan", study: "Study", finance: "Money", clips: "Clips", life: "Life", health: "Health", progress: "Progress", more: "Settings & data" };
+const PH = { study: "Study lives in your Study OS app. Life OS keeps money, clips, habits, journal, goals and skincare." };
 // A page that could not load says so and offers a retry, instead of staying blank.
 const quiet = (e) => {
   if (loginLocked || e?.code === "stale_session") return;
@@ -69,11 +70,12 @@ window.addEventListener("popstate", () => { closeCapture(); if (loginLocked) vie
 function show(v, lifeTab) {
   if (loginLocked) return;
   if (v !== viewFromUrl()) history.pushState(null, "", location.pathname + (v === "today" ? "" : `#${v}`));
+  if (view === "health" && v !== "health") healthUI.clear();
   view = v;
   const failed = (e) => { if (v === view) quiet(e); }; // a slow failure must not land on the next page
   $("#loadError").hidden = true;
   document.querySelectorAll("[data-view]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.view === v);
+    b.classList.toggle("active", b.dataset.view === v || (v === "health" && b.dataset.view === "life" && b.classList.contains("tab")));
     if (b.dataset.view === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   document.querySelectorAll(".view").forEach((s) => (s.hidden = true));
@@ -94,6 +96,7 @@ function show(v, lifeTab) {
   }
   else if (v === "clips") { $("#view-clips").hidden = false; clipsUI.load().catch(failed); }
   else if (v === "life") { $("#view-life").hidden = false; (lifeTab ? lifeUI.setTab(lifeTab) : lifeUI.load()).catch(failed); }
+  else if (v === "health") { $("#view-health").hidden = false; healthUI.load().catch(failed); }
   else if (v === "progress") { $("#view-progress").hidden = false; summaryUI.loadWeek().catch(failed); }
   else if (v === "more") { $("#view-more").hidden = false; loadMore().catch(failed); loadTelegram(); loadStatus(); }
   else { $("#view-placeholder").hidden = false; $("#phText").textContent = PH[v]; Object.assign($("#phLink"), { ...STUDY_LINK, hidden: v !== "study" }); }
@@ -287,6 +290,7 @@ function clearCaptureSession({ discardPending = true } = {}) {
   moneyUI.clear();
   clipsUI.clear();
   lifeUI.clear();
+  healthUI.clear();
   summaryUI.clear();
   planUI.clear();
   const stop = document.getElementById("setStop");
@@ -642,6 +646,7 @@ const balanceUI = initBalanceUI({ api, thb, esc, show, closeCapture, isLocked: (
 const moneyUI = initMoneyUI({ api, thb, esc, toast, isLocked: () => loginLocked });
 const clipsUI = initClipsUI({ api, esc, toast, isLocked: () => loginLocked });
 const lifeUI = initLifeUI({ api, esc, toast, isLocked: () => loginLocked });
+const healthUI = initHealthUI({ api, esc, toast, isLocked: () => loginLocked });
 const planUI = initPlanUI({ api, esc, thb, toast, isLocked: () => loginLocked });
 const summaryUI = initSummaryUI({ api, thb, esc, show, isLocked: () => loginLocked, onToday: (t) => planUI.renderToday(t) });
 planUI.onBillPaid(() => { if (view === "finance") loadFinance().catch(quiet); else if (view === "today") summaryUI.loadToday().catch(() => {}); });

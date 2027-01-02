@@ -637,3 +637,74 @@ h1, h2, h3, b, strong { font-weight: 700; }
 :is(.habit-top, .entry-top) .more { margin: -10px -10px -10px 0; }
 .digest .card-title { display: flex; align-items: center; gap: 8px; }
 .digest .redo { margin: -8px -8px -8px auto; min-width: 44px; min-height: 44px; font-size: 18px; }
+
+/* Health */
+:root { --c1: #2a78d6; --c2: #d6246e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c1: #3987e5; } }
+:root[data-theme="dark"] { --c1: #3987e5; }
+#view-health, main:has(#view-health:not([hidden])) { min-width: 0; overflow-wrap: anywhere; }
+.health-top, .health-toolbar { color: var(--bezel-ink); }
+.health-top span, .health-toolbar .chips { flex: 1 1 auto; }
+.health-toolbar .chip { color: inherit; }
+#view-health label { display: block; font-size: 14px; }
+#view-health label :is(input, textarea, select) {
+  display: block; width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 8px;
+  margin: 4px 0 10px; font-size: 16px; border: 1px solid var(--line-soft); border-radius: 6px;
+  color: var(--text); background: var(--panel-2);
+}
+#healthAdd .form-line label { flex: 1 1 145px; min-width: 0; }
+#healthAdd input:is([type=date], [type=time]) { font-weight: 400; }
+#healthAdd textarea { resize: vertical; }
+#healthAdd .ck-row { grid-template-columns: auto 1fr; }
+#view-health .plain .form-line b { flex: 1 1 9em; }
+.health-note { white-space: pre-wrap; }
+.health-scroll { overflow-x: auto; max-width: 100%; }
+#view-health table { width: 100%; border-collapse: collapse; text-align: left; }
+#view-health :is(td, th) { padding: 6px; border-bottom: 1px solid var(--line-soft); }
+#view-health .card table { min-width: 580px; }
+.health-chart { position: relative; padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.health-chart svg, #healthReport svg { display: block; font: 12px var(--ui); fill: var(--text); }
+.health-chart output { position: absolute; bottom: 42px; left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: 100%; padding: 6px 10px; background: var(--ink); color: var(--paper); border-radius: 6px; pointer-events: none; }
+.health-chart rect:focus-visible { outline-offset: -2px; outline: 2px solid var(--text); }
+.health-key { font-size: 14px; }
+.health-key span::before { content: ""; display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin: 0 6px; background: var(--c1); }
+.health-key span:first-child::before { background: var(--c2); }
+@media (pointer: coarse) {
+  #view-health :is(button, summary), #lifeTabs .mobile-only { min-width: 44px; min-height: 44px; }
+}
+
+/* A4 sheet, with its own scroll area on small screens. */
+#healthReport {
+  --panel: white; --text: #16161b; --line-soft: #ccc; --c1: #2a78d6;
+  width: 210mm; min-height: 297mm; margin: auto; padding: 10mm; background: white; color: var(--text);
+  color-scheme: light; font: 12px/1.35 var(--ui); overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+#healthReport h2 { margin: 0 0 4px; color: inherit; font-size: 19px; }
+#healthReport h2::after { display: none; }
+#healthReport .health-key { font-size: inherit; }
+#healthReport > :not(h2) { margin-top: 6px; }
+#healthReport :is(th, td) { padding: 2px 4px; }
+#healthReport footer { border-top: 1px solid var(--line-soft); padding-top: 4px; }
+.health-graphs { display: flex; justify-content: space-between; }
+@page healthSheet { size: A4; margin: 10mm; }
+@media print {
+  body.health-print { page: healthSheet; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html:has(.health-print), body.health-print { background: white; color-scheme: light; }
+  .health-print > :not(.shell), .health-print .shell > :not(main), .health-print main > :not(#view-health),
+  .health-print .health-toolbar { display: none !important; }
+  .health-print .shell, .health-print main, .health-print .health-scroll {
+    display: block; width: auto; height: auto; min-height: 0; overflow: visible; margin: 0; padding: 0;
+  }
+  .health-print #healthReport { width: 190mm; min-height: 0; padding: 0; }
+  #healthReport table { table-layout: fixed; }
+  #healthReport table th:first-child { width: 28%; }
+  #healthReport table th:nth-child(4) { width: 24%; }
+  #healthReport table th:last-child { width: 14%; }
+  #healthReport .health-labs { font-size: 10.5px; line-height: 1.2; }
+  #healthReport .health-labs th:first-child { width: 23%; }
+  #healthReport .health-labs th:nth-child(2) { width: 21%; }
+  #healthReport .health-labs th:nth-child(3) { width: 15%; }
+  #healthReport .health-labs th:nth-child(4) { width: 13%; }
+  #healthReport .health-labs th:last-child { width: 28%; }
+}

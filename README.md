@@ -40,7 +40,7 @@
 | Skincare | อยู่ใต้แท็บ Habits (ไม่มีแท็บแยกแล้ว ข้อมูล/API เดิมไม่เปลี่ยน): ติ๊กรูทีนเช้า/กลางคืน (แสดงลำดับผลิตภัณฑ์), ให้คะแนนผิว 1–5 + ปัญหาผิว + โน้ต, กราฟ 30 วัน + บอกว่า “Improving / Steady / Getting worse”, รูปความคืบหน้า (บีบอัดในเครื่องก่อนส่ง เก็บใน D1) เทียบรูปแรกกับล่าสุด, รายการผลิตภัณฑ์ + วันเปิดใช้ |
 | สรุป | Today → “Today at a glance” (เงินวันนี้, นิสัย, คลิปที่ยังไม่ดู, สกินแคร์, บันทึก); Progress → สรุป 7 วันล่าสุดเทียบสัปดาห์ก่อน |
 
-Study และ Health อยู่ใน Study OS (เมนู Study ลิงก์ไปที่นั่น). ตารางใหม่อยู่ใน `migrations/0011_life.sql` และรวมอยู่ใน “Download all data”.
+Study อยู่ใน Study OS (เมนู Study ลิงก์ไปที่นั่น). ตารางใหม่อยู่ใน `migrations/0011_life.sql` และรวมอยู่ใน “Download all data”.
 
 ## V3: Inbox · งาน/โปรเจกต์ · บิล · เช็กอินรายวัน
 
@@ -55,6 +55,17 @@ Study และ Health อยู่ใน Study OS (เมนู Study ลิง
 | Study OS | งานและวันสอบจาก Study OS (อ่านอย่างเดียว) โชว์บน Today (งานที่ส่งภายใน 2 วัน + แถบวันสอบ 7 วัน) และในหน้า Plan → “From Study OS”; ดึงจาก Worker `study-os-gemini-mcp` (`GET /plan`, ถ้ายังไม่มีจะอ่าน `/export` แทน) ทุก ~10 นาทีตอนเปิดแอป; ติ๊กเสร็จใน Study OS เอง. ต้องตั้ง GitHub secret `STUDY_OS_TOKEN` = token เดียวกับ `GEMINI_MCP_TOKEN` ของ study-os แล้ว deploy |
 
 ตารางใหม่อยู่ใน `migrations/0012_plan.sql` (เพิ่มอย่างเดียว ไม่แตะข้อมูลเดิม) และรวมอยู่ใน “Download all data” กับ Gemini (Doc, แท็บ Inbox/Projects/Board/Bills/Checkins ใน Sheet, MCP tool `get_plan`).
+
+## Health: สุขภาพที่จดเองที่บ้าน
+
+| ฟีเจอร์ | ทำงานยังไง |
+| --- | --- |
+| จดค่า | หน้า Health (`#health`; มือถืออยู่ใน Life → Health): น้ำหนัก รอบเอว ความดัน น้ำตาล ออกกำลังกาย นัดหมอ ผลแล็บ; แก้และลบได้. น้ำใช้ค่าเดียวกับ Check-in (`checkins.water`) |
+| กราฟ | 30 วัน / 90 วัน / 1 ปี แตะจุดเพื่อดูค่า; แสดงตัวเลขอย่างเดียว ไม่ตัดสินว่าสูงหรือต่ำ |
+| ใบสรุปให้หมอ | ปุ่ม Summary for doctor → ใบภาษาไทย 1 หน้า A4 พิมพ์หรือบันทึกเป็น PDF; ชื่อเว้นว่างให้เขียนเอง |
+| Food Log | เลือกไฟล์ `Food Log.md` จากเครื่อง แอปอ่านแล้วแทนที่สำเนาเดิมทั้งชุด (ไฟล์ต้นฉบับไม่ถูกแก้) |
+
+API คือ `/api/vitals` (`/api/health` เป็นตัวเช็กว่าระบบยังอยู่ คนละเรื่องกัน). ตาราง `health_entries` และ `food_log` อยู่ใน `migrations/0019_health.sql` และรวมอยู่ใน “Download all data”. **สองตารางนี้ไม่ส่งให้ Gemini, Sophia, สรุป AI หรือ Telegram** จึงยังไม่มีการเตือนนัดหมอ; ส่วนน้ำยังไปตามทางเดิมของ Check-in.
 
 ## V4: สรุปด้วย AI · Telegram · จดเร็ว · Google
 

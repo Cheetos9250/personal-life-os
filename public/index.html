@@ -20,6 +20,7 @@
     <symbol id="i-clips" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
     <symbol id="i-study" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
     <symbol id="i-life" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
     <symbol id="i-progress" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
@@ -36,6 +37,7 @@
     <button class="nav-item" data-view="clips"><svg class="ic" aria-hidden="true"><use href="#i-clips"/></svg><span>Clips</span></button>
     <button class="nav-item" data-view="study"><svg class="ic" aria-hidden="true"><use href="#i-study"/></svg><span>Study</span></button>
     <button class="nav-item" data-view="life"><svg class="ic" aria-hidden="true"><use href="#i-life"/></svg><span>Life</span></button>
+    <button class="nav-item" data-view="health"><svg class="ic" aria-hidden="true"><use href="#i-health"/></svg><span>Health</span></button>
     <button class="nav-item" data-view="progress"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg><span>Progress</span></button>
     <div class="nav-sep"></div>
     <button class="nav-item" data-view="more"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span>Settings &amp; data</span></button>
@@ -258,6 +260,7 @@
         <button type="button" class="chip active" role="tab" aria-selected="true" data-life-tab="habits">Habits</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="journal">Journal</button>
         <button type="button" class="chip" role="tab" aria-selected="false" data-life-tab="goals">Goals</button>
+        <button type="button" class="chip mobile-only" data-view="health">Health</button>
       </div>
 
       <div id="life-habits" class="life-panel">
@@ -334,6 +337,7 @@
       </div>
     </section>
 
+    <section id="view-health" class="view" hidden></section>
     <section id="view-progress" class="view" hidden>
       <div class="month-nav"><strong id="weekRange">This week</strong></div>
       <div class="card digest" id="digestWeek"></div>
