@@ -35,6 +35,12 @@ binding = "MONEY_BUTTONS"
 service = "money-os"
 entrypoint = "telegramButtons"
 
+# Confirm/Cancel taps for os-mcp (docs/mcp.md). The os-mcp Worker must exist, otherwise every deploy fails.
+[[services]]
+binding = "MCP_CONFIRM"
+service = "os-mcp"
+entrypoint = "confirmations"
+
 [vars]
 # Public; same as Study OS. Google sign-in stays off until the GOOGLE_ALLOWED_EMAIL secret is set.
 GOOGLE_CLIENT_ID = "889800561449-ka3173a6ut6saav776fpqa9v2hahc1o1.apps.googleusercontent.com"

@@ -111,7 +111,7 @@ export async function handleTelegramWebhook(request, env, { email, handle, fetch
   const claimed = await db.prepare("INSERT OR IGNORE INTO notify_log (user_email,key,sent_at) VALUES (?,?,?)").bind(email, `upd:${u.update_id}`, new Date().toISOString()).run();
   if (claimed.meta.changes !== 1) return ok(); // Telegram retry of an update we already handled
   try {
-    if (u.callback_query) await onButton(env, db, email, chat, u.callback_query, handle, fetchImpl);
+    if (u.callback_query) await onButton(env, db, email, chat, u.callback_query, handle, fetchImpl, owner);
     else if (u.message) await onMessage(env, db, email, chat, u, handle, fetchImpl);
   } catch (e) {
     console.error("telegram_bot_failed", e?.reason || e?.message);
@@ -221,13 +221,46 @@ async function onSlip(env, chat, fileId, handle, fetchImpl) {
   await say(env, chat, `✅ Saved: ${describe("transaction", { ...s, occurred_at: save.body.occurred_at })}${s.missing?.includes("occurred_at") ? "\n(No date on the slip, so today's date was used.)" : ""}`, fetchImpl, [{ text: "↩️ Undo", callback_data: `u:${save.body.id}` }]);
 }
 
-async function onButton(env, db, email, chat, cq, handle, fetchImpl) {
+export const confirmationId = (id) => typeof id === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
+
+export async function askOwner(env, email, id, summary) {
+  const chat = await linkedChat(env.DB, email);
+  if (!tgConfigured(env) || !/^[1-9]\d*$/.test(chat)) return false;
+  try {
+    await say(env, { chat_id: chat }, summary, fetch, [
+      { text: "Confirm", callback_data: `mcp:${id}:y` }, { text: "Cancel", callback_data: `mcp:${id}:n` }]);
+    return true;
+  } catch { return false; }
+}
+
+async function onButton(env, db, email, chat, cq, handle, fetchImpl, owner) {
   const [kind, id] = String(cq.data || "").split(":");
   const mid = cq.message.message_id;
   const finish = async (text) => {
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id }, fetchImpl).catch(() => {});
     await tg(env, "editMessageText", { chat_id: chat.chat_id, message_id: mid, text }, fetchImpl).catch(() => say(env, chat, text, fetchImpl));
   };
+  if (kind === "mcp") {
+    const parts = cq.data.split(":");
+    if (cq.message.chat.type !== "private" || String(cq.message.chat.id) !== String(owner) ||
+        cq.from?.id == null || String(cq.from.id) !== String(owner) || !confirmationId(id) ||
+        parts.length !== 3 || !["y", "n"].includes(parts[2])) return;
+    const retry = (message) => tg(env, "answerCallbackQuery", { callback_query_id: cq.id, show_alert: true,
+      text: clip(message || "Could not reach the confirmation service. Please try again.", 200) }, fetchImpl).catch(() => {});
+    if (!env.MCP_CONFIRM) return retry();
+    let result;
+    try {
+      const res = await env.MCP_CONFIRM.fetch(new Request("https://os-mcp.internal/", {
+        method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ id, decision: parts[2] === "y" ? "confirm" : "cancel" }) }));
+      if (!res.ok) return retry();
+      result = await res.json();
+    } catch { return retry(); }
+    if (result?.status === "retry") return retry(result.message);
+    if (!["done", "cancelled", "expired", "failed", "already_handled", "not_found"].includes(result?.status)) return retry();
+    const status = ["already_handled", "not_found"].includes(result.status) ? "failed" : result.status;
+    return finish(`${cq.message.text || ""}\n\n${status} — ${clip(result.message || result.status, 300)}`);
+  }
   if (kind === "c" || kind === "d") {
     const r = await handle("POST", `/api/inbox/${encodeURIComponent(id)}`, { action: kind === "c" ? "confirm" : "discard" });
     if (r.status === 200) return finish(kind === "c" ? "✅ Saved" : "✖ Discarded");
