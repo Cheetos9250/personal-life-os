@@ -68,9 +68,12 @@ test("chart geometry handles empty, single and equal points and uses time gaps",
 
 test("the sheet rounds a weight average at the half-tenth boundary", () => {
   const day = "2026-01-01";
-  const entries = [64.1, 64.1, 64.1, 64.3].map(kg => ({ kind: "weight", day, data: { kg } }));
-  const sheet = doctorSheet({ entries, water: [], labs: [], visits: [], days: 30, today: day, from: "2025-12-03" }, String);
-  assert.match(sheet, /<td>64.3<\/td><td>64.2<\/td>/);
+  const sheet = weights => {
+    const entries = weights.map(kg => ({ kind: "weight", day, data: { kg } }));
+    return doctorSheet({ entries, water: [], labs: [], visits: [], days: 30, today: day, from: "2025-12-03" }, String);
+  };
+  assert.match(sheet([64.1, 64.1, 64.1, 64.3]), /<td>64.3<\/td><td>64.2<\/td>/);
+  assert.match(sheet(Array.from({ length: 44 }, (_, i) => i % 2 ? 70.1 : 70)), /<td>70.1<\/td><td>70.1<\/td>/);
 });
 
 test("weekly charts describe the plotted weeks in the visible text and SVG", async t => {

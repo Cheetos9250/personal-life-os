@@ -129,11 +129,11 @@ test("calendar, time and range boundaries", async () => {
   }
 });
 
-test("only the newest 200 labs, regardless of the selected range", async () => {
+test("all labs, newest first, regardless of the selected range", async () => {
   const e = env();
   const insert = e.DB.raw.prepare("INSERT INTO health_entries (id,user_email,kind,day,data,created_at,updated_at) VALUES (?,?,'lab',?,?,?,?)");
   for (let n = 0; n <= 200; n++) insert.run("lab_" + n, ME, ago(500 + n), JSON.stringify(samples.lab), today, today);
-  assert.deepEqual((await list(e)).labs.map(x => x.day), Array.from({ length: 200 }, (_, n) => ago(500 + n)));
+  assert.deepEqual((await list(e)).labs.map(x => x.day), Array.from({ length: 201 }, (_, n) => ago(500 + n)));
 });
 
 test("food replacement, rollback, limits and water from checkins", async () => {

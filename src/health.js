@@ -76,7 +76,7 @@ export async function handleHealthApi(db, email, method, p, body, url, log = asy
     const [entries, visits, labs, water, rows, counts] = await Promise.all([
       all(`SELECT * ${active} AND kind NOT IN ('visit','lab') AND day BETWEEN ? AND ? ORDER BY day,time,created_at`, from, today),
       all(`SELECT * ${active} AND kind='visit' AND day>=? ORDER BY day,time,created_at`, addDays(today, -364)),
-      all(`SELECT * ${active} AND kind='lab' ORDER BY day DESC,time DESC,created_at DESC LIMIT 200`),
+      all(`SELECT * ${active} AND kind='lab' ORDER BY day DESC,time DESC,created_at DESC`),
       all("SELECT day,water AS glasses FROM checkins WHERE user_email=? AND water IS NOT NULL AND day BETWEEN ? AND ? ORDER BY day", from, today),
       all("SELECT day,slot,text FROM food_log WHERE user_email=? AND day BETWEEN ? AND ? ORDER BY day DESC,rowid LIMIT 400", from, today),
       all("SELECT count(*) AS total FROM food_log WHERE user_email=?")

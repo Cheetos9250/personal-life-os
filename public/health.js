@@ -77,7 +77,7 @@ function weeks(rows, value, average) {
 
 export const weeklyExercise = entries => weeks(entries.filter(e => e.kind === "exercise"), e => e.data.minutes, false);
 
-const round = n => Math.round((n + Number.EPSILON * n) * 10) / 10;
+const round = n => Math.round(n * 10 + 1e-6) / 10;
 const points = (rows, key) => rows.map(({ day, time, data }) => ({ day, time, value: data[key] }));
 const bpLines = rows => [points(rows, "sys"), points(rows, "dia")];
 const describe = lines => {
@@ -445,7 +445,12 @@ export function initHealthUI({ api, esc, toast, isLocked }) {
       back();
       focus("[data-report]");
     } else if ("print" in d) window.print();
-    else if ("more" in d) { limit += 20; renderHistory(); }
+    else if ("more" in d) {
+      const first = limit;
+      limit += 20;
+      renderHistory();
+      root.querySelectorAll("#healthHistory summary")[first].focus({ preventScroll: true });
+    }
     else if (d.delete && confirm("Delete this entry?"))
       run(b, valid => save(valid, "api/vitals/" + encodeURIComponent(d.delete), "DELETE", { confirm: true }, "Deleted",
         edit && String(edit.id) === d.delete));
