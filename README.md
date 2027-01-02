@@ -65,7 +65,9 @@ Study อยู่ใน Study OS (เมนู Study ลิงก์ไปท�
 | ใบสรุปให้หมอ | ปุ่ม Summary for doctor → ใบภาษาไทย 1 หน้า A4 พิมพ์หรือบันทึกเป็น PDF; ชื่อเว้นว่างให้เขียนเอง |
 | Food Log | เลือกไฟล์ `Food Log.md` จากเครื่อง แอปอ่านแล้วแทนที่สำเนาเดิมทั้งชุด (ไฟล์ต้นฉบับไม่ถูกแก้) |
 
-API คือ `/api/vitals` (`/api/health` เป็นตัวเช็กว่าระบบยังอยู่ คนละเรื่องกัน). ตาราง `health_entries` และ `food_log` อยู่ใน `migrations/0019_health.sql` และรวมอยู่ใน “Download all data”. **สองตารางนี้ไม่ส่งให้ Gemini, Sophia, สรุป AI หรือ Telegram** จึงยังไม่มีการเตือนนัดหมอ; ส่วนน้ำยังไปตามทางเดิมของ Check-in.
+API คือ `/api/vitals` (`/api/health` เป็นตัวเช็กว่าระบบยังอยู่ คนละเรื่องกัน). ตาราง `health_entries` และ `food_log` อยู่ใน `migrations/0019_health.sql` และรวมอยู่ใน “Download all data”. Gemini และสรุป AI เดิมยังไม่อ่านสองตารางนี้ น้ำยังไปตามทางเดิมของ Check-in.
+
+[`mcpActions`](docs/mcp.md) ให้ `os-mcp` อ่านและบันทึกผ่าน service binding เท่านั้น การลบต้องยืนยันใน Telegram ส่วนตัว ซึ่งจะแสดงสรุปรายการที่จะลบด้วย
 
 ## V4: สรุปด้วย AI · Telegram · จดเร็ว · Google
 

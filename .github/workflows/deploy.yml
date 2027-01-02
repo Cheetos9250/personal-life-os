@@ -43,6 +43,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       APP_PASSPHRASE: ${{ secrets.APP_PASSPHRASE }}
       GEMINI_READ_TOKEN: ${{ secrets.GEMINI_READ_TOKEN }}
+      MCP_CONFIRM_KEY: ${{ secrets.MCP_CONFIRM_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       STUDY_OS_TOKEN: ${{ secrets.STUDY_OS_TOKEN }}
       MONEY_SERVICE_TOKEN: ${{ secrets.MONEY_SERVICE_TOKEN }}
@@ -141,6 +142,10 @@ jobs:
           else echo "::warning::APP_PASSPHRASE not set — the app refuses all requests (503) until it is."; fi
           if [ -n "$ANTHROPIC_API_KEY" ]; then printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY; fi
           if [ -n "$GOOGLE_ALLOWED_EMAIL" ]; then printf '%s' "$GOOGLE_ALLOWED_EMAIL" | npx wrangler secret put GOOGLE_ALLOWED_EMAIL; fi
+          if [ -n "$MCP_CONFIRM_KEY" ]; then
+            [[ "$MCP_CONFIRM_KEY" =~ ^[A-Za-z0-9_-]{32,200}$ ]] || { echo "::error::Invalid MCP_CONFIRM_KEY format"; exit 1; }
+            printf '%s' "$MCP_CONFIRM_KEY" | npx wrangler secret put MCP_CONFIRM_KEY
+          fi
           if [ -n "$GEMINI_READ_TOKEN" ]; then
             printf '%s' "$GEMINI_READ_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{32,200}$' || { echo "::error::GEMINI_READ_TOKEN must be 32+ letters, digits, - or _"; exit 1; }
             printf '%s' "$GEMINI_READ_TOKEN" | npx wrangler secret put GEMINI_READ_TOKEN
