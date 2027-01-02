@@ -25,6 +25,8 @@
 
 **28 ธ.ค. 2026 (branch `claude/ux-polish`; สถานะ deploy ดูที่ `STATUS.md`):** ตรวจและแก้ UX/UI. แต่ละหน้ามีที่อยู่ของตัวเอง (`#plan`) ปุ่ม Back/Forward และ reload จึงอยู่หน้าเดิม; หน้าที่โหลดไม่ได้ขึ้นแถบ "Could not load this page" + ปุ่ม Try again แทน `HTTP 500`; ข้อความจางอ่านชัดขึ้น; กราฟมีสีทึบ; สไตล์อยู่ท้าย `public/styles.css`. ตรวจในเครื่องด้วยข้อมูลตัวอย่างเท่านั้น ยังไม่ได้ลองบน iPad จริง
 
+**2 ม.ค. 2027 (branch `claude/health-page`; สถานะ merge/deploy ดูที่ `STATUS.md`):** หน้า Health (`public/health.js`, `src/health.js`, `/api/vitals`, migration `0019_health`). วิธีใช้อยู่ใน README หัวข้อ Health. ต้องรัน migration 0019 บน production ก่อนใช้ (workflow deploy ทำให้). ห้ามต่อ `health_entries`/`food_log` เข้า Gemini, Sophia, สรุป AI หรือ Telegram โดยไม่ถามเจ้าของ. Food Log นำเข้าด้วยการเลือกไฟล์ (ดึงจาก GitHub เองต้องใช้ token = ยังไม่ทำ)
+
 **สวิตช์ Money OS (#91) และ Clips OS (#90) merge แล้ว (2 ธ.ค.) แต่ปิดไว้** — ไม่เปลี่ยนอะไรจนกว่าจะตั้ง binding + secret + เปิดสวิตช์ใน `wrangler.toml` (ต้องถามผู้ใช้; `docs/money-os.md`, `docs/clips-os.md`). PR เก่า #51–#77 ยังเปิดค้าง (ไอเดียฟีเจอร์ก่อนตัดสินใจทำ Life OS ให้เล็กลง) — ถามผู้ใช้ก่อนว่าจะปิดหรือเก็บ
 งานเล็กค้าง (นอก repo): rename repo `Case-os` → `case-os`; Drive: Odos → `04_Archives`, ไฟล์ HSK → `03_Resources/Chinese (HSK)`, ล้าง Inbox บัญชีมหาวิทยาลัย, รวมโฟลเดอร์ Case Competition
 

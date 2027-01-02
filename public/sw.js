@@ -1,10 +1,10 @@
 // Offline shell ONLY. Never cache API data, arbitrary pages, external origins,
 // personal URLs or responses marked private/no-store.
-const CACHE = "plos-shell-v27";
+const CACHE = "plos-shell-v28";
 const PREFIX = "plos-shell-";
 // The folder this app is served from: "/" on its own address, "/life/" behind the Home address.
 const BASE = (self.location.pathname || "/sw.js").replace(/[^/]*$/, "");
-const SHELL = ["", "index.html", "styles.css", "app.js", "balances.js", "money.js", "clips.js", "life.js", "summary.js", "plan.js", "offline-queue.js", "manifest.json", "icon.svg"].map((file) => BASE + file);
+const SHELL = ["", "index.html", "styles.css", "app.js", "balances.js", "money.js", "clips.js", "life.js", "health.js", "summary.js", "plan.js", "offline-queue.js", "manifest.json", "icon.svg"].map((file) => BASE + file);
 const ALLOWED = new Set(SHELL);
 
 self.addEventListener("install", (event) => event.waitUntil(

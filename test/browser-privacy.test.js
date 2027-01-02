@@ -66,6 +66,7 @@ function harness(fetchImpl) {
     .replace('import { initMoneyUI } from "./money.js";', 'const initMoneyUI = () => ({ load: async () => {}, clear() {}, renderCategories() {} });')
     .replace('import { initClipsUI } from "./clips.js";', 'const initClipsUI = () => ({ load: async () => {}, save: async () => {}, clear() {} });')
     .replace('import { initLifeUI } from "./life.js";', 'const initLifeUI = () => ({ load: async () => {}, setTab: async () => {}, clear() {} });')
+    .replace('import { initHealthUI } from "./health.js";', 'const initHealthUI = () => ({ load: async () => {}, clear() {} });')
     .replace('import { initSummaryUI } from "./summary.js";', 'const initSummaryUI = () => ({ loadToday: async () => {}, loadWeek: async () => {}, clear() {} });')
     .replace('import { initPlanUI } from "./plan.js";', 'const initPlanUI = () => ({ load: async () => {}, loadBills: async () => {}, renderToday() {}, clear() {}, onBillPaid() {} });') +
     '\nglobalThis.__testing = { show, page: () => view, flushPendingQueue, finishPendingLogout, pendingQueue, state: () => ({ authEpoch, loginLocked, logoutPending }) };';
